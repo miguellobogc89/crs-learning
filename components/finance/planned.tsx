@@ -218,9 +218,9 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-800">{asEvent || (!!editing && isEventCategory(editing.category)) ? <>Lo que piensas gastar <span className="font-normal text-slate-400">(opcional)</span></> : "Importe"}</span>
+                <span className="mb-1.5 block text-sm font-medium text-slate-800">{asEvent || (!!editing && isEventCategory(editing.category)) ? "Presupuesto" : "Importe"}</span>
                 <span className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
-                  <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(null); }} placeholder="0,00"
+                  <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(null); }} placeholder={asEvent || (!!editing && isEventCategory(editing.category)) ? "Opcional" : "0,00"}
                     className="min-w-0 flex-1 bg-transparent py-3 text-base tabular-nums text-slate-900 outline-none" />
                   <span className="text-base text-slate-400">€</span>
                 </span>
@@ -241,7 +241,7 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
             </button>
             {err && <p className="text-sm text-red-600">{err}</p>}
             <button type="submit" disabled={busy} className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:bg-blue-700 disabled:opacity-60">
-              {busy ? "Guardando…" : editing ? "Guardar cambios" : date > todayIso() ? "Guardar como previsto" : "Guardar gasto"}
+              {busy ? "Guardando…" : editing ? "Guardar cambios" : asEvent ? "Guardar evento" : date > todayIso() ? "Guardar como previsto" : "Guardar gasto"}
             </button>
             {editing && onDelete && (
               <button type="button" onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}
