@@ -8,8 +8,12 @@ export function isOfficialDeployment(): boolean {
   const forced = process.env.CRONS_ENABLED;
   if (forced === "true") return true;
   if (forced === "false") return false;
-  const domain = (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "").toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
-  return process.env.VERCEL_ENV === "production" && (domain === PRIMARY_DOMAIN || domain.endsWith(`.${PRIMARY_DOMAIN}`));
+  if (process.env.VERCEL_ENV !== "production") return false;
+  const host = (v: string | undefined) => (v ?? "").toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+  const domain = host(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (domain === PRIMARY_DOMAIN || domain.endsWith(`.${PRIMARY_DOMAIN}`)) return true;
+  // El proyecto de Vercel «crs-learning» es el que tiene crussader.com (su producción es main). El otro, app-crs, no.
+  return [domain, host(process.env.VERCEL_URL), host(process.env.VERCEL_BRANCH_URL)].some((h) => /^crs-learning[.-]/.test(h));
 }
 
 /** Respuesta de un cron que no toca en este despliegue. */
