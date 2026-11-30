@@ -1,3 +1,4 @@
+import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
 import { NextResponse } from "next/server";
 import { applyAiSettings } from "@/lib/ai/usage";
 import { runDaily } from "@/lib/trading/service";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`)
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!isOfficialDeployment()) return notOfficial();
   try {
     return NextResponse.json(await runDaily(50_000));
   } catch (e) {

@@ -1,3 +1,4 @@
+import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
 import { NextResponse } from "next/server";
 import { syncTenders } from "@/lib/tenders/sync";
 
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`)
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!isOfficialDeployment()) return notOfficial();
   try {
     return NextResponse.json(await syncTenders(50_000));
   } catch (e) {

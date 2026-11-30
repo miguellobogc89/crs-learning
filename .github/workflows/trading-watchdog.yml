@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Estado de Trading
         run: |
-          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 45 https://crs-learning.vercel.app/api/trading/health || echo 000)
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 45 https://trading.crussader.com/api/trading/health || echo 000)
           cat body.json 2>/dev/null || true
           echo
           if [ "$code" != "200" ]; then

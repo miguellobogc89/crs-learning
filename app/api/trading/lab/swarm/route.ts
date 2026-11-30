@@ -1,5 +1,6 @@
 // Simulación histórica de los ENJAMBRES: descarga velas de 1 h de Binance (datos públicos), ejecuta las tres
 // variantes con la regla del escáner de ruido y guarda el resultado en trading_lab_results. Solo con sesión.
+import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
   // Con sesión, o desde el cron diario de Vercel (Authorization: Bearer CRON_SECRET).
   const cron = !!process.env.CRON_SECRET && req.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`;
   if (!cron && !(await auth())?.user?.id) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  if (cron && !isOfficialDeployment()) return notOfficial();
   const q = new URL(req.url).searchParams;
   // «desde=AAAA-MM-DD»: prueba fuera de muestra desde esa fecha hasta hoy (la usa el cron diario).
   const since = q.get("desde") && /^\d{4}-\d{2}-\d{2}$/.test(q.get("desde")!) ? Date.parse(`${q.get("desde")}T00:00:00Z`) : null;

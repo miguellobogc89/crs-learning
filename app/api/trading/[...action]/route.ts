@@ -1,3 +1,4 @@
+import { isOfficialDeployment } from "@/lib/app/official";
 import { pnlView, setPnlSince } from "@/lib/trading/pnl";
 import { after, NextResponse } from "next/server";
 import { chartBars } from "@/lib/trading/kamikaze/market";
@@ -96,9 +97,9 @@ export async function GET(req: Request, route: RouteContext) {
         return null;
       });
       // Y, sin hacer esperar a la pantalla, la reunión del agente al que le toque (si le toca).
-      after(() => maybeRunAgents().catch((e) => console.error("[trading] reunión de agentes", e)));
+      if (isOfficialDeployment()) after(() => maybeRunAgents().catch((e) => console.error("[trading] reunión de agentes", e)));
       // Los kamikazes: vigilancia cada pocos minutos y su decisión con IA cuando les toca.
-      after(() => kamikazeTick().catch((e) => console.error("[trading] kamikazes", e)));
+      if (isOfficialDeployment()) after(() => kamikazeTick().catch((e) => console.error("[trading] kamikazes", e)));
       return NextResponse.json({ ...(await getStatus(ctx.workspaceId)), canManage: ctx.canManage, live });
     }
     if (action === "news") return NextResponse.json({ ...(await listNews(normalizeNewsFilters(url.searchParams))), canManage: ctx.canManage });
