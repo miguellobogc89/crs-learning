@@ -15,9 +15,11 @@ export const maxDuration = 300;
  * trabajo falle y GitHub mande un correo. Sin datos sensibles: solo cuántos problemas y cuáles.
  */
 export async function GET() {
+  const official = isOfficialDeployment();
+  const where = { official, env: process.env.VERCEL_ENV ?? null, project: (process.env.VERCEL_URL ?? "").split("-")[0] || null, production: process.env.VERCEL_PROJECT_PRODUCTION_URL ?? null };
   // Y despierta a los agentes (FARO, kamikazes, ENJAMBRE y su copia en Kraken) en el despliegue oficial: así la
   // revisión de cada 5 minutos no depende de los crons de Vercel ni de servicios externos. Una cada 2 min como mucho.
-  if (isOfficialDeployment()) {
+  if (official) {
     after(() => kamikazeTick().then(() => undefined).catch((e) => console.error("[trading] kamikazes (vigilante)", e)));
     after(() => maybeRunAgents().then(() => undefined).catch((e) => console.error("[trading] agentes (vigilante)", e)));
   }
@@ -25,7 +27,7 @@ export async function GET() {
     const { problems } = await syncHealth();
     // Al móvil también desde aquí: si la revisión de Vercel se para, este aviso es el único que sale.
     await deliverPending().catch((e) => console.error("[push] vigilante", e));
-    return NextResponse.json({ ok: problems.length === 0, problems: problems.map((p) => p.key) }, { status: problems.length ? 503 : 200 });
+    return NextResponse.json({ ok: problems.length === 0, problems: problems.map((p) => p.key), where }, { status: problems.length ? 503 : 200 });
   } catch (e) {
     console.error("[trading] health", e);
     return NextResponse.json({ ok: false, problems: ["sin-base-de-datos"] }, { status: 503 });
