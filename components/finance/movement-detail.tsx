@@ -666,44 +666,61 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
 // ── Gasto previsto: la misma pantalla de detalle, marcada como previsto ─────────────────────────
 
 /**
- * «Incluir gastos» desde un previsto: todos tus gastos con una casilla; marcados, los que ya están incluidos en él.
- * Arriba, los más cercanos a su fecha. Cada casilla se guarda al momento.
+ * «Incluir gastos» desde un previsto: todos tus gastos con una casilla (marcados, los que ya están en él). Arriba, los
+ * más cercanos a su fecha. Se marcan sin prisa: arriba se ve cuántos y cuánto suman, y abajo «Incluir N movimientos»
+ * lo guarda todo de una vez. Cerrar sin pulsarlo no cambia nada.
  */
 export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean; onClose: (included: number) => void; planned: PlannedItem; intro?: string }) {
   const list = useFinance<List>(open ? "transactions?all=1" : null);
   const [q, setQ] = useState("");
-  const [over, setOver] = useState<Record<string, string | null>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { if (open) { setQ(""); setOver({}); } }, [open]);
+  const [sel, setSel] = useState<Set<string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const items = list.data?.items ?? [];
+  const saved = new Set(items.filter((t) => t.plannedId === planned.id).map((t) => t.id));
+  useEffect(() => { if (open) { setQ(""); setSel(null); setErr(null); } }, [open]);
+  useEffect(() => { if (open && list.data && sel === null) setSel(new Set(list.data.items.filter((t) => t.plannedId === planned.id).map((t) => t.id))); }, [open, list.data, sel, planned.id]);
+  const chosen = sel ?? saved;
   const near = (d: string) => Math.abs(new Date(`${d}T00:00:00Z`).getTime() - new Date(`${planned.date}T00:00:00Z`).getTime()) / 86_400_000;
-  const rows = (list.data?.items ?? [])
+  const rows = items
     .filter((t) => !t.excluded && !t.declined && t.amount < 0 && t.kind === "gasto")
     .filter((t) => !q.trim() || fold(`${t.alias ?? ""} ${t.counterparty ?? ""} ${t.description} ${Math.abs(t.amount).toFixed(2).replace(".", ",")}`).includes(fold(q.trim())))
     .sort((a, b) => (near(a.date) <= 30 ? 0 : 1) - (near(b.date) <= 30 ? 0 : 1) || b.date.localeCompare(a.date))
     .slice(0, 300);
-  const toggle = async (t: Item, on: boolean) => {
-    setBusy(t.id);
-    setOver((o) => ({ ...o, [t.id]: on ? planned.id : null }));
-    try { await fapi("transaction/planned", { id: t.id, plannedId: on ? planned.id : null }); refreshFinance(); }
-    catch { setOver((o) => { const n = { ...o }; delete n[t.id]; return n; }); }
-    finally { setBusy(null); }
+  const total = items.filter((t) => chosen.has(t.id)).reduce((x, t) => x - t.amount, 0);
+  const added = [...chosen].filter((id) => !saved.has(id));
+  const removed = [...saved].filter((id) => !chosen.has(id));
+  const changes = added.length + removed.length;
+  const toggle = (id: string, on: boolean) => setSel((prev) => { const n = new Set(prev ?? saved); if (on) n.add(id); else n.delete(id); return n; });
+  const apply = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await Promise.all([
+        ...added.map((id) => fapi("transaction/planned", { id, plannedId: planned.id })),
+        ...removed.map((id) => fapi("transaction/planned", { id, plannedId: null })),
+      ]);
+      refreshFinance();
+      onClose(chosen.size);
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (
-    <BottomSheet open={open} onClose={() => onClose((list.data?.items ?? []).filter((t) => (t.id in over ? over[t.id] : t.plannedId ?? null) === planned.id).length)} title="Incluir gastos" subtitle={intro ?? planned.title} tall>
+    <BottomSheet open={open} onClose={() => onClose(saved.size)} title="Incluir gastos" subtitle={intro ?? planned.title} tall>
+      <p className="amount mx-5 mb-2 shrink-0 text-sm text-slate-600">
+        {chosen.size ? `${chosen.size === 1 ? "1 gasto" : `${chosen.size} gastos`} · ${eur(total, 2)}` : "Ningún gasto marcado"}
+      </p>
       <label className="mx-5 mb-2 flex shrink-0 items-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" />
       </label>
-      <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain px-5 pb-3">
         {!list.data && <li className="py-8 text-center text-sm text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></li>}
         {rows.map((t) => {
-          const pid = t.id in over ? over[t.id] : t.plannedId ?? null;
-          const on = pid === planned.id;
-          const elsewhere = !!pid && !on;
+          const on = chosen.has(t.id);
+          const elsewhere = !!t.plannedId && t.plannedId !== planned.id;
           return (
             <li key={t.id}>
               <label className="flex cursor-pointer items-center gap-3 py-3">
-                <input type="checkbox" checked={on} disabled={busy === t.id} onChange={(e) => void toggle(t, e.target.checked)} className="h-5 w-5 shrink-0 accent-blue-600" />
+                <input type="checkbox" checked={on} onChange={(e) => toggle(t.id, e.target.checked)} className="h-5 w-5 shrink-0 accent-blue-600" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] text-slate-900">{t.alias || t.counterparty || t.description}</span>
                   <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}{elsewhere && <span className="text-blue-700"> · en «{t.plannedTitle ?? "otro previsto"}»</span>}</span>
@@ -715,6 +732,16 @@ export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean;
         })}
         {list.data && !rows.length && <li className="py-8 text-center text-sm text-slate-400">Sin resultados.</li>}
       </ul>
+      {changes > 0 && (
+        <div className="shrink-0 border-t border-slate-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+          {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
+          <button type="button" onClick={() => void apply()} disabled={busy}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#3478f6] text-[15px] font-semibold text-white disabled:opacity-60">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {removed.length && !added.length ? `Quitar ${removed.length === 1 ? "1 movimiento" : `${removed.length} movimientos`}` : added.length && !removed.length ? `Incluir ${added.length === 1 ? "1 movimiento" : `${added.length} movimientos`}` : "Guardar cambios"}
+          </button>
+        </div>
+      )}
     </BottomSheet>
   );
 }
