@@ -153,7 +153,7 @@ export function PlannedList({ items, repeats = [], cancelled = [], onOpenRepeat,
 }
 
 /** «Añadir gasto»: hoja que sube desde abajo; la categoría se elige con el selector de categorías. */
-export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defaultDate }: { open: boolean; onClose: () => void; editing?: Planned | null; onDelete?: () => void; defaultDate?: string }) {
+export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defaultDate, asEvent = false }: { open: boolean; onClose: () => void; editing?: Planned | null; onDelete?: () => void; defaultDate?: string; asEvent?: boolean }) {
   const [step, setStep] = useState<"form" | "category">("form");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -198,9 +198,9 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
           onTouchEnd={(e) => { if (startY.current !== null && (e.changedTouches[0]?.clientY ?? 0) - startY.current > 70) onClose(); startY.current = null; }}
           onTouchCancel={() => { startY.current = null; }}>
           <div aria-hidden="true" className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-slate-300" />
-          <SheetTitle className="text-lg font-semibold text-slate-900">{step === "category" ? "Selecciona una categoría" : editing ? "Gasto previsto" : "Añadir gasto"}</SheetTitle>
+          <SheetTitle className="text-lg font-semibold text-slate-900">{step === "category" ? "Selecciona una categoría" : editing ? "Gasto previsto" : asEvent ? "Nuevo evento" : "Añadir gasto"}</SheetTitle>
           <SheetDescription className="mt-0.5 text-xs text-slate-500">
-            {step === "category" ? title || "Gasto previsto" : editing ? "Aún sin pagar. Cuando llegue el cargo del banco, se enlazará con él." : "Con fecha futura queda como previsto. Cuando llegue el cargo del banco, se enlazará con él."}
+            {step === "category" ? title || "Gasto previsto" : editing ? "Aún sin pagar. Cuando llegue el cargo del banco, se enlazará con él." : asEvent ? "Lo que piensas gastar en algo concreto (una cena, un viaje, las compras de Navidad). Luego incluyes en él sus gastos." : "Con fecha futura queda como previsto. Cuando llegue el cargo del banco, se enlazará con él."}
           </SheetDescription>
         </div>
 

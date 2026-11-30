@@ -19,6 +19,7 @@ import { PullToRefresh } from "@/components/trading/mobile-nav";
 import { eur } from "@/components/trading/format";
 import { categoryLabel } from "@/lib/finance/categories";
 import { NotificationsBell } from "./notifications-bell";
+import { AddButton } from "./add-button";
 import { BOTTOM_TABS, FINANCE_SECTIONS, FINANCE_TABS, isFinanceTab, isFittedTab, tabDefOf } from "./tabs";
 import { fapi, peek, refreshFinance, useFinanceRefresh } from "./api";
 import { useHideAmounts } from "./privacy";
@@ -387,6 +388,7 @@ export function FinanceShell({ children, user }: { children: ReactNode; user: Fi
           {sheetTitle === null && (
             <div className="ml-auto flex items-center">
               {sync.syncing && <Loader2 className="mr-1 h-4 w-4 animate-spin text-slate-400" aria-label="Sincronizando" />}
+              <AddButton />
               <NotificationsBell />
             </div>
           )}
