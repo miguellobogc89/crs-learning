@@ -74,10 +74,10 @@ export async function krakenFundsEur(): Promise<{ total: number; free: number } 
 }
 
 /** Precio medio real de una orden ejecutada en Kraken, en euros (null si Kraken aún no da la ejecución). */
-async function filledPriceEur(s: BrokerSession, orderId: string | null): Promise<number | null> {
+async function filledPriceEur(s: BrokerSession, orderId: string | null, windowMs = 15 * 60_000): Promise<number | null> {
   if (!orderId) return null;
   for (let i = 0; i < 3; i++) {
-    const fills = (await kraken.getFills(s, new Date(Date.now() - 15 * 60_000).toISOString()).catch(() => [])).filter((f) => f.orderId === orderId);
+    const fills = (await kraken.getFills(s, new Date(Date.now() - windowMs).toISOString()).catch(() => [])).filter((f) => f.orderId === orderId);
     const q = fills.reduce((a, f) => a + f.size, 0);
     if (q > 0) {
       const usd = fills.reduce((a, f) => a + f.price * f.size, 0) / q;
@@ -115,9 +115,17 @@ export async function closeKrakenLeg(l: trading_mirror_legs, reason: string, fal
     if (!s) throw new Error(problem ?? "Kraken no disponible");
     const pos = (await kraken.getOpenPositions(s)).find((p) => p.symbol === l.pair && p.side === "short");
     if (!pos || !(pos.size > 0)) {
+      // Lo más normal: saltó su stop en Kraken. Se apunta con el precio real al que se ejecutó.
+      const atStop = await filledPriceEur(s, l.stop_order_id, 7 * 86_400_000);
+      if (atStop) {
+        await done({ exit_price: atStop, buy_order_id: l.stop_order_id, result: shortResult(q, entry, atStop), note: "Cerrado en Kraken por su stop" });
+        return null;
+      }
       await done({ note: `Ya no estaba abierto en Kraken (cerrado fuera de la app): ${reason}` });
       return null;
     }
+    // Primero se quita su stop (si no, quedaría una orden suelta) y luego se cierra a mercado.
+    if (l.stop_order_id) await kraken.cancelOrder(s, l.stop_order_id).catch(() => undefined);
     const size = Math.min(q, pos.size);
     const id = await kraken.placeOrder(s, { symbol: l.pair!, side: "buy", type: "mkt", size, reduceOnly: true });
     const exit = (await filledPriceEur(s, id)) ?? fallbackExit ?? (await markEur(l.pair!)) ?? entry;
@@ -143,23 +151,85 @@ async function markEur(pair: string): Promise<number | null> {
   return usd && rate ? usd / rate : null;
 }
 
-/** Decimales de cantidad de cada perpetuo (contractValueTradePrecision). */
-async function precisions(s: BrokerSession) {
+/** De cada perpetuo: decimales de cantidad (contractValueTradePrecision) y paso de precio (tickSize). */
+type Instrument = { qty: number; tick: number | null };
+async function instruments(s: BrokerSession) {
   const raw = await createKrakenApi()(s, "instruments", { public: true });
-  const out = new Map<string, number>();
-  for (const i of (raw.instruments as { symbol?: string; contractValueTradePrecision?: number }[] | undefined) ?? []) {
-    if (i.symbol) out.set(i.symbol.toUpperCase(), Number(i.contractValueTradePrecision ?? 0));
+  const out = new Map<string, Instrument>();
+  for (const i of (raw.instruments as { symbol?: string; contractValueTradePrecision?: number; tickSize?: number }[] | undefined) ?? []) {
+    if (i.symbol) out.set(i.symbol.toUpperCase(), { qty: Number(i.contractValueTradePrecision ?? 0), tick: Number(i.tickSize) > 0 ? Number(i.tickSize) : null });
   }
   return out;
 }
 
+const toTick = (price: number, tick: number | null) => {
+  if (!tick) return Number(price.toPrecision(6));
+  const decimals = Math.max(0, Math.ceil(-Math.log10(tick)));
+  return Number((Math.round(price / tick) * tick).toFixed(decimals));
+};
+
+/**
+ * El stop del corto vive en Kraken: una orden stop de compra, solo para reducir, que salta con el último precio
+ * negociado y se ejecuta a mercado. Así, si el precio pega un tirón entre revisiones, Kraken cierra en el stop y no
+ * cinco minutos después. Cuando el agente mueve su stop (lo va persiguiendo), se cancela la orden y se pone la nueva.
+ */
+async function syncStop(s: BrokerSession, l: trading_mirror_legs, stopEur: number | null | undefined, inst: Instrument | undefined, rate: number | null): Promise<string | null> {
+  if (!stopEur || !(stopEur > 0) || !rate || !l.pair || !(l.quantity && l.quantity > 0)) return null;
+  const stopUsd = toTick(stopEur * rate, inst?.tick ?? null);
+  const step = inst?.tick ?? stopUsd * 1e-5;
+  if (l.stop_order_id && l.stop_price && Math.abs(l.stop_price - stopUsd) < step / 2) return null;
+  if (l.stop_order_id) {
+    try {
+      await kraken.cancelOrder(s, l.stop_order_id);
+    } catch {
+      // Si no se puede cancelar, puede que ya haya saltado: el cierre lo detecta en la siguiente revisión.
+      return `${l.symbol}: no se pudo mover el stop (¿ya saltó?)`;
+    }
+    await prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { stop_order_id: null, updated_at: new Date() } });
+  }
+  try {
+    const id = await kraken.placeOrder(s, { symbol: l.pair, side: "buy", type: "stp", size: l.quantity, stopPrice: stopUsd, reduceOnly: true, triggerSignal: "last" });
+    await prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { stop_order_id: id, stop_price: stopUsd, updated_at: new Date() } });
+    return null;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message.slice(0, 160) : "error";
+    await prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { note: `Sin stop en Kraken (se reintenta): ${msg}`, updated_at: new Date() } });
+    return `${l.symbol}: no se pudo poner el stop en Kraken (${msg})`;
+  }
+}
+
+/** Una sola revisión a la vez (dev y producción, o dos avisos del cron que se solapan). */
+async function takeLock(): Promise<boolean> {
+  await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS trading_locks (name text PRIMARY KEY, until timestamptz NOT NULL)`;
+  const rows = await prisma.$queryRaw<{ name: string }[]>`
+    INSERT INTO trading_locks (name, until) VALUES ('kraken-copy', now() + interval '4 minutes')
+    ON CONFLICT (name) DO UPDATE SET until = EXCLUDED.until WHERE trading_locks.until < now()
+    RETURNING name`;
+  return rows.length === 1;
+}
+const releaseLock = () => prisma.$executeRaw`UPDATE trading_locks SET until = now() WHERE name = 'kraken-copy'`.catch(() => undefined);
+
 export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[]> {
+  if (!(await takeLock().catch(() => false))) return [];
+  try {
+    return await copyTurn();
+  } finally {
+    await releaseLock();
+  }
+}
+
+async function copyTurn(): Promise<{ agent: string; text: string }[]> {
   const actions: { agent: string; text: string }[] = [];
   // Cortos que siguen abiertos en copias que ya no están activas (despediste al agente y el cierre falló):
   // se siguen intentando cerrar, nunca se quedan sueltos. Y lo que se quedó a medio cerrar, vuelve a intentarse.
   await prisma.trading_mirror_legs.updateMany({
     where: { status: "vendiendo", pair: { startsWith: "PF_" }, updated_at: { lt: new Date(Date.now() - 10 * 60_000) } },
     data: { status: "abierta", updated_at: new Date() },
+  });
+  // Una apertura que se quedó a medias (la revisión se cortó tras apuntarla): se marca para revisarla en Kraken.
+  await prisma.trading_mirror_legs.updateMany({
+    where: { status: "abriendo", pair: { startsWith: "PF_" }, created_at: { lt: new Date(Date.now() - 10 * 60_000) } },
+    data: { status: "error", note: "La apertura se quedó a medias: revisa en Kraken si hay un corto suelto", updated_at: new Date() },
   });
   const orphans = await prisma.trading_mirror_legs.findMany({ where: { status: "abierta", pair: { startsWith: "PF_" }, mirror: { active: false } } });
   for (const l of orphans) {
@@ -170,7 +240,12 @@ export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[
   if (!mirrors.length) return actions;
   const needsReal = mirrors.some((m) => m.mode === "real");
   const s = needsReal && !(await krakenProblem()) ? await session().catch(() => null) : null;
-  const prec = s ? await precisions(s).catch(() => new Map<string, number>()) : new Map<string, number>();
+  const inst = s ? await instruments(s).catch(() => new Map<string, Instrument>()) : new Map<string, Instrument>();
+  const rate = s ? await usdPerEur((await kraken.getAccount(s).catch(() => null))?.eurUsdRate) : null;
+  // Cortos abiertos de verdad en Kraken (null si no se pudo leer: entonces no se da nada por cerrado).
+  const shortPairs = s
+    ? await kraken.getOpenPositions(s).then((ps) => new Set(ps.filter((p) => p.side === "short" && p.size > 0).map((p) => p.symbol)), () => null)
+    : null;
   // Margen libre de verdad en Kraken: ningún corto se abre con más garantía de la que hay.
   let freeMargin = s ? ((await krakenFundsEur().catch(() => null))?.free ?? null) : null;
 
@@ -192,7 +267,21 @@ export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[
       say(err ? `Kraken: no pudo cerrar ${err}` : `Kraken${l.mode === "real" ? "" : " (ensayo)"}: cierra ${l.symbol}`);
     }
 
-    // 2) Aperturas: cortos nuevos del agente que aún no están copiados (en pausa no se abre nada).
+    // 2) Stops en Kraken de lo que sigue abierto. Si en Kraken ya no está (saltó su stop), se apunta cerrado con el
+    //    precio real; si sigue, se pone el stop si falta y se mueve cuando el agente lo mueve.
+    if (s && shortPairs)
+      for (const l of await prisma.trading_mirror_legs.findMany({ where: { mirror_id: m.id, status: "abierta", mode: "real" } })) {
+        const age = Date.now() - (l.opened_at?.getTime() ?? 0);
+        if (!shortPairs.has(l.pair ?? "") && age > 2 * 60_000) {
+          const err = await closeKrakenLeg(l, "saltó su stop en Kraken");
+          say(err ? `Kraken: no pudo cerrar ${err}` : `Kraken: ${l.symbol} cerrado por su stop`);
+          continue;
+        }
+        const err = await syncStop(s, l, byId.get(l.source_position_id)?.stop, inst.get(l.pair ?? ""), rate);
+        if (err) say(`Kraken: ${err}`);
+      }
+
+    // 3) Aperturas: cortos nuevos del agente que aún no están copiados (en pausa no se abre nada).
     if (m.paused) continue;
     const fresh = state.positions.filter((p) => p.status === "abierta" && p.direction === "short" && !done.has(p.id) && Date.now() - new Date(p.createdAt).getTime() < FRESH_MS);
     for (const p of fresh) {
@@ -213,7 +302,7 @@ export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[
           continue;
         }
       }
-      const d = prec.get(pair) ?? 6;
+      const d = inst.get(pair)?.qty ?? 6;
       const size = Math.floor(((margin * lev) / entry) * 10 ** d) / 10 ** d;
       const leg = { mirror_id: m.id, source_position_id: p.id, mode: m.mode, symbol: p.symbol, pair, amount: Math.round(margin * 100) / 100, quantity: size, entry_price: entry, leverage: lev };
       if (!(size > 0)) {
@@ -221,6 +310,9 @@ export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[
         say(`Kraken: ${base} omitido (tamaño mínimo)`);
         continue;
       }
+      // Se apunta antes de enviar la orden: la copia de cada corto es única, así dos revisiones nunca abren dos veces.
+      const reserved = await prisma.trading_mirror_legs.create({ data: { ...leg, status: "abriendo" } }).catch(() => null);
+      if (!reserved) continue;
       try {
         let openId: string | null = null;
         if (real) {
@@ -229,13 +321,18 @@ export async function krakenCopyTurn(): Promise<{ agent: string; text: string }[
         }
         const filled = real && s ? await filledPriceEur(s, openId) : null;
         if (real && freeMargin !== null) freeMargin -= margin;
-        await prisma.trading_mirror_legs.create({
-          data: { ...leg, ...(filled ? { entry_price: filled } : {}), status: "abierta", sell_order_id: openId, opened_at: new Date(), note: `Corto${lev > 1 ? ` x${lev}` : ""} en Kraken${real ? "" : " (ensayo: no se envía)"}` },
+        const opened = await prisma.trading_mirror_legs.update({
+          where: { id: reserved.id },
+          data: { ...(filled ? { entry_price: filled } : {}), status: "abierta", sell_order_id: openId, opened_at: new Date(), updated_at: new Date(), note: `Corto${lev > 1 ? ` x${lev}` : ""} en Kraken${real ? "" : " (ensayo: no se envía)"}` },
         });
         say(`Kraken${real ? "" : " (ensayo)"}: corto ${base} ${size}`);
+        if (real && s) {
+          const err = await syncStop(s, opened, p.stop, inst.get(pair), rate);
+          if (err) say(`Kraken: ${err}`);
+        }
       } catch (e) {
         const msg = e instanceof Error ? e.message.slice(0, 200) : "error";
-        await prisma.trading_mirror_legs.create({ data: { ...leg, status: "error", note: msg } });
+        await prisma.trading_mirror_legs.update({ where: { id: reserved.id }, data: { status: "error", note: msg, updated_at: new Date() } });
         say(`Kraken: no pudo abrir ${base} (${msg})`);
       }
     }

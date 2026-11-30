@@ -10,6 +10,8 @@ export type KrakenOrderInput = {
   stopPrice?: number;
   postOnly?: boolean;
   reduceOnly?: boolean;
+  /** Precio que dispara un stop: mark, index o last (último cruce). */
+  triggerSignal?: "mark" | "index" | "last";
 };
 
 export type KrakenFuturesAccount = {

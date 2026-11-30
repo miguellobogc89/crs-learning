@@ -107,6 +107,10 @@ export function createKrakenFuturesClient(deps: KrakenApiDeps = defaultKrakenDep
       params.stopPrice = String(order.stopPrice);
     }
     if (order.reduceOnly !== undefined) params.reduceOnly = String(order.reduceOnly);
+    if (order.triggerSignal !== undefined) {
+      if (order.type !== "stp") throw invalid("triggerSignal solo aplica a órdenes stop.");
+      params.triggerSignal = order.triggerSignal;
+    }
     const response = await request(session, "sendorder", { method: "POST", params });
     const status = response.sendStatus;
     const row = status && typeof status === "object" ? status as Record<string, unknown> : null;
