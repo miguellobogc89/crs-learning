@@ -683,6 +683,10 @@ const moneyDated = <T extends { date: string; imputedDate?: string | null; imput
 
 export async function planView(userId: string) {
   const ctx = await financeContext(userId);
+  // Eventos: gastos incluidos en un previsto tuyo (la comida de empresa, las compras de Navidad). En Inicio no van en
+  // sus categorías sino juntos, en una línea con el nombre del previsto.
+  const eventIds = new Set(ctx.forecastItems.filter((i) => i.source === "previsto").map((i) => i.id));
+  const isEventTx = (t: Tx) => !!t.plannedId && eventIds.has(t.plannedId) && isPackageCharge(t);
   const load = () => prisma.finance_plan_groups.findMany({ where: { user_id: userId }, orderBy: [{ position: "asc" }, { created_at: "asc" }] });
   let rows = await load();
   if (!rows.length && ctx.txs.length) {
@@ -703,7 +707,7 @@ export async function planView(userId: string) {
   const before: Record<string, number> = {};
   const extrasNow: Record<string, number> = {};
   for (const t0 of ctx.txs) {
-    if (t0.imputedDebt) continue;
+    if (t0.imputedDebt || isEventTx(t0)) continue;
     const t = spendDated(t0);
     if (!isPackageCharge(t)) continue;
     if (t.extraordinary) {
@@ -724,7 +728,7 @@ export async function planView(userId: string) {
     const atDay: Record<string, number> = {};
     const subAtDay: Record<string, number> = {};
     for (const t0 of ctx.txs) {
-      if (t0.imputedDebt) continue;
+      if (t0.imputedDebt || isEventTx(t0)) continue;
       const t = spendDated(t0);
       if (!isPackageCharge(t) || t.extraordinary || t.date < c.start || t.date > c.end) continue;
       full[t.category] = round2((full[t.category] ?? 0) - t.amount);
@@ -742,7 +746,7 @@ export async function planView(userId: string) {
   const daily: { cur: Record<string, number[]>; prev: Record<string, number[]> } = { cur: {}, prev: {} };
   const extras: { date: string; label: string; amount: number; category: string }[] = [];
   for (const t0 of ctx.txs) {
-    if (t0.imputedDebt) continue;
+    if (t0.imputedDebt || isEventTx(t0)) continue;
     const t = spendDated(t0);
     if (!isPackageCharge(t)) continue;
     if (t.date >= current.start && t.date <= current.end) {
@@ -796,6 +800,15 @@ export async function planView(userId: string) {
     extras: extras.sort((a, b) => b.amount - a.amount),
     planned: plannedOf(ctx.forecastItems, ctx.txs),
     plannedSuggestions: plannedSuggestions(ctx),
+    // Eventos: cada previsto con gastos incluidos (aunque ya se haya gastado entero) y sus gastos, para agruparlos en
+    // Inicio por mes y abrir su detalle.
+    events: ctx.forecastItems.filter((i) => i.source === "previsto" && i.kind === "gasto").flatMap((i) => {
+      const txs = ctx.txs.filter((t) => t.plannedId === i.id && isPackageCharge(t));
+      if (!txs.length) return [];
+      const used = round2(txs.reduce((x, t) => x - t.amount, 0));
+      return [{ id: i.id, title: i.title, date: i.startDate, category: (i.category as string) ?? "otros_gastos", total: i.amount, used, left: round2(Math.max(0, i.amount - used)),
+        txs: txs.map((t) => ({ id: t.id, title: t.alias?.trim() || t.counterparty || t.description, date: t.date, amount: round2(-t.amount), category: t.category })).sort((a, b) => b.date.localeCompare(a.date)) }];
+    }),
     pending: pend.items.map(withLogo), cancelledNow: pend.cancelled.map(withLogo),
     next: { ...nxt, items: nxt.items.map(withLogo), cancelled: nxt.cancelled.map(withLogo) },
     committedCategories: ctx.settings.committedCategories,

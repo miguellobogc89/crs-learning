@@ -90,7 +90,8 @@ function linesOf(plan: Plan, cats: string[], mode: Mode, split = true): Line[] {
   const last = (mode === "prev" ? cycles[2] : cycles[1]) ?? null;
   const val = (c: GroupCycleTotals | null | undefined, k: string) => (mode === "prev" ? c?.full[k] : c?.atDay[k]) ?? 0;
   const plannedNow = [
-    ...(plan.planned ?? []).filter((x) => x.date >= plan.cycle.start && x.date <= plan.cycle.end).map((x) => ({ ...x, subcategory: null as string | null })),
+    // Un previsto con gastos ya incluidos es un evento: va en su propia línea (Inicio), no en su categoría.
+    ...(plan.planned ?? []).filter((x) => !(x as { used?: number }).used && x.date >= plan.cycle.start && x.date <= plan.cycle.end).map((x) => ({ ...x, subcategory: null as string | null })),
     ...(plan.pending ?? []),
   ];
   const items = mode === "now" ? plannedNow : mode === "next" ? plan.next?.items ?? [] : [];

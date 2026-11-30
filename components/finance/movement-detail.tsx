@@ -719,6 +719,9 @@ function IncludeSheet({ open, onClose, planned }: { open: boolean; onClose: () =
   );
 }
 
+/** Un previsto con gastos incluidos: un evento (la comida de empresa) y lo que se gastó en él. */
+export type PlannedEvent = { id: string; title: string; date: string; category: string; total: number; used: number; left: number; txs: { id: string; title: string; date: string; amount: number; category: string }[] };
+
 export type PlannedItem = { id: string; title: string; amount: number; date: string; category: string; total?: number; used?: number };
 /** Para editar un previsto se usa su importe entero, no lo que queda tras los cargos enlazados. */
 const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, title: p.title, amount: p.total ?? p.amount, date: p.date, category: p.category } : null);
@@ -731,6 +734,10 @@ const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, ti
 export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedItem | null; onClose: () => void; onDelete: (p: PlannedItem) => void }) {
   const [v, setV] = useState<PlannedItem | null>(whole(item));
   const [including, setIncluding] = useState(false);
+  // Lo incluido, siempre al día (se recarga al marcar gastos en «Incluir gastos»).
+  const fresh = useFinance<{ planned?: PlannedItem[]; events?: PlannedEvent[] }>("plan").data;
+  const ev = fresh?.events?.find((e) => e.id === item?.id) ?? null;
+  const left = fresh ? (fresh.planned?.find((p) => p.id === item?.id)?.amount ?? 0) : item?.amount ?? 0;
   const [sheet, setSheet] = useState<null | "category" | "amount" | "date">(null);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState("");
@@ -771,7 +778,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               <ArrowLeft className="h-5 w-5" />
             </button>
             <span className="ml-auto mr-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              <CalendarClock className="h-3.5 w-3.5" /> Previsto, sin pagar
+              <CalendarClock className="h-3.5 w-3.5" /> {ev ? (left > 0.005 ? "Evento en curso" : "Evento") : "Previsto, sin pagar"}
             </span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-20">
@@ -797,7 +804,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               </button>
             )}
             <SheetDescription className="mt-1 text-sm text-blue-700">Previsto para el {longDay(v.date)}</SheetDescription>
-            {!!item?.used && <p className="amount mt-1 text-sm text-slate-600">Incluidos {eur(item.used, 2)} · quedan {eur(item.amount, 2)}</p>}
+            {ev && <p className="amount mt-1 text-sm text-slate-600">{ev.txs.length === 1 ? "1 gasto" : `${ev.txs.length} gastos`} · {eur(ev.used, 2)}{left > 0.005 ? ` · quedan ${eur(left, 2)}` : ev.used > ev.total + 0.005 ? ` · ${eur(ev.used - ev.total, 2)} más de lo previsto` : ""}</p>}
 
             <ul className="mt-5 divide-y divide-slate-100 border-y border-slate-100">
               <Row onClick={() => setSheet("category")}>
@@ -813,6 +820,23 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
                 <span className="amount min-w-0 flex-1 text-[15px] tabular-nums text-slate-800">{eur(v.amount, 2)}</span>
               </Row>
             </ul>
+            {ev && (
+              <>
+                <p className="mt-5 text-sm font-medium text-slate-500">Lo que se gastó</p>
+                <ul className="mt-1 divide-y divide-slate-100">
+                  {ev.txs.map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 py-2.5">
+                      <CategoryIcon category={t.category} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] text-slate-900">{t.title}</span>
+                        <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}</span>
+                      </span>
+                      <span className="amount shrink-0 text-sm font-semibold tabular-nums text-slate-900">{eur(t.amount, 2)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <button type="button" onClick={() => setIncluding(true)} className="mt-4 inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-blue-700">
               <Plus className="h-4 w-4" />Incluir gastos
             </button>

@@ -6,7 +6,7 @@
 // «Comprometido» ya no se adivina: son los grupos y categorías que tú metes en él (lo que se paga cada mes); se
 // guarda de verdad (la marca de los grupos y las categorías de ajustes). Se desliza entre ciclos con imán.
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, CreditCard, Euro, Loader2, Pencil, PiggyBank } from "lucide-react";
+import { ChevronDown, CreditCard, Euro, Loader2, Pencil, PiggyBank, CalendarClock, ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { planView } from "@/lib/finance/service";
 import { SELECTABLE_CATEGORIES, categoryHex, categoryLabel } from "@/lib/finance/categories";
@@ -20,13 +20,15 @@ import { SavingsGoalSheet, type MonthSaving } from "./savings-goal-sheet";
 import Link from "next/link";
 import { CategoryIcon } from "./category-icon";
 import { useMonthSwipe } from "./use-month-swipe";
+import { PlannedDetailSheet } from "./movement-detail";
 import { MerchantLogo, useResolveLogos } from "./merchant-logo";
 
 type Plan = Awaited<ReturnType<typeof planView>>;
 type Kind = "prev" | "cur" | "next";
 type Debt = { id: string; title: string; amount: number; category: string; paidOn: string; consumedOn: string; paidCycle: string; consumedCycle: string };
 type Tab = "i" | "g" | "a";
-type Cycle = { incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
+type Ev = { id: string; title: string; category: string; amount: number; count: number; left: number; total: number };
+type Cycle = { events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
 // Paleta armónica con el azul de la app (#3478f6).
 const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", track: "#b9d2fd" };
@@ -81,7 +83,7 @@ function stateOf(m: Cycle, saving: number, kind: Kind, day: number, days: number
 }
 
 type Ctx = { plan: Plan; committed: Set<string>; groupsOn: Set<string>; catsOn: Set<string>; toggleGroup: (id: string) => void; toggleCat: (c: string) => void; busy: boolean; list: Omit<ListProps, "plan">;
-  blocks: Record<string, boolean>; toggleBlock: (key: string, el?: HTMLElement) => void; colorOf: (groupId: string) => string | undefined; editSaving: (m: MonthSaving) => void; fixedSaving: number | null; savingsByMonth: Record<string, number>; goTo: (i: number) => void; usualPerDay: number; tab: Tab; setTab: (t: Tab) => void };
+  blocks: Record<string, boolean>; toggleBlock: (key: string, el?: HTMLElement) => void; colorOf: (groupId: string) => string | undefined; editSaving: (m: MonthSaving) => void; fixedSaving: number | null; savingsByMonth: Record<string, number>; goTo: (i: number) => void; openEvent: (id: string) => void; usualPerDay: number; tab: Tab; setTab: (t: Tab) => void };
 
 function Block({ color, title, amount, children, danger = false, open, onToggle }: { color: string; title: string; amount: number; children: ReactNode; danger?: boolean; open: boolean; onToggle: (el: HTMLElement) => void }) {
   return (
@@ -172,6 +174,7 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
     ...spendGroups.map((g) => [sum(spentByCat, g.categories.filter((c) => !x.committed.has(c))), x.colorOf(g.id) ?? C.spent] as Seg),
     ...Object.keys(spentByCat).filter((c) => !grouped.has(c) && !x.committed.has(c) && !OTHER_CATS.includes(c)).map((c) => [spentByCat[c] ?? 0, x.colorOf(`cat:${c}`) ?? C.spent] as Seg),
   ].filter(([v]) => v > 0);
+  for (const e of m.events ?? []) spentSegs.push([e.amount + e.left, x.colorOf(`cat:${e.category}`) ?? C.spent]);
   spentSegs.push([Math.max(0, m.spent - spentSegs.reduce((t, [v]) => t + v, 0)), REST_COLOR]);
   const fixedSegs: Seg[] = [
     ...groupsOn.map((g) => [sum(m.byCat, g.categories) + pendingOf(g.categories), x.colorOf(g.id) ?? C.fixed] as Seg),
@@ -318,6 +321,26 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
         </Block>
         <Block color={C.spent} title={kind === "cur" ? "Gastado y previsto" : "Gastado"} amount={m.spent} open={focus === "g"} onToggle={(el) => x.toggleBlock(`${kind}:g`, el)}>
           <GroupsList plan={x.plan as never} mode={kind === "next" ? "next" : kind === "prev" ? "prev" : "now"} {...x.list} section={{ kind: "spent", groupIds: x.groupsOn, cats: x.committed }} />
+          {!!m.events?.length && (
+            <ul className="divide-y divide-slate-100 border-t border-slate-100">
+              {m.events.map((e) => (
+                <li key={e.id}>
+                  <button type="button" onClick={() => x.openEvent(e.id)} className="flex w-full items-center gap-3 py-3.5 text-left">
+                    <span className="relative">
+                      <CategoryIcon category={e.category} />
+                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-slate-900">{e.title}</span>
+                      <span className="block truncate text-xs text-blue-700">{e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
+                    </span>
+                    <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-slate-900">{eur(e.amount, 0)}</b>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {m.spent <= 0 && kind !== "next" && <p className="py-1 text-sm text-slate-500">Nada todavía.</p>}
           {!!m.consumed?.length && (
             <>
@@ -415,6 +438,7 @@ export function LeftToSpend() {
   const [blocks, setBlocks] = useState<Record<string, boolean>>({});
   const [restored, setRestored] = useState(false);
   const [editSaving, setEditSaving] = useState<MonthSaving | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
   const [groupsOn, setGroupsOn] = useState<Set<string>>(new Set());
   const [catsOn, setCatsOn] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -480,7 +504,7 @@ export function LeftToSpend() {
     const g = data.groups.find((x) => x.id === id); return g?.categories[0] ? categoryHex(g.categories[0]) : undefined;
   };
   const x: Ctx = { plan: data, committed, groupsOn, catsOn, toggleGroup, toggleCat, busy, list, blocks, colorOf, editSaving: (ms: MonthSaving) => setEditSaving(ms), fixedSaving: data.budget.savingsGoal, savingsByMonth: data.savingsByMonth ?? {},
-    goTo: swipe.goTo, tab, setTab, usualPerDay,
+    goTo: swipe.goTo, tab, setTab, usualPerDay, openEvent: setEventId,
     // Un bloque abierto a la vez por ciclo: es el que muestra el aro.
     toggleBlock: (k, el) => (keepInPlace(el), setBlocks((b) => { const kd = k.split(":")[0]; const was = !!b[k]; return { ...b, [`${kd}:c`]: false, [`${kd}:g`]: false, [`${kd}:a`]: false, [k]: !was }; })) };
 
@@ -500,6 +524,12 @@ export function LeftToSpend() {
     const debts = (data.debts ?? []).filter((d) => d.paidCycle === mo.start);
     const consumed = (data.debts ?? []).filter((d) => d.consumedCycle === mo.start && d.paidCycle !== mo.start);
     const debtSum = debts.reduce((t, d) => t + d.amount, 0);
+    // Eventos (gastos incluidos en un previsto) de este mes: una línea por evento con lo gastado en él.
+    const events: Ev[] = (data.events ?? []).flatMap((e) => {
+      const inMo = e.txs.filter((t) => t.date >= mo.start && t.date <= mo.end);
+      if (!inMo.length) return [];
+      return [{ id: e.id, title: e.title, category: e.category, amount: Math.round(inMo.reduce((x, t) => x + t.amount, 0) * 100) / 100, count: inMo.length, left: k === "cur" ? e.left : 0, total: e.total }];
+    });
     const byCat = (k === "prev" ? data.history[1]?.full : data.history[0]?.full) ?? {};
     const comp = sum(byCat, committed);
     const pending = k === "cur" ? pendingCur : {};
@@ -512,10 +542,11 @@ export function LeftToSpend() {
       + (data.pending ?? []).filter((p) => !committed.has(p.category)).reduce((t, p) => t + p.amount, 0) : 0;
     const plannedByCat: Record<string, number> = {};
     if (k === "cur") {
-      for (const p of (data.planned ?? []).filter((p) => p.date >= data.cycle.start && p.date <= data.cycle.end)) plannedByCat[p.category] = (plannedByCat[p.category] ?? 0) + p.amount;
+      // Lo que queda de un evento (previsto con gastos ya incluidos) va en la línea del evento, no en su categoría.
+      for (const p of (data.planned ?? []).filter((p) => !p.used && p.date >= data.cycle.start && p.date <= data.cycle.end)) plannedByCat[p.category] = (plannedByCat[p.category] ?? 0) + p.amount;
       for (const p of (data.pending ?? []).filter((p) => !committed.has(p.category))) plannedByCat[p.category] = (plannedByCat[p.category] ?? 0) + p.amount;
     }
-    return { incomeByCat: mo.incomeByCat, planned: plannedByCat, debts, consumed, label: mo.label, start: mo.start, income: mo.income, fixed: comp + sum(pending, Object.keys(pending)) + debtSum, spent: Math.max(0, totalSpent - comp - debtSum) + planned, carry: mo.carry, byCat, pending };
+    return { events, incomeByCat: mo.incomeByCat, planned: plannedByCat, debts, consumed, label: mo.label, start: mo.start, income: mo.income, fixed: comp + sum(pending, Object.keys(pending)) + debtSum, spent: Math.max(0, totalSpent - comp - debtSum) + planned, carry: mo.carry, byCat, pending };
   };
   const waiting = data.money.cur.income <= 0 && (data.budget.income ?? 0) > 0;
   const cur = cycleOf("cur");
@@ -526,6 +557,12 @@ export function LeftToSpend() {
 
   return (
     <div ref={swipe.root} className="pb-4 [overflow-anchor:none]">
+      {(() => {
+        const e = (data.events ?? []).find((x) => x.id === eventId);
+        const p = (data.planned ?? []).find((x) => x.id === eventId);
+        const item = e ? { id: e.id, title: e.title, amount: p?.amount ?? 0, date: e.date, category: e.category, total: e.total, used: e.used } : null;
+        return <PlannedDetailSheet item={item} onClose={() => setEventId(null)} onDelete={(it) => { setEventId(null); void fapi("planned/delete", { id: it.id }).then(refreshFinance); }} />;
+      })()}
       <SavingsGoalSheet open={!!editSaving} onClose={() => setEditSaving(null)} month={editSaving}
         current={editSaving ? data.savingsByMonth?.[editSaving.start] ?? data.budget.savingsGoal : data.budget.savingsGoal} income={data.budget.income} />
       {headerMonth && createPortal(<>{monthOf(pages[page][1].start) || pages[page][1].label}</>, headerMonth)}
