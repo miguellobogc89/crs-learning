@@ -321,26 +321,6 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
         </Block>
         <Block color={C.spent} title={kind === "cur" ? "Gastado y previsto" : "Gastado"} amount={m.spent} open={focus === "g"} onToggle={(el) => x.toggleBlock(`${kind}:g`, el)}>
           <GroupsList plan={x.plan as never} mode={kind === "next" ? "next" : kind === "prev" ? "prev" : "now"} {...x.list} section={{ kind: "spent", groupIds: x.groupsOn, cats: x.committed }} />
-          {!!m.events?.length && (
-            <ul className="divide-y divide-slate-100 border-t border-slate-100">
-              {m.events.map((e) => (
-                <li key={e.id}>
-                  <button type="button" onClick={() => x.openEvent(e.id)} className="flex w-full items-center gap-3 py-3.5 text-left">
-                    <span className="relative">
-                      <CategoryIcon category={e.category} />
-                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-slate-900">{e.title}</span>
-                      <span className="block truncate text-xs text-blue-700">{e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
-                    </span>
-                    <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-slate-900">{eur(e.amount, 0)}</b>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
           {m.spent <= 0 && kind !== "next" && <p className="py-1 text-sm text-slate-500">Nada todavía.</p>}
           {!!m.consumed?.length && (
             <>
@@ -496,6 +476,7 @@ export function LeftToSpend() {
       router.push(`/finanzas/grupo/${id}${q.toString() ? `?${q}` : ""}`);
     },
     toCategory: (key) => (store.set(KEY.scroll, String(scroller()?.scrollTop ?? 0)), router.push(`/finanzas/categoria/${encodeURIComponent(key)}${nextQ ? `?${nextQ}` : ""}`)),
+    openEvent: (id) => setEventId(id),
   };
   const spendGroups = data.groups.filter((g) => !groupsOn.has(g.id) && g.categories.length);
   // El color de cada grupo o categoría en el aro es el de su icono.

@@ -33,6 +33,8 @@ type Plan = {
   cancelledNow?: Cancel[];
   loans?: { key: string; name: string; owed: number }[];
   lineLogo?: Record<string, string>;
+  money?: { prev: { start: string; end: string }; cur: { start: string; end: string } };
+  events?: { id: string; title: string; category: string; total: number; left: number; txs: { id: string; date: string; amount: number; category: string }[] }[];
   next?: { cycle: { start: string; end: string; label: string }; items: NextItem[]; cancelled: Cancel[] };
 };
 // Lo que Inicio recuerda en esta sesión al ir a una hoja y volver: el mes que se miraba y, de cada mes, qué grupo
@@ -45,7 +47,39 @@ const store = {
   set: (k: string, v: string | null) => { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch { /* ignorar */ } },
 };
 /** Lo que comparten las dos listas (este mes y el que viene): mismo desplegar, mismo ir a la hoja. */
-export type ListProps = { plan: Plan; open: string | null; toggle: (id: string, header: HTMLElement) => void; toSheet: (id: string, target?: { cat?: string; sub?: string }) => void; toCategory: (key: string) => void };
+export type ListProps = { plan: Plan; open: string | null; toggle: (id: string, header: HTMLElement) => void; toSheet: (id: string, target?: { cat?: string; sub?: string }) => void; toCategory: (key: string) => void; openEvent?: (id: string) => void };
+
+type EventLine = { id: string; title: string; category: string; amount: number; count: number; left: number };
+/** Eventos (gastos incluidos en un previsto) de un mes, con lo que cae en cada categoría para colocarlos en su grupo. */
+function eventsIn(plan: Plan, mode: Mode, cats: (c: string) => boolean): EventLine[] {
+  const range = mode === "prev" ? plan.money?.prev : mode === "now" ? plan.money?.cur ?? plan.cycle : null;
+  if (!range) return [];
+  return (plan.events ?? []).flatMap((e) => {
+    const txs = e.txs.filter((t) => t.date >= range.start && t.date <= range.end && cats(t.category));
+    if (!txs.length) return [];
+    return [{ id: e.id, title: e.title, category: e.category, amount: Math.round(txs.reduce((x, t) => x + t.amount, 0) * 100) / 100, count: txs.length, left: mode === "now" ? e.left : 0 }];
+  });
+}
+
+/** Un evento dentro de su grupo, como una línea más: su nombre, cuántos gastos y lo gastado. Abre el conjunto. */
+function EventRow({ e, onOpen, big = false }: { e: EventLine; onOpen?: () => void; big?: boolean }) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className={`flex w-full items-center gap-3 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500 ${big ? "py-3.5" : "py-2.5"}`}>
+        <span className="relative">
+          <CategoryIcon category={e.category} />
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate ${big ? "text-[15px] font-semibold text-slate-900" : "text-sm text-slate-800"}`}>{e.title}</span>
+          <span className="block truncate text-xs text-blue-700">{e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
+        </span>
+        <span className={`amount shrink-0 font-semibold tabular-nums text-slate-900 ${big ? "text-[15px]" : "text-sm"}`}>{eur(e.amount, big ? 0 : 2)}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+      </button>
+    </li>
+  );
+}
 const scroller = () => document.querySelector<HTMLElement>("main");
 
 // ── Vista sin desplegar: a qué ritmo vas en cada grupo, en palabras y sin cifras ─────────────────
@@ -207,7 +241,7 @@ function LooseRow({ l, mode, onOpen, muted = false, dot, logo }: { l: Line; mode
 /** Para repartir la lista en bloques (laboratorio «Te quedan»): solo lo comprometido o solo lo gastado. */
 export type ListSection = { kind: "committed" | "spent"; groupIds: Set<string>; cats: Set<string> };
 
-export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, section, colorOf }: ListProps & { mode: Mode; section?: ListSection; colorOf?: (groupId: string) => string | undefined }) {
+export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, openEvent, section, colorOf }: ListProps & { mode: Mode; section?: ListSection; colorOf?: (groupId: string) => string | undefined }) {
   const [adding, setAdding] = useState(false);
   const cycles = plan.history ?? [];
   const last = cycles[1] ?? null;
@@ -229,7 +263,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, sect
     return { g, s, lines, ...paceOf(s, last ? sumCats(last.atDay, g.categories) : null) };
   });
   // Solo los grupos con algo en ese mes (gastado, previsto, comprometido o cancelado): los que están a 0 no salen.
-  const rows = groups.filter((r) => r.lines.length)
+  const rows = groups.filter((r) => r.lines.length || eventsIn(plan, mode, (c) => r.g.categories.includes(c)).length)
     .filter((r) => !section || (section.kind === "committed") === section.groupIds.has(r.g.id));
   if (mode === "now") rows.sort((a, b) => PACE_ORDER[a.pace] - PACE_ORDER[b.pace]);
   const judged = rows.filter((r) => r.pace !== "sin_datos");
@@ -275,7 +309,10 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, sect
           const committed = lines.reduce((t, l) => t + l.committed, 0);
           const count = lines.reduce((t, l) => t + l.count, 0);
           const onlyPending = mode === "now" && s.now <= 0 && pendingSum > 0;
-          const spentPrev = lines.reduce((t, l) => t + l.now, 0);
+          // Eventos con gastos de este grupo: van como una línea más y suman en el grupo.
+          const evs = eventsIn(plan, mode, (c) => g.categories.includes(c));
+          const evSum = evs.reduce((t, e) => t + e.amount, 0);
+          const spentPrev = lines.reduce((t, l) => t + l.now, 0) + evSum;
           const dot = colorOf?.(g.id);
           const closed = cycles.slice(1, 4);
           const avgMonth = closed.length ? Math.round(closed.reduce((t, c) => t + g.categories.reduce((u, k) => u + (c.full[k] ?? 0), 0), 0) / closed.length) : 0;
@@ -298,7 +335,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, sect
                 {/* Este mes la cifra hace de semáforo: rojo si te has pasado, ámbar si vas rápido, neutro si vas bien. */}
                 <span className="shrink-0 text-right">
                   <b className={`amount block text-[15px] font-semibold tabular-nums ${mode !== "now" || dot ? "text-slate-900" : onlyPending ? "text-blue-700" : pace === "pasado" ? "text-rose-700" : pace === "alto" ? "text-amber-700" : "text-slate-900"}`}>
-                    {eur(mode === "next" ? committed : mode === "prev" ? spentPrev : onlyPending ? pendingSum : s.now, 0)}
+                    {eur(mode === "next" ? committed : mode === "prev" ? spentPrev : onlyPending && !evSum ? pendingSum : s.now + evSum, 0)}
                   </b>
                   <span className="amount block text-[11px] tabular-nums text-slate-500">{g.goal !== null ? `de ${eur(g.goal, 0)}` : mode === "now" && avgMonth > 0 ? `~${eur(avgMonth, 0)} al mes` : ""}</span>
                 </span>
@@ -310,7 +347,8 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, sect
                   <div className={`mb-3 ${ind}`}>
                     <ul>
                       {lines.map((l) => <LineRow key={l.key} l={l} mode={mode} onOpen={() => toSheet(g.id, lineTarget(l))} logo={plan.lineLogo?.[l.key]} />)}
-                      {!lines.length && <li className="py-2.5 text-sm text-slate-500">{mode === "now" ? "Sin gastos este mes." : "Nada comprometido todavía."}</li>}
+                      {evs.map((e) => <EventRow key={e.id} e={e} onOpen={openEvent ? () => openEvent(e.id) : undefined} />)}
+                      {!lines.length && !evs.length && <li className="py-2.5 text-sm text-slate-500">{mode === "now" ? "Sin gastos este mes." : "Nada comprometido todavía."}</li>}
                     </ul>
                     {extras > 0 && <Link href="/finanzas/extraordinarios" className="amount block pb-1 text-xs text-slate-500 hover:text-slate-700">Además, {eur(extras, 2)} en extraordinarios, aparte. <span className="font-medium text-blue-700">Verlos ›</span></Link>}
                     <button type="button" onClick={() => toSheet(g.id)} className="mt-1 inline-flex items-center gap-0.5 py-1.5 text-sm font-medium text-blue-700 hover:underline">
@@ -324,6 +362,8 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, sect
         })}
         {/* En Inicio, las categorías sin grupo van en la misma lista que los grupos, sin título aparte. */}
         {section && loose.map((l) => <LooseRow key={l.key} l={l} mode={mode} onOpen={() => toCategory(l.cat)} logo={plan.lineLogo?.[l.key]} />)}
+        {/* Eventos cuyos gastos no están en ningún grupo (ni en lo comprometido, si es esa sección). */}
+        {section && eventsIn(plan, mode, (c) => !inGroups.has(c) && (section.kind === "committed") === section.cats.has(c)).map((e) => <EventRow key={e.id} e={e} big onOpen={openEvent ? () => openEvent(e.id) : undefined} />)}
       </ul>
 
       {!section && loose.length > 0 && (
