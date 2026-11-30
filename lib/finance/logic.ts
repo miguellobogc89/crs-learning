@@ -24,6 +24,8 @@ export type Tx = {
   imputedDebt?: boolean;
   /** Retenido: el banco aún no lo ha contabilizado. Cuenta igual que un cargo. */
   pending?: boolean;
+  /** «Es parte de un previsto»: el gasto previsto al que se imputa. */
+  plannedId?: string | null;
 };
 
 // ---------------------------------------------------------------------------------------------------------

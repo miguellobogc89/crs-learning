@@ -8,6 +8,7 @@ import {
   expenseHistoryByCycle, normalize, paydaysFrom, projectCycle, projectSavings, resolvePeriod, summarize, todayIso,
   type Alert, type CycleRule, type CycleSummary, type ForecastItem, type Tx,
 } from "./logic";
+import { familyOf } from "./categories";
 import { getAccounts, getBudgets, getDismissed, getForecastItems, getSettings, getWishlist, loadTxs } from "./store";
 import { budgetMovements, budgetWeeks, conceptKey, detectIncome, detectIncomeAccount, detectedFixedMonthly, planBalance, planBudgetStatus, goalStatus, isPackageCharge, subKey, type GroupCycleTotals, planInsights, packageOwners, packageSpend, transferPlan, unclassifiedFor, wishStatus } from "./plan";
 import { AUTO_SYNC_HOURS } from "./sync";
@@ -307,7 +308,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
     count: rows.length,
     bucketLabels,
     /** Gastos previstos sin cumplir: arriba de la lista, en azul. */
-    planned: plannedOf(ctx.forecastItems),
+    planned: plannedOf(ctx.forecastItems, ctx.txs),
     items: rows.slice(0, 5000).map((t) => {
       const acc = accById.get(t.accountId);
       return {
@@ -542,12 +543,43 @@ const DEFAULT_PLAN_GROUPS: { name: string; categories: string[]; fixed?: boolean
  * ciclo y del ciclo anterior hasta el mismo día del ciclo. Solo gastos reales de cuentas incluidas (sin traspasos
  * ni aportaciones a ahorro). Si aún no tiene grupos y ya hay movimientos, se crean los de inicio.
  */
-/** Gastos previstos («Añadir gasto» con fecha) que aún no se han cumplido con un cargo real. */
-export type Planned = { id: string; title: string; amount: number; date: string; category: string };
-const plannedOf = (items: ForecastItem[]): Planned[] => items
-  .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId)
-  .map((i) => ({ id: i.id, title: i.title, amount: i.amount, date: i.startDate, category: i.category as string }))
-  .sort((a, b) => b.date.localeCompare(a.date));
+/**
+ * Gastos previstos («Añadir gasto» con fecha) que aún no se han cumplido. Los cargos enlazados («Es parte de un
+ * previsto») lo van gastando: queda previsto lo que falta («amount»; «total» y «used» para enseñarlo) y, si se llega
+ * o se pasa, se da por cumplido y deja de salir.
+ */
+export type Planned = { id: string; title: string; amount: number; date: string; category: string; total: number; used: number };
+const plannedOf = (items: ForecastItem[], txs: Tx[] = []): Planned[] => {
+  const used = new Map<string, number>();
+  for (const t of txs) if (t.plannedId) used.set(t.plannedId, (used.get(t.plannedId) ?? 0) - t.amount);
+  return items
+    .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId)
+    .map((i) => { const u = round2(used.get(i.id) ?? 0); return { id: i.id, title: i.title, amount: round2(i.amount - u), date: i.startDate, category: i.category as string, total: i.amount, used: u }; })
+    .filter((p) => p.amount > 0.005)
+    .sort((a, b) => b.date.localeCompare(a.date));
+};
+
+/**
+ * Sugerencias de «¿Es parte de este previsto?» (30/11/2026): cargos de los últimos 45 días sin enlazar que encajan con
+ * un previsto que aún tiene dinero: a 7 días o menos de su fecha, de la misma categoría o de su familia (Navidad en
+ * Regalos y la compra en Moda) y con un importe que cabe (con margen) en lo que queda. Nunca se enlaza solo; lo que
+ * respondes con «No» no vuelve a preguntarse (se guarda como aviso descartado «previsto-sug:<cargo>»).
+ */
+function plannedSuggestions(ctx: Awaited<ReturnType<typeof financeContext>>) {
+  const open = plannedOf(ctx.forecastItems, ctx.txs);
+  if (!open.length) return [];
+  const since = addDays(ctx.today, -45);
+  const out: { txId: string; title: string; amount: number; date: string; plannedId: string; plannedTitle: string; left: number }[] = [];
+  for (const t of ctx.txs) {
+    if (t.date < since || t.amount >= 0 || t.plannedId || t.kind !== "gasto" || ctx.dismissed.has(`previsto-sug:${t.id}`)) continue;
+    const fam = familyOf(t.category).key;
+    const p = open.find((x) => daysBetween(x.date < t.date ? x.date : t.date, x.date < t.date ? t.date : x.date) <= 7
+      && (x.category === t.category || familyOf(x.category).key === fam)
+      && -t.amount <= x.amount * 1.5 + 1);
+    if (p) out.push({ txId: t.id, title: t.alias?.trim() || t.counterparty || t.description, amount: round2(-t.amount), date: t.date, plannedId: p.id, plannedTitle: p.title, left: p.amount });
+  }
+  return out.slice(0, 10);
+}
 
 /**
  * Un gasto mensual cae una vez en cada ciclo, el mismo día del mes que su último cargo (el 31 pasa a ser el 30 en
@@ -586,7 +618,7 @@ function nextMonthCommitted(ctx: Awaited<ReturnType<typeof financeContext>>) {
     while (d < cycle.start) d = addDays(d, r.intervalDays);
     for (; d <= cycle.end; d = addDays(d, r.intervalDays)) items.push({ id: `rec:${r.key}:${d}`, title: r.label, amount: round2(-r.amount), date: d, category: r.category, subcategory: r.subcategory ?? null, source: "repite", txId: lastTx.get(r.key), key: r.key, frequency: r.frequency });
   }
-  for (const p of plannedOf(ctx.forecastItems)) {
+  for (const p of plannedOf(ctx.forecastItems, ctx.txs)) {
     if (p.date >= cycle.start && p.date <= cycle.end) items.push({ ...p, subcategory: null, source: "previsto" });
   }
   const cancelled = ctx.recurring.filter((r) => r.amount < 0 && ctx.cancelled.has(r.key))
@@ -759,7 +791,8 @@ export async function planView(userId: string) {
     history,
     daily,
     extras: extras.sort((a, b) => b.amount - a.amount),
-    planned: plannedOf(ctx.forecastItems),
+    planned: plannedOf(ctx.forecastItems, ctx.txs),
+    plannedSuggestions: plannedSuggestions(ctx),
     pending: pend.items.map(withLogo), cancelledNow: pend.cancelled.map(withLogo),
     next: { ...nxt, items: nxt.items.map(withLogo), cancelled: nxt.cancelled.map(withLogo) },
     committedCategories: ctx.settings.committedCategories,

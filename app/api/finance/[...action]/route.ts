@@ -206,6 +206,17 @@ export async function POST(req: Request, route: RouteContext) {
       // Logos de comercios: la IA traduce los comercios aún no mirados a la web de su marca (se guarda para todos).
       return ok(await resolveLogos(uid));
     }
+    if (action === "transaction/planned") {
+      // «Es parte de un previsto»: enlaza (o desenlaza, con null) un cargo con un gasto previsto tuyo.
+      const pid = body.plannedId === null || body.plannedId === "" ? null : String(body.plannedId);
+      if (pid) {
+        const own = await prisma.finance_forecast_items.findFirst({ where: { id: pid, user_id: uid, source: "previsto" }, select: { id: true } });
+        if (!own) return fail("Previsto no encontrado", 404);
+      }
+      const r = await prisma.finance_transactions.updateMany({ where: { id: str("id"), user_id: uid }, data: { planned_id: pid, updated_at: new Date() } });
+      if (!r.count) return fail("Movimiento no encontrado", 404);
+      return ok({ ok: true });
+    }
     if (action === "transaction/imputed") {
       // «Cambiar fecha»: mes al que se imputa el gasto (null = el del cargo). No toca la fecha real del cargo.
       const raw = body.date;

@@ -145,7 +145,9 @@ function Row({ onClick, children, chevron = true }: { onClick?: () => void; chil
 
 export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item | null; onClose: () => void; items?: Item[] }) {
   const [override, setOverride] = useState<Partial<Values>>({});
-  const [sheet, setSheet] = useState<null | "category" | "subcategory" | "note" | "kind" | "month">(null);
+  const [sheet, setSheet] = useState<null | "category" | "subcategory" | "note" | "kind" | "month" | "planned">(null);
+  // «Es parte de un previsto»: el previsto enlazado (lo guardado o lo que acabas de elegir).
+  const [linked, setLinked] = useState<string | null | undefined>(undefined);
   // «Cambiar fecha»: mes en que cuenta el gasto (lo guardado o lo que acabas de elegir).
   const [imputed, setImputed] = useState<string | null | undefined>(undefined);
   // «Es una deuda»: solo el consumo pasa al mes elegido; el cargo sigue contando en el mes en que se pagó.
@@ -161,7 +163,9 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // Préstamos temporales abiertos (lo que debes a cada persona), para reconocer una devolución.
-  const loans = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[] }>("plan").data?.loans ?? [];
+  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[] }>("plan").data;
+  const loans = planData?.loans ?? [];
+  const previstos = planData?.planned ?? [];
   const [lender, setLender] = useState("");
   const id = item?.id;
 
@@ -171,7 +175,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   // Cómo estaba al abrirlo: el botón de parecidos solo sale si lo has cambiado respecto a esto.
   const [opened, setOpened] = useState<Values | null>(null);
   useEffect(() => {
-    setOverride({}); setSheet(null); setEditingName(false); setSimilar(null); setToast(null); setErr(null); setImputed(undefined); setDebt(undefined); setRec(null);
+    setOverride({}); setSheet(null); setEditingName(false); setSimilar(null); setToast(null); setErr(null); setImputed(undefined); setDebt(undefined); setLinked(undefined); setRec(null);
     setOpened(item ? valuesOf(item) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -333,6 +337,20 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
       setImputed(prev); setDebt(prevDebt);
       setErr(errorText(e));
     }
+  };
+  const linkPlanned = async (pid: string | null) => {
+    const prev = linked === undefined ? item.plannedId ?? null : linked;
+    if (pid === prev) return;
+    setLinked(pid);
+    try {
+      await fapi("transaction/planned", { id: item.id, plannedId: pid });
+      refreshFinance();
+      const name = pid ? previstos.find((x) => x.id === pid)?.title ?? "el previsto" : null;
+      setToast({ text: name ? `Descontado de «${name}»` : "Ya no es parte de un previsto", undo: () => {
+        setLinked(prev);
+        void fapi("transaction/planned", { id: item.id, plannedId: prev }).then(refreshFinance).catch((e) => setErr(errorText(e)));
+      } });
+    } catch (e) { setLinked(prev); setErr(errorText(e)); }
   };
   const changeMonth = (ym: string, asDebt: boolean) => {
     const next = ym === chargeMonth ? null : `${ym}-28`;
@@ -501,6 +519,20 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                   </label>
                 </li>
               )}
+              {spend && item.amount < 0 && (() => {
+                const pid = linked === undefined ? item.plannedId ?? null : linked;
+                const p = pid ? previstos.find((x) => x.id === pid) : null;
+                return (
+                  <Row onClick={() => setSheet("planned")}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] text-slate-800">{pid ? `Parte de «${p?.title ?? "un previsto ya cumplido"}»` : "Es parte de un previsto"}</span>
+                      <span className="block text-xs text-slate-400">
+                        {pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "Si este gasto ya lo tenías previsto (la comida de empresa, las compras de Navidad…), se descuenta de ahí."}
+                      </span>
+                    </span>
+                  </Row>
+                );
+              })()}
               {spend && (
                 <Row onClick={() => { setDebtDraft(currentDebt); setSheet("month"); }}>
                   <span className="min-w-0 flex-1">
@@ -579,6 +611,18 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             />
           </BottomSheet>
           <PickSheet
+            open={sheet === "planned"}
+            onClose={() => setSheet(null)}
+            title="¿De qué previsto es parte?"
+            subtitle="Se descuenta de lo previsto. El gasto sigue en su categoría."
+            current={(linked === undefined ? item.plannedId ?? null : linked) ?? "__none"}
+            options={[
+              ...previstos.map((x) => ({ key: x.id, label: x.title, hint: `${x.used > 0 ? `Quedan ${eur(x.amount, 0)} de ${eur(x.total, 0)}` : eur(x.total, 0)} · ${longDay(x.date)}` })),
+              ...((linked === undefined ? item.plannedId : linked) ? [{ key: "__none", label: "No es parte de ninguno" }] : []),
+            ]}
+            onPick={(k) => void linkPlanned(k === "__none" ? null : k)}
+          />
+          <PickSheet
             open={sheet === "month"}
             onClose={() => setSheet(null)}
             title="¿En qué mes cuenta este gasto?"
@@ -621,7 +665,9 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
 
 // ── Gasto previsto: la misma pantalla de detalle, marcada como previsto ─────────────────────────
 
-export type PlannedItem = { id: string; title: string; amount: number; date: string; category: string };
+export type PlannedItem = { id: string; title: string; amount: number; date: string; category: string; total?: number; used?: number };
+/** Para editar un previsto se usa su importe entero, no lo que queda tras los cargos enlazados. */
+const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, title: p.title, amount: p.total ?? p.amount, date: p.date, category: p.category } : null);
 
 /**
  * Detalle de un gasto previsto (aún sin pagar): la misma pantalla que un movimiento, con la marca «Previsto, sin
@@ -629,7 +675,7 @@ export type PlannedItem = { id: string; title: string; amount: number; date: str
  * y se puede borrar. Al llegar el cargo del banco se enlazará con él (fase 4).
  */
 export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedItem | null; onClose: () => void; onDelete: (p: PlannedItem) => void }) {
-  const [v, setV] = useState<PlannedItem | null>(item);
+  const [v, setV] = useState<PlannedItem | null>(whole(item));
   const [sheet, setSheet] = useState<null | "category" | "amount" | "date">(null);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState("");
@@ -637,7 +683,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
   const [err, setErr] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dateDraft, setDateDraft] = useState("");
-  useEffect(() => { setV(item); setSheet(null); setEditingName(false); setToast(null); setErr(null); setConfirmDelete(false); }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setV(whole(item)); setSheet(null); setEditingName(false); setToast(null); setErr(null); setConfirmDelete(false); }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 5000); return () => window.clearTimeout(t); }, [toast]);
   if (!item || !v) return null;
 

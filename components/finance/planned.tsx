@@ -16,7 +16,7 @@ import { CategoryPicker } from "./category-picker";
 import { PlannedDetailSheet } from "./movement-detail";
 import { aboveKeyboard, useKeyboardInset } from "./use-keyboard-inset";
 
-export type Planned = { id: string; title: string; amount: number; date: string; category: string };
+export type Planned = { id: string; title: string; amount: number; date: string; category: string; total?: number; used?: number };
 
 const todayIso = () => {
   const d = new Date();
@@ -60,7 +60,7 @@ function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; o
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium text-slate-900">{p.title}</span>
-          <span className="block truncate text-xs text-blue-700">Previsto · {longDay(p.date)} · {categoryOf(p.category).label}</span>
+          <span className="block truncate text-xs text-blue-700">{p.used ? `Quedan de ${eur(p.total ?? 0, 0)}` : "Previsto"} · {longDay(p.date)} · {categoryOf(p.category).label}</span>
         </span>
         <span className="amount shrink-0 text-[15px] font-semibold tabular-nums text-blue-700">{eur(-p.amount, 2)}</span>
       </button>
@@ -110,7 +110,7 @@ export function PlannedList({ items, repeats = [], cancelled = [], onOpenRepeat,
       refreshFinance();
       setToast({ text: `«${p.title}» borrado`, undo: () => {
         setToast(null);
-        void fapi("planned", { title: p.title, amount: p.amount, date: p.date, category: p.category }).then(refreshFinance);
+        void fapi("planned", { title: p.title, amount: p.total ?? p.amount, date: p.date, category: p.category }).then(refreshFinance);
       } });
     } catch (e) {
       setHidden((h) => { const n = new Set(h); n.delete(p.id); return n; });
@@ -167,7 +167,7 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
   useEffect(() => {
     if (!open) return;
     setStep("form"); setErr(null); setBusy(false); setConfirmDelete(false);
-    setTitle(editing?.title ?? ""); setAmount(editing ? String(editing.amount).replace(".", ",") : "");
+    setTitle(editing?.title ?? ""); setAmount(editing ? String(editing.total ?? editing.amount).replace(".", ",") : "");
     setDate(editing?.date ?? defaultDate ?? todayIso()); setCategory(editing?.category ?? null);
   }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
