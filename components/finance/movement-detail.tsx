@@ -669,7 +669,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
  * «Incluir gastos» desde un previsto: todos tus gastos con una casilla; marcados, los que ya están incluidos en él.
  * Arriba, los más cercanos a su fecha. Cada casilla se guarda al momento.
  */
-function IncludeSheet({ open, onClose, planned }: { open: boolean; onClose: () => void; planned: PlannedItem }) {
+export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean; onClose: (included: number) => void; planned: PlannedItem; intro?: string }) {
   const list = useFinance<List>(open ? "transactions?all=1" : null);
   const [q, setQ] = useState("");
   const [over, setOver] = useState<Record<string, string | null>>({});
@@ -689,7 +689,7 @@ function IncludeSheet({ open, onClose, planned }: { open: boolean; onClose: () =
     finally { setBusy(null); }
   };
   return (
-    <BottomSheet open={open} onClose={onClose} title="Incluir gastos" subtitle={planned.title} tall>
+    <BottomSheet open={open} onClose={() => onClose((list.data?.items ?? []).filter((t) => (t.id in over ? over[t.id] : t.plannedId ?? null) === planned.id).length)} title="Incluir gastos" subtitle={intro ?? planned.title} tall>
       <label className="mx-5 mb-2 flex shrink-0 items-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" />

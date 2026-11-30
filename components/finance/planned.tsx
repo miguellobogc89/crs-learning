@@ -153,7 +153,7 @@ export function PlannedList({ items, repeats = [], cancelled = [], onOpenRepeat,
 }
 
 /** «Añadir gasto»: hoja que sube desde abajo; la categoría se elige con el selector de categorías. */
-export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defaultDate, asEvent = false }: { open: boolean; onClose: () => void; editing?: Planned | null; onDelete?: () => void; defaultDate?: string; asEvent?: boolean }) {
+export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defaultDate, asEvent = false, onCreated }: { open: boolean; onClose: () => void; editing?: Planned | null; onDelete?: () => void; defaultDate?: string; asEvent?: boolean; onCreated?: (p: Planned) => void }) {
   const [step, setStep] = useState<"form" | "category">("form");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -182,9 +182,10 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
     setBusy(true); setErr(null);
     try {
       const fields = { title: title.trim(), amount: isEvent && !t ? 0 : Math.round(value * 100) / 100, date, category };
-      await fapi(editing ? "planned/update" : "planned", editing ? { id: editing.id, ...fields } : fields);
+      const res = await fapi<{ id?: string }>(editing ? "planned/update" : "planned", editing ? { id: editing.id, ...fields } : fields);
       refreshFinance();
       onClose();
+      if (!editing && res?.id) onCreated?.({ id: res.id, ...fields, total: fields.amount, used: 0 });
     } catch (e) {
       setErr(errorText(e));
       setBusy(false);

@@ -4,11 +4,26 @@
 import { useState } from "react";
 import { CalendarClock, ChevronRight, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { AddExpenseSheet } from "./planned";
+import { AddExpenseSheet, type Planned } from "./planned";
+import { IncludeSheet } from "./movement-detail";
+import { fapi, refreshFinance } from "./api";
 
 export function AddButton() {
   const [menu, setMenu] = useState(false);
   const [event, setEvent] = useState(false);
+  // Un evento sin presupuesto se llena justo después de crearlo: si no se le incluye ningún gasto, no se guarda.
+  const [filling, setFilling] = useState<Planned | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const doneFilling = async (included: number) => {
+    const p = filling;
+    setFilling(null);
+    if (p && included === 0) {
+      await fapi("planned/delete", { id: p.id }).catch(() => undefined);
+      refreshFinance();
+      setNote(`«${p.title}» no se ha guardado: un evento sin presupuesto necesita al menos un gasto.`);
+      window.setTimeout(() => setNote(null), 5000);
+    }
+  };
   return (
     <>
       <button type="button" onClick={() => setMenu(true)} aria-label="Añadir"
@@ -37,7 +52,11 @@ export function AddButton() {
           </ul>
         </SheetContent>
       </Sheet>
-      <AddExpenseSheet open={event} onClose={() => setEvent(false)} asEvent />
+      <AddExpenseSheet open={event} onClose={() => setEvent(false)} asEvent onCreated={(p) => { if (!p.amount) setFilling(p); }} />
+      {filling && <IncludeSheet open onClose={(n) => void doneFilling(n)} planned={filling} intro={`Marca los gastos de «${filling.title}»`} />}
+      {note && (
+        <div role="status" className="fixed inset-x-4 bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] z-[70] mx-auto max-w-md rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">{note}</div>
+      )}
     </>
   );
 }
