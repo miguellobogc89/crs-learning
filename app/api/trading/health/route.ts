@@ -1,10 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { isOfficialDeployment } from "@/lib/app/official";
+import { kamikazeTick } from "@/lib/trading/kamikaze/engine";
+import { maybeRunAgents } from "@/lib/trading/agents/service";
 import { syncHealth } from "@/lib/trading/notifications";
 import { deliverPending } from "@/lib/push/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 300;
 
 /**
  * Vigilante: lo llama un trabajo de GitHub Actions cada 15 minutos (fuera de Vercel, para que avise también
@@ -12,6 +15,12 @@ export const maxDuration = 30;
  * trabajo falle y GitHub mande un correo. Sin datos sensibles: solo cuántos problemas y cuáles.
  */
 export async function GET() {
+  // Y despierta a los agentes (FARO, kamikazes, ENJAMBRE y su copia en Kraken) en el despliegue oficial: así la
+  // revisión de cada 5 minutos no depende de los crons de Vercel ni de servicios externos. Una cada 2 min como mucho.
+  if (isOfficialDeployment()) {
+    after(() => kamikazeTick().then(() => undefined).catch((e) => console.error("[trading] kamikazes (vigilante)", e)));
+    after(() => maybeRunAgents().then(() => undefined).catch((e) => console.error("[trading] agentes (vigilante)", e)));
+  }
   try {
     const { problems } = await syncHealth();
     // Al móvil también desde aquí: si la revisión de Vercel se para, este aviso es el único que sale.
