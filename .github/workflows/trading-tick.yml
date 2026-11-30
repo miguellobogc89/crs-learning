@@ -13,4 +13,4 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Despertar a los agentes
-        run: curl -sS -w '\n%{http_code}\n' --max-time 60 https://crs-learning.vercel.app/api/trading/health || true
+        run: curl -sS -w '\n%{http_code}\n' --max-time 60 https://www.crussader.com/api/trading/health || true
