@@ -69,7 +69,7 @@ export function MovementRowButton({ t, onClick }: { t: Item; onClick: () => void
           <span className={`truncate text-[15px] font-medium ${t.kind === "interna" ? "text-slate-600" : "text-slate-900"}`}>{label(t)}</span>
         </span>
         <span className="mt-0.5 block truncate text-xs text-slate-500">
-          {t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""} · {shortDay(t.date)}
+          {t.plannedTitle ? <span className="font-medium text-blue-700">{t.plannedTitle}</span> : <>{t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""}</>} · {shortDay(t.date)}
           {t.pending && <span className="text-amber-700"> · Retenido</span>}
           {t.extraordinary && <span className="text-amber-700"> · Extraordinario</span>}
           {t.imputedDate && t.imputedDate.slice(0, 7) !== t.date.slice(0, 7) && (

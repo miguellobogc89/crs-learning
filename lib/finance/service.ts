@@ -289,6 +289,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
   // Un pago rechazado (0 €) trae como contraparte al propio titular: su comercio sale del concepto.
   const merchantOf = (t: (typeof rows)[number]) => (Math.abs(t.amount) < 0.005 ? merchantKey(t.description, null) : merchantKey(t.description, t.counterparty));
   const logos = await domainsFor(rows.map(merchantOf));
+  const plannedTitles = new Map(ctx.forecastItems.map((i) => [i.id, i.title]));
   // Tramo (ciclo o mes) de cada fecha, calculado una vez por fecha distinta.
   const bucketOf = new Map<string, string>();
   const bucketLabels: Record<string, string> = {};
@@ -324,6 +325,8 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         cycleStart: cycleFor(t.date, ctx.startDay).start,
         // Pago rechazado: el banco lo deja a 0 €. Solo se ve en Movimientos, tachado; no cuenta en ningún sitio.
         declined: Math.abs(t.amount) < 0.005,
+        // «Incluido en»: el nombre del previsto al que se ha incluido este gasto (sale en azul debajo).
+        plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
         logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logos.get(merchantOf(t)) ?? null,
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,
       };

@@ -6,7 +6,7 @@
 // (copia lo que tenga el movimiento en ese momento, también a los que lleguen); si no lo pulsas, solo cambia este. «Extraordinario» y la nota nunca se copian. Es una capa sobre la lista, así que
 // al volver la lista conserva filtros y scroll. Lo usan Movimientos (móvil y escritorio) y Plan.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarClock, Check, ChevronRight, Loader2, Pencil, Search } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, ChevronRight, Loader2, Pencil, Search, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { KINDS, KIND_LABEL, categoryOf, type Kind } from "@/lib/finance/categories";
 import { eur } from "@/components/trading/format";
@@ -15,7 +15,7 @@ import { normalize, personKey, personName, personTokens, samePerson } from "@/li
 import { BankLogo } from "./bank-logo";
 import { CategoryIcon } from "./category-icon";
 import { CategoryPicker } from "./category-picker";
-import { SOURCE_LABEL, categoriesFor, type Item } from "./movement-edit";
+import { SOURCE_LABEL, categoriesFor, type Item, type List } from "./movement-edit";
 import { aboveKeyboard, useKeyboardInset } from "./use-keyboard-inset";
 
 type Field = "category" | "alias" | "subcategory";
@@ -346,7 +346,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
       await fapi("transaction/planned", { id: item.id, plannedId: pid });
       refreshFinance();
       const name = pid ? previstos.find((x) => x.id === pid)?.title ?? "el previsto" : null;
-      setToast({ text: name ? `Descontado de «${name}»` : "Ya no es parte de un previsto", undo: () => {
+      setToast({ text: name ? `Incluido en «${name}»` : "Ya no está incluido en un previsto", undo: () => {
         setLinked(prev);
         void fapi("transaction/planned", { id: item.id, plannedId: prev }).then(refreshFinance).catch((e) => setErr(errorText(e)));
       } });
@@ -525,9 +525,9 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                 return (
                   <Row onClick={() => setSheet("planned")}>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] text-slate-800">{pid ? `Parte de «${p?.title ?? "un previsto ya cumplido"}»` : "Es parte de un previsto"}</span>
+                      <span className="block text-[15px] text-slate-800">{pid ? `Incluido en «${p?.title ?? "un previsto ya cumplido"}»` : "Incluir en…"}</span>
                       <span className="block text-xs text-slate-400">
-                        {pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "Si este gasto ya lo tenías previsto (la comida de empresa, las compras de Navidad…), se descuenta de ahí."}
+                        {pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "En un gasto que ya tenías previsto (la comida de empresa, las compras de Navidad…): se descuenta de ahí."}
                       </span>
                     </span>
                   </Row>
@@ -613,12 +613,12 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
           <PickSheet
             open={sheet === "planned"}
             onClose={() => setSheet(null)}
-            title="¿De qué previsto es parte?"
+            title="¿En qué previsto lo incluyes?"
             subtitle="Se descuenta de lo previsto. El gasto sigue en su categoría."
             current={(linked === undefined ? item.plannedId ?? null : linked) ?? "__none"}
             options={[
               ...previstos.map((x) => ({ key: x.id, label: x.title, hint: `${x.used > 0 ? `Quedan ${eur(x.amount, 0)} de ${eur(x.total, 0)}` : eur(x.total, 0)} · ${longDay(x.date)}` })),
-              ...((linked === undefined ? item.plannedId : linked) ? [{ key: "__none", label: "No es parte de ninguno" }] : []),
+              ...((linked === undefined ? item.plannedId : linked) ? [{ key: "__none", label: "No incluirlo en ninguno" }] : []),
             ]}
             onPick={(k) => void linkPlanned(k === "__none" ? null : k)}
           />
@@ -665,6 +665,60 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
 
 // ── Gasto previsto: la misma pantalla de detalle, marcada como previsto ─────────────────────────
 
+/**
+ * «Incluir gastos» desde un previsto: todos tus gastos con una casilla; marcados, los que ya están incluidos en él.
+ * Arriba, los más cercanos a su fecha. Cada casilla se guarda al momento.
+ */
+function IncludeSheet({ open, onClose, planned }: { open: boolean; onClose: () => void; planned: PlannedItem }) {
+  const list = useFinance<List>(open ? "transactions?all=1" : null);
+  const [q, setQ] = useState("");
+  const [over, setOver] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { if (open) { setQ(""); setOver({}); } }, [open]);
+  const near = (d: string) => Math.abs(new Date(`${d}T00:00:00Z`).getTime() - new Date(`${planned.date}T00:00:00Z`).getTime()) / 86_400_000;
+  const rows = (list.data?.items ?? [])
+    .filter((t) => !t.excluded && !t.declined && t.amount < 0 && t.kind === "gasto")
+    .filter((t) => !q.trim() || fold(`${t.alias ?? ""} ${t.counterparty ?? ""} ${t.description} ${Math.abs(t.amount).toFixed(2).replace(".", ",")}`).includes(fold(q.trim())))
+    .sort((a, b) => (near(a.date) <= 30 ? 0 : 1) - (near(b.date) <= 30 ? 0 : 1) || b.date.localeCompare(a.date))
+    .slice(0, 300);
+  const toggle = async (t: Item, on: boolean) => {
+    setBusy(t.id);
+    setOver((o) => ({ ...o, [t.id]: on ? planned.id : null }));
+    try { await fapi("transaction/planned", { id: t.id, plannedId: on ? planned.id : null }); refreshFinance(); }
+    catch { setOver((o) => { const n = { ...o }; delete n[t.id]; return n; }); }
+    finally { setBusy(null); }
+  };
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Incluir gastos" subtitle={planned.title} tall>
+      <label className="mx-5 mb-2 flex shrink-0 items-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
+        <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" />
+      </label>
+      <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {!list.data && <li className="py-8 text-center text-sm text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></li>}
+        {rows.map((t) => {
+          const pid = t.id in over ? over[t.id] : t.plannedId ?? null;
+          const on = pid === planned.id;
+          const elsewhere = !!pid && !on;
+          return (
+            <li key={t.id}>
+              <label className="flex cursor-pointer items-center gap-3 py-3">
+                <input type="checkbox" checked={on} disabled={busy === t.id} onChange={(e) => void toggle(t, e.target.checked)} className="h-5 w-5 shrink-0 accent-blue-600" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] text-slate-900">{t.alias || t.counterparty || t.description}</span>
+                  <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}{elsewhere && <span className="text-blue-700"> · en «{t.plannedTitle ?? "otro previsto"}»</span>}</span>
+                </span>
+                <span className="amount shrink-0 text-sm font-semibold tabular-nums text-slate-900">{eur(-t.amount, 2)}</span>
+              </label>
+            </li>
+          );
+        })}
+        {list.data && !rows.length && <li className="py-8 text-center text-sm text-slate-400">Sin resultados.</li>}
+      </ul>
+    </BottomSheet>
+  );
+}
+
 export type PlannedItem = { id: string; title: string; amount: number; date: string; category: string; total?: number; used?: number };
 /** Para editar un previsto se usa su importe entero, no lo que queda tras los cargos enlazados. */
 const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, title: p.title, amount: p.total ?? p.amount, date: p.date, category: p.category } : null);
@@ -676,6 +730,7 @@ const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, ti
  */
 export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedItem | null; onClose: () => void; onDelete: (p: PlannedItem) => void }) {
   const [v, setV] = useState<PlannedItem | null>(whole(item));
+  const [including, setIncluding] = useState(false);
   const [sheet, setSheet] = useState<null | "category" | "amount" | "date">(null);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState("");
@@ -742,6 +797,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               </button>
             )}
             <SheetDescription className="mt-1 text-sm text-blue-700">Previsto para el {longDay(v.date)}</SheetDescription>
+            {!!item?.used && <p className="amount mt-1 text-sm text-slate-600">Incluidos {eur(item.used, 2)} · quedan {eur(item.amount, 2)}</p>}
 
             <ul className="mt-5 divide-y divide-slate-100 border-y border-slate-100">
               <Row onClick={() => setSheet("category")}>
@@ -757,6 +813,9 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
                 <span className="amount min-w-0 flex-1 text-[15px] tabular-nums text-slate-800">{eur(v.amount, 2)}</span>
               </Row>
             </ul>
+            <button type="button" onClick={() => setIncluding(true)} className="mt-4 inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-blue-700">
+              <Plus className="h-4 w-4" />Incluir gastos
+            </button>
             {err && <p className="mt-4 text-sm text-red-600">{err}</p>}
             <button type="button" onClick={() => (confirmDelete ? onDelete(v) : setConfirmDelete(true))}
               className={`mt-6 w-full rounded-xl py-3 text-sm font-semibold ${confirmDelete ? "bg-red-600 text-white" : "text-red-600 active:bg-red-50"}`}>
@@ -775,6 +834,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
             <CategoryPicker current={v.category} kind="gasto" movement={{ description: v.title, counterparty: null, amount: -v.amount }}
               onPick={(c) => { setSheet(null); if (c.key !== v.category) void save({ category: c.key }, `Ahora es ${c.label}`); }} />
           </BottomSheet>
+          <IncludeSheet open={including} onClose={() => setIncluding(false)} planned={v} />
           <TextSheet open={sheet === "amount"} onClose={() => setSheet(null)} title="Importe" initial={String(v.amount).replace(".", ",")} placeholder="0,00"
             onSave={(raw) => {
               const t = raw.trim().replace(/\s|€/g, "");
