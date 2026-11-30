@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ChevronRight, Repeat2, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { categoryOf } from "@/lib/finance/categories";
+import { categoryOf, isEventCategory } from "@/lib/finance/categories";
 import { eur } from "@/components/trading/format";
 import { errorText, fapi, longDay, refreshFinance } from "./api";
 import { MerchantLogo } from "./merchant-logo";
@@ -62,7 +62,7 @@ function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; o
           <span className="block truncate text-[15px] font-medium text-slate-900">{p.title}</span>
           <span className="block truncate text-xs text-blue-700">{p.used ? `Quedan de ${eur(p.total ?? 0, 0)}` : "Previsto"} · {longDay(p.date)} · {categoryOf(p.category).label}</span>
         </span>
-        <span className="amount shrink-0 text-[15px] font-semibold tabular-nums text-blue-700">{eur(-p.amount, 2)}</span>
+        <span className="amount shrink-0 text-[15px] font-semibold tabular-nums text-blue-700">{p.total === 0 ? "Sin importe" : eur(-p.amount, 2)}</span>
       </button>
     </li>
   );
@@ -175,11 +175,13 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
     const t = amount.trim().replace(/\s|€/g, "");
     const value = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
     if (!title.trim()) { setErr("Ponle un nombre: «Cena de empresa», «Zapatos»…"); return; }
-    if (!Number.isFinite(value) || value <= 0) { setErr("Escribe el importe"); return; }
+    // En un evento el importe es opcional (sin importe, solo agrupa sus gastos).
+    const isEvent = asEvent || (!!editing && isEventCategory(editing.category));
+    if (isEvent && !t) { /* sin importe */ } else if (!Number.isFinite(value) || value <= 0) { setErr("Escribe el importe"); return; }
     if (!category) { setErr("Elige la categoría"); return; }
     setBusy(true); setErr(null);
     try {
-      const fields = { title: title.trim(), amount: Math.round(value * 100) / 100, date, category };
+      const fields = { title: title.trim(), amount: isEvent && !t ? 0 : Math.round(value * 100) / 100, date, category };
       await fapi(editing ? "planned/update" : "planned", editing ? { id: editing.id, ...fields } : fields);
       refreshFinance();
       onClose();
@@ -205,7 +207,7 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
         </div>
 
         {step === "category" ? (
-          <CategoryPicker current={category ?? ""} kind="gasto" movement={{ description: title, counterparty: null, amount: -1 }}
+          <CategoryPicker current={category ?? ""} kind="gasto" events={asEvent || (!!editing && isEventCategory(editing.category))} movement={{ description: title, counterparty: null, amount: -1 }}
             onPick={(c) => { setCategory(c.key); setStep("form"); }} />
         ) : (
           <form className="space-y-4 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -216,7 +218,7 @@ export function AddExpenseSheet({ open, onClose, editing = null, onDelete, defau
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-800">Importe</span>
+                <span className="mb-1.5 block text-sm font-medium text-slate-800">{asEvent || (!!editing && isEventCategory(editing.category)) ? <>Lo que piensas gastar <span className="font-normal text-slate-400">(opcional)</span></> : "Importe"}</span>
                 <span className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
                   <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(null); }} placeholder="0,00"
                     className="min-w-0 flex-1 bg-transparent py-3 text-base tabular-nums text-slate-900 outline-none" />

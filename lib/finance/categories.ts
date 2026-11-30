@@ -35,7 +35,7 @@ export type CategoryDef = { key: string; label: string; kind: Kind; color: strin
  * otro nombre: «vivienda» es «Alquiler o hipoteca», «ocio» es «Otros de ocio»…) para no tocar lo ya guardado.
  * `color` es el tono de la familia (pastillas y gráficos); `tab`, la pestaña del selector.
  */
-export type FamilyDef = { key: string; label: string; color: string; tab: "gasto" | "ingreso" | "no_computable"; cats: { key: string; label: string; hint: string; kind?: Kind }[] };
+export type FamilyDef = { key: string; label: string; color: string; tab: "gasto" | "ingreso" | "no_computable" | "evento"; cats: { key: string; label: string; hint: string; kind?: Kind }[] };
 
 export const FAMILIES: FamilyDef[] = [
   { key: "casa", label: "Casa", color: "blue", tab: "gasto", cats: [
@@ -103,6 +103,25 @@ export const FAMILIES: FamilyDef[] = [
     { key: "solidaridad", label: "Solidaridad", hint: "ONG, donaciones…" },
     { key: "otros_gastos", label: "Otros gastos", hint: "¿Seguro que no encaja en otra?" },
   ] },
+  // Solo para eventos (30/11/2026): la categoría de un evento (previsto) para su icono y su nombre. No se usan para
+  // clasificar movimientos (ni la IA ni el selector de los movimientos las ofrecen): sus gastos van en las de siempre.
+  { key: "eventos", label: "Eventos", color: "violet", tab: "evento", cats: [
+    { key: "ev_escapada", label: "Escapada", hint: "Un fin de semana fuera, una casa rural…" },
+    { key: "ev_viaje", label: "Viaje", hint: "Vacaciones, un viaje largo." },
+    { key: "ev_cumpleanos", label: "Cumpleaños", hint: "Tu cumpleaños o el de alguien." },
+    { key: "ev_aniversario", label: "Aniversario", hint: "Una cena especial, un detalle." },
+    { key: "ev_despedida", label: "Despedida", hint: "De soltero, de un compañero…" },
+    { key: "ev_boda", label: "Boda", hint: "Regalo, traje, viaje, alojamiento…" },
+    { key: "ev_celebracion", label: "Bautizo o comunión", hint: "Celebraciones familiares." },
+    { key: "ev_navidad", label: "Navidad", hint: "Regalos, cenas y compras de Navidad." },
+    { key: "ev_comida_empresa", label: "Comida o cena de empresa", hint: "La del trabajo." },
+    { key: "ev_cena_amigos", label: "Cena con amigos", hint: "Una cena o quedada especial." },
+    { key: "ev_concierto", label: "Concierto o festival", hint: "Entradas, viaje y lo que se gasta allí." },
+    { key: "ev_fiesta", label: "Fiesta", hint: "Una fiesta que organizas o a la que vas." },
+    { key: "ev_vuelta_cole", label: "Vuelta al cole", hint: "Libros, uniformes, material…" },
+    { key: "ev_mudanza", label: "Mudanza", hint: "Cajas, transporte, cosas de la casa nueva." },
+    { key: "ev_otro", label: "Otro evento", hint: "Lo que no encaje en lo anterior." },
+  ] },
   { key: "ingresos", label: "Ingresos", color: "emerald", tab: "ingreso", cats: [
     { key: "nomina", label: "Nómina", hint: "Tu sueldo.", kind: "ingreso" },
     { key: "intereses", label: "Intereses y rendimientos", hint: "Intereses, dividendos…", kind: "ingreso" },
@@ -130,7 +149,10 @@ export const isCategory = (key: unknown): key is string => typeof key === "strin
 export const isKind = (v: unknown): v is Kind => typeof v === "string" && (KINDS as readonly string[]).includes(v);
 
 /** Opciones compartidas por los selectores de categorías, siempre en orden alfabético. */
-export const SELECTABLE_CATEGORIES = CATEGORIES.filter((c) => c.key !== "sin_clasificar")
+/** Categorías de eventos: solo para los eventos, no para clasificar movimientos. */
+export const isEventCategory = (key: string) => categoryOf(key).family === "eventos";
+export const EVENT_CATEGORIES = CATEGORIES.filter((c) => c.family === "eventos");
+export const SELECTABLE_CATEGORIES = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos")
   .sort((a, b) => a.label.localeCompare(b.label, "es", { sensitivity: "base" }));
 
 /** Categorías de gasto (para presupuestos y devoluciones). */

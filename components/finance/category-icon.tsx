@@ -5,7 +5,7 @@ import type { ComponentType, CSSProperties } from "react";
 import {
   Armchair, ArrowDownLeft, Broom, ArrowsLeftRight, Baby, Bank, Barbell, BeerStein, Briefcase, Buildings, Bus, Car, Confetti, DeviceMobile,
   Drop, Flame, ForkKnife, GameController, GasPump, Gift, GraduationCap, HandHeart, House, Laptop, LetterCircleP, Lightbulb, Money,
-  Moped, PaintBrush, PawPrint, Percent, PiggyBank, Pill, Plug, Question, Receipt, Repeat, Scissors, ShieldCheck, ShoppingBag,
+  Moped, PaintBrush, Mountains, Airplane, Cake, Heart, Wine, Diamond, Church, TreeEvergreen, UsersThree, MusicNotes, Balloon, Backpack, Truck, CalendarBlank, PawPrint, Percent, PiggyBank, Pill, Plug, Question, Receipt, Repeat, Scissors, ShieldCheck, ShoppingBag,
   ShoppingCart, Stethoscope, Suitcase, TShirt, Tag, Ticket, Toolbox, TrendUp, Umbrella, Wallet, WifiHigh, Wrench,
 } from "@phosphor-icons/react";
 import { categoryHex } from "@/lib/finance/categories";
@@ -25,6 +25,9 @@ const ICONS: Record<string, Icon> = {
   solidaridad: HandHeart, otros_gastos: Wallet,
   nomina: Briefcase, intereses: TrendUp, otros_ingresos: ArrowDownLeft, regalo_recibido: Gift,
   transferencia_interna: ArrowsLeftRight, ahorro_inversion: PiggyBank, sin_clasificar: Question,
+  ev_escapada: Mountains, ev_viaje: Airplane, ev_cumpleanos: Cake, ev_aniversario: Heart, ev_despedida: Wine, ev_boda: Diamond,
+  ev_celebracion: Church, ev_navidad: TreeEvergreen, ev_comida_empresa: Briefcase, ev_cena_amigos: UsersThree, ev_concierto: MusicNotes,
+  ev_fiesta: Balloon, ev_vuelta_cole: Backpack, ev_mudanza: Truck, ev_otro: CalendarBlank,
 };
 
 export const categoryIconOf = (key: string): Icon => ICONS[key] ?? Tag;

@@ -155,7 +155,7 @@ async function applyRuleTo(ids: string[], rule: Rule) {
 type AiRow = { i: number; category: string; kind: string; extraordinary: boolean; sure: boolean };
 
 async function aiClassify(batch: Tx[], bankOf: Map<string, string>, memory: string, ownAccounts: string[]) {
-  const categories = CATEGORIES.filter((c) => c.key !== "sin_clasificar");
+  const categories = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos");
   const lines = batch.map((t, i) => `${i}\t${t.date}\t${t.amount.toFixed(2)}\t${bankOf.get(t.accountId) ?? ""}\t${t.description}${t.counterparty ? ` | ${t.counterparty}` : ""}`);
   const out = await financeJson<{ items: AiRow[] }>({
     tier: "fast",

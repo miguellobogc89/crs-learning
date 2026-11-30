@@ -346,7 +346,7 @@ function Upcoming({ kind, plan }: { kind: Kind; plan: Plan }) {
   type U = { id: string; title: string; amount: number; date: string; category: string; logo?: string | null };
   const today = new Date().toISOString().slice(0, 10);
   const list: U[] = kind === "cur"
-    ? [...(plan.pending ?? []), ...(plan.planned ?? []).filter((p) => p.date >= today && p.date <= plan.cycle.end)]
+    ? [...(plan.pending ?? []), ...(plan.planned ?? []).filter((p) => p.amount > 0.005 && p.date >= today && p.date <= plan.cycle.end)]
       .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
     : (plan.next?.items ?? []).filter((i) => i.source === "previsto" || ("frequency" in i && i.frequency && i.frequency !== "mensual"))
       .sort((a, b) => a.date.localeCompare(b.date));

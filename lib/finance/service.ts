@@ -564,7 +564,8 @@ const plannedOf = (items: ForecastItem[], txs: Tx[] = []): Planned[] => {
   return items
     .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId)
     .map((i) => { const u = round2(used.get(i.id) ?? 0); return { id: i.id, title: i.title, amount: round2(i.amount - u), date: i.startDate, category: i.category as string, total: i.amount, used: u }; })
-    .filter((p) => p.amount > 0.005)
+    // Un evento sin importe (solo agrupa gastos) sigue aunque no quede nada; uno con importe, mientras quede algo.
+    .filter((p) => p.amount > 0.005 || p.total <= 0.005)
     .sort((a, b) => b.date.localeCompare(a.date));
 };
 

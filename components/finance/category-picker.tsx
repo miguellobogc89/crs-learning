@@ -15,10 +15,13 @@ const TABS: { key: Tab; label: string }[] = [
 const tabOfKind = (kind: Kind): Tab => (kind === "ingreso" || kind === "regalo" ? "ingreso" : kind === "interna" || kind === "ahorro" ? "no_computable" : "gasto");
 const tabOfCategory = (c: CategoryDef): Tab => FAMILIES.find((f) => f.key === c.family)?.tab ?? "gasto";
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const PICKABLE = CATEGORIES.filter((c) => c.key !== "sin_clasificar");
+const PICKABLE = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos");
+const EVENTS = CATEGORIES.filter((c) => c.family === "eventos");
 
-export function CategoryPicker({ current, kind, movement, onPick }: {
+export function CategoryPicker({ current, kind, movement, onPick, events = false }: {
   current: string;
+  /** Para un evento: solo las categorías de eventos (Escapada, Cumpleaños…). */
+  events?: boolean;
   kind: Kind;
   /** El movimiento que se está editando, para sugerir categorías por su comercio. */
   movement?: { description: string; counterparty: string | null; amount: number };
@@ -35,7 +38,8 @@ export function CategoryPicker({ current, kind, movement, onPick }: {
   }, [movement, current]);
   const query = fold(q.trim());
   const familyLabel = (c: CategoryDef) => FAMILIES.find((f) => f.key === c.family)?.label ?? "";
-  const results = query ? PICKABLE.filter((c) => fold(`${c.label} ${c.hint} ${familyLabel(c)}`).includes(query)) : null;
+  const pool = events ? EVENTS : PICKABLE;
+  const results = query ? pool.filter((c) => fold(`${c.label} ${c.hint} ${familyLabel(c)}`).includes(query)) : null;
 
   const Row = ({ c }: { c: CategoryDef }) => (
     <li>
@@ -64,7 +68,7 @@ export function CategoryPicker({ current, kind, movement, onPick }: {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar categoría" enterKeyHint="search"
             className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-slate-400" />
         </label>
-        {!query && (
+        {!query && !events && (
           <div className="mt-1 grid grid-cols-3" role="tablist">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
@@ -80,6 +84,8 @@ export function CategoryPicker({ current, kind, movement, onPick }: {
         {results ? (
           results.length ? <Section title={`${results.length} ${results.length === 1 ? "resultado" : "resultados"}`} items={results} />
             : <p className="px-5 py-8 text-center text-sm text-slate-500">Ninguna categoría con «{q}».</p>
+        ) : events ? (
+          <Section title="Eventos" items={EVENTS} />
         ) : (
           <>
             {suggested.some((c) => tabOfCategory(c) === tab) && <Section title="Sugeridas para este movimiento" items={suggested.filter((c) => tabOfCategory(c) === tab)} />}
