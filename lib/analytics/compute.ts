@@ -501,9 +501,9 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       return { key, label: "Productos comprados", description: "Cada compra: cuánto se compró en total («30 L», «25 kg»), a qué precio por L, kg o ud. y lo pagado. «Revisar» dice qué compras hay que mirar. Importes sin IVA salvo «Importe I/I».", title: "producto",
       // First what was bought and what it cost; then the packs; then the invoice as read and the checks.
       columns: [{ key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
+        { key: "cantidad_total", label: "Cantidad", kind: "number", unitKey: "ud_total", width: 110, hint: "Cuánto se compró en total, en litros, kilos o unidades: envases × tamaño del envase." },
         { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
         { key: "proveedor", label: "Proveedor", filter: true },
-        { key: "cantidad_total", label: "Cantidad", kind: "number", unitKey: "ud_total", width: 110, hint: "Cuánto se compró en total, en litros, kilos o unidades: envases × tamaño del envase." },
         { key: "precio_ud", label: "Precio por L/kg/ud", kind: "money", width: 140, hint: "Lo que costó cada litro, kilo o unidad: sin IVA y con el descuento. Es el que se usa en las recetas." },
         pc("descuento_pct"),
         { key: "importe", label: "Importe S/I", kind: "money", edit: { field: "line_total", type: "number" }, hint: "Importe de la compra sin IVA, con el descuento aplicado." },
