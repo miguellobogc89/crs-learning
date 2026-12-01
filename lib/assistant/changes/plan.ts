@@ -342,7 +342,40 @@ export function planChanges(ctx: PlanContext, operations: Operation[]): Plan {
       case "actualizar_filas": {
         const w = get(op.tabla);
         if (!w) { fail(i, `no existe la tabla «${op.tabla}».`); break; }
-        if (!w.info.editable) { fail(i, `${label(w)} no se creó con el asistente: sus datos se cambian desde su origen.`); break; }
+        // Base tables and tables made from documents: only the columns a person can correct in Analítica, written
+        // into their own field (e.g. «Cantidad en factura» → quantity), like a correction typed in the cell.
+        if (!w.info.editable) {
+          if (!w.info.typeKey) { fail(i, `${label(w)} es una tabla calculada: sus datos se cambian desde su origen.`); break; }
+          const rows = select(i, w, op.donde);
+          if (!rows) break;
+          const fields: Record<string, CellValue> = {}, shown: Record<string, CellValue> = {};
+          let bad = false;
+          for (const [rawKey, v] of Object.entries(op.valores ?? {})) {
+            const c = w.table.columns.find(x => x.key === rawKey) ?? w.table.columns.find(x => fold(x.label) === fold(rawKey));
+            const edit = c?.edit;
+            if (!c || !edit || edit.type === "party" || edit.type === "link") {
+              const can = w.table.columns.filter(x => x.edit && x.edit.type !== "party" && x.edit.type !== "link").map(x => `«${x.key}» (${x.label})`);
+              fail(i, `en ${label(w)} no se puede cambiar «${rawKey}»${can.length ? `; se pueden cambiar: ${can.join(", ")}` : ""}.`); bad = true; break;
+            }
+            let value: unknown = v;
+            if (edit.type === "select") {
+              const o = edit.options?.find(x => fold(x.label) === fold(v) || fold(x.value) === fold(v));
+              if (!o) { fail(i, `«${String(v)}» no es una opción de «${c.label}» (${(edit.options ?? []).map(x => x.label).join(", ")}).`); bad = true; break; }
+              value = o.value;
+            }
+            const k = coerce(value, edit.type === "number" ? "decimal" : edit.type === "date" ? "date" : edit.type === "boolean" ? "boolean" : "text");
+            if (!k.ok) { fail(i, `«${String(v)}» no es un valor válido para «${c.label}».`); bad = true; break; }
+            fields[edit.field] = k.value; shown[c.key] = edit.type === "select" ? edit.options!.find(x => x.value === value)!.label : k.value;
+          }
+          if (bad) break;
+          if (!Object.keys(fields).length) { fail(i, "faltan los «valores» a cambiar."); break; }
+          // Only rows that are records of the table itself (a calculated row has nothing to correct).
+          const own = rows.filter(r => typeof r._id === "string" && typeof r._rev === "number");
+          for (const r of own) { Object.assign(r, shown); acciones.push({ k: "actualizar", tabla: w.table.key, ref: r._id as string, valores: fields }); }
+          cifras.filas_cambiadas += own.length;
+          pasos.push({ texto: `Corregir ${plural(own.length, "fila", "filas")} de ${label(w)}.`, avisos: own.length < rows.length ? [`${plural(rows.length - own.length, "fila calculada", "filas calculadas")}: no se cambian.`] : [], muestra: sample(w, own) });
+          break;
+        }
         const rows = select(i, w, op.donde);
         if (!rows) break;
         const warnings = new Map<string, number>();

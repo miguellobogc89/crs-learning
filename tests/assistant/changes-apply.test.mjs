@@ -7,7 +7,7 @@ function load(file,deps={}){const m={exports:{}};new Function('require','module'
 
 // A tiny in-memory stand-in for the Prisma calls apply/undo make (filters: equality, {in}, {not}, {startsWith}).
 function fakeDb(){
- const t={engine_object_types:[],engine_field_definitions:[],engine_relation_definitions:[],engine_records:[],engine_record_relations:[]};
+ const t={engine_object_types:[],engine_field_definitions:[],engine_relation_definitions:[],engine_records:[],engine_record_relations:[],engine_record_provenance:[]};
  const ok=(row,where={})=>Object.entries(where).every(([k,v])=>{
   if(k==='workspace_id_key')return row.workspace_id===v.workspace_id&&row.key===v.key;
   if(v&&typeof v==='object'&&!Array.isArray(v)){if('in' in v)return v.in.includes(row[k]);if('not' in v)return row[k]!==v.not;}

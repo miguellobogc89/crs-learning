@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   const { activeWorkspace } = await getActiveWorkspaceContext(session.user.id);
   try {
     const { proposal, message } = await decideProposal({ workspaceId: activeWorkspace.id, userId: session.user.id,
-      canWrite: activeWorkspace.role === "owner" || activeWorkspace.role === "admin",
+      // Changes to the data from the chat: only the owner of the business.
+      canWrite: activeWorkspace.role === "owner",
       messageId: body.messageId, proposalId: body.proposalId, accion: body.accion as "aplicar" | "descartar" | "deshacer" });
     const { undo: _undo, operaciones: _ops, ...visible } = proposal;
     return NextResponse.json({ proposal: visible, message: message ?? null });

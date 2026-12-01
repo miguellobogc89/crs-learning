@@ -81,6 +81,8 @@ export async function POST(request: Request) {
 
   const userId = session.user.id;
   const { activeWorkspace } = await getActiveWorkspaceContext(userId);
+  // Changing the data (from the chat) is for the owner of the business; the others only ask.
+  const canChange = activeWorkspace.role === "owner";
 
   let conversation;
 
@@ -209,7 +211,7 @@ const tables = workspaceData?.tables ?? [];
       spaces,
       contextText: retrievedKnowledge.contextText,
     }),
-    tables.length ? dataPrompt(tables, new Set(workspaceData!.ctx.types.filter((t) => t.editable).map((t) => t.tableKey)))
+    tables.length ? dataPrompt(tables, new Set(workspaceData!.ctx.types.filter((t) => t.editable).map((t) => t.tableKey)), canChange)
       : "# Datos del espacio de trabajo\n\nAhora mismo no tienes acceso a las tablas de datos. Si te piden cifras, tablas o cambios en los datos, di que no están disponibles en este momento; no inventes ni propongas nada.",
   ].filter(Boolean).join("\n\n");
 
@@ -249,7 +251,6 @@ console.log("AI INPUT DEBUG", {
   const dataBlocks: DataBlock[] = [];
   const proposals: Proposal[] = [];
   let nudged = false;
-  let nudgedAsk = false;
   let lastProposalErrors: string[] = [];
   let dataQueries = 0;
   let tokensInput = 0;
@@ -261,7 +262,8 @@ console.log("AI INPUT DEBUG", {
       model: assistantModel(),
       input,
       stream: false,
-      ...(useTools ? { tools: [dataTool, changesTool] } : {}),
+      // Everyone can query the data; only the owner of the business can propose changes to it.
+      ...(useTools ? { tools: canChange ? [dataTool, changesTool] : [dataTool] } : {}),
     });
     tokensInput += response.usage?.input_tokens ?? 0;
     tokensOutput += response.usage?.output_tokens ?? 0;
@@ -270,7 +272,7 @@ console.log("AI INPUT DEBUG", {
       (item): item is ResponseFunctionToolCall => item.type === "function_call",
     );
     // The model sometimes describes a proposal it never made: make it actually prepare it (once).
-    if (!calls.length && useTools && !nudged && !proposals.length && workspaceData && claimsProposal(response.output_text)) {
+    if (!calls.length && useTools && canChange && !nudged && !proposals.length && workspaceData && claimsProposal(response.output_text)) {
       nudged = true;
       console.info("[assistant] propuesta descrita sin crear; se pide prepararla", JSON.stringify({ errores: lastProposalErrors.slice(0, 3) }));
       input = [...input, ...(response.output as ResponseInput), { role: "system", content: lastProposalErrors.length
@@ -278,17 +280,9 @@ console.log("AI INPUT DEBUG", {
         : `Has descrito una propuesta de cambios pero no has llamado a «${CHANGES_TOOL_NAME}», así que no existe y el usuario no puede aplicarla. Llama ahora a «${CHANGES_TOOL_NAME}» con esa propuesta (o, si no procede, responde sin hablar de propuestas).` }];
       continue;
     }
-    // Asking permission instead of building («¿quieres que lo prepare?»): the method says prepare the first step now.
-    if (!calls.length && useTools && !nudgedAsk && !proposals.length && workspaceData && asksPermission(response.output_text)) {
-      nudgedAsk = true;
-      console.info("[assistant] pide permiso en vez de construir; se le pide preparar el primer paso");
-      input = [...input, ...(response.output as ResponseInput), { role: "system", content:
-        `No preguntes si el usuario quiere que lo prepares: según tu método, decide tú la estructura que falta y prepara AHORA la propuesta del primer paso con «${CHANGES_TOOL_NAME}» (indicando «pasos_del_objetivo» y «paso_actual»). Empieza la respuesta explicando en una o dos frases el camino completo y por qué empiezas por ese paso. Si de verdad no hace falta construir nada, responde sin ofrecerlo.` }];
-      continue;
-    }
     if (!calls.length || !useTools) break;
     const outputs = calls.map((call) => {
-      if (call.name === CHANGES_TOOL_NAME && workspaceData) {
+      if (call.name === CHANGES_TOOL_NAME && workspaceData && canChange) {
         dataQueries += 1;
         let args: Parameters<typeof proposeChanges>[1];
         try { args = JSON.parse(call.arguments); } catch { args = {}; }
@@ -611,10 +605,6 @@ function extractCitationIds(answer: string) {
   return Array.from(citedIds);
 }
 
-/** The answer offers to build something instead of building it. */
-function asksPermission(text: string) {
-  return /(quieres|te gustar[ií]a|deseas|prefieres)\s+que\s+(te\s+|lo\s+|la\s+|los\s+|las\s+)?(prepare|cree|haga|construya|monte|proponga|organice|configure)|si\s+quieres,?\s+(te\s+)?(puedo|lo\s+preparo|preparo|creo)|puedo\s+ayudarte\s+a\s+(crear|preparar|construir|montar|organizar)/i.test(text);
-}
 
 /** The answer talks about a change proposal ready to apply. */
 function claimsProposal(text: string) {

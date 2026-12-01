@@ -30,6 +30,9 @@ export type Proposal = {
   undo?: UndoLog | null;
 };
 
+/** What the assistant may change: rows (correct, add) and links between rows; never tables or columns. */
+export const ALLOWED_OPS = ["actualizar_filas", "crear_filas", "enlazar"] as const;
+
 export type WorkspaceData = { data: AnalyticsData; tables: Table[]; ctx: PlanContext; apply: { tables: ApplyTable[]; links: ApplyLink[] } };
 
 export async function loadWorkspaceData(workspaceId: string): Promise<WorkspaceData> {
@@ -54,6 +57,10 @@ export async function loadWorkspaceData(workspaceId: string): Promise<WorkspaceD
 /** From the assistant's tool call: the plan (dry run) and, when valid, a pending proposal to show in the chat. */
 export function proposeChanges(ctx: PlanContext, args: { titulo?: string; explicacion?: string; operaciones?: Operation[]; pasos_del_objetivo?: unknown; paso_actual?: unknown }): { plan: Plan; proposal?: Proposal } {
   const operaciones = Array.isArray(args.operaciones) ? args.operaciones : [];
+  // The assistant changes data, it does not build tables: Analítica's tables are designed in the app.
+  const blocked = operaciones.map((o, i) => [i, (o as { op?: string })?.op] as const).filter(([, op]) => !ALLOWED_OPS.includes(op as (typeof ALLOWED_OPS)[number]));
+  if (blocked.length) return { plan: { ok: false, errores: blocked.map(([i, op]) => `Operación ${i + 1} («${op}»): no permitida. Solo puedes corregir filas («actualizar_filas»), añadir filas a las tablas del catálogo y similares («crear_filas») y enlazar filas («enlazar»). Si el usuario quiere una tabla nueva, muéstrale los datos con «consultar_datos» (mostrar=true): podrá descargarlos en Excel.`),
+    pasos: [], acciones: [], cifras: { tablas: 0, columnas: 0, filas_nuevas: 0, filas_cambiadas: 0, filas_borradas: 0, enlaces: 0 }, pendientes: [] } };
   const plan = planChanges(ctx, operaciones);
   if (!plan.ok) return { plan };
   const tablas = [...new Set(plan.acciones.map(a => a.tabla))];

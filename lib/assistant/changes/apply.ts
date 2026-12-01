@@ -140,13 +140,16 @@ export async function applyActions(input: { workspaceId: string; userId: string;
         case "actualizar": {
           const t = type(a.tabla);
           const record = await tx.engine_records.findFirst({ where: { id: ref(a.ref), workspace_id: workspaceId, object_type_id: t.id, status: { not: "archived" } },
-            select: { id: true, values_json: true } });
+            select: { id: true, values_json: true, revision: true } });
           if (!record) throw new ApplyError("Una de las filas a cambiar ya no existe.");
           const next = asValues(record.values_json);
           for (const [k, v] of Object.entries(a.valores)) { if (v === null) delete next[k]; else next[k] = v; }
           await tx.engine_records.update({ where: { id: record.id }, data: { values_json: (await check(t.id, next)) as Prisma.InputJsonObject,
             revision: { increment: 1 }, updated_by_user_id: userId, updated_at: new Date() } });
           if (!undo.insertados.includes(record.id) && !undo.actualizados.some(u => u.id === record.id)) undo.actualizados.push({ id: record.id, antes: (record.values_json ?? {}) as Prisma.InputJsonValue });
+          // A correction the person approved counts as made by hand: automatic fixes never overwrite it.
+          await tx.engine_record_provenance.createMany({ data: Object.keys(a.valores).map(k => ({ workspace_id: workspaceId, record_id: record.id,
+            revision: record.revision + 1, field_key: k, source_locator: "asistente:correccion", evidence_text: "Corregido con el asistente.", origin_type: "manual", created_by_user_id: userId })) });
           break;
         }
         case "enlazar": {

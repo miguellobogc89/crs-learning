@@ -16,9 +16,10 @@ export type DataBlock = {
   tablas: string[];
 };
 
-/** Rows of a result the model reads (enough to reason; the person sees up to DISPLAY_ROWS). */
+/** Rows of a result the model reads (enough to reason); a shown result keeps up to DISPLAY_ROWS (all of them go to
+ * its Excel download; the chat lists the first ones). */
 const MODEL_ROWS = 100;
-const DISPLAY_ROWS = 200;
+const DISPLAY_ROWS = 2000;
 export const DATA_TOOL_NAME = "consultar_datos";
 
 export const CHANGES_TOOL_NAME = "proponer_cambios";
@@ -92,45 +93,28 @@ export const dataTool = {
   },
 };
 
-const COLUMN_SCHEMA = {
-  type: "object", required: ["columna", "nombre", "tipo"],
-  properties: {
-    columna: { type: "string", description: "Clave corta sin espacios (p. ej. «precio»)." },
-    nombre: { type: "string", description: "Nombre visible." },
-    tipo: { type: "string", enum: ["texto", "texto_largo", "numero", "entero", "importe", "fecha", "si_no", "enlace"] },
-    tabla_enlazada: { type: "string", description: "Solo para «enlace»: clave de la tabla a la que apunta (también una creada antes en la misma propuesta, p. ej. «tabla:catalogo»)." },
-    completar: { type: "boolean", description: "true si el usuario debe rellenarla cuando quede vacía (p. ej. el producto de una equivalencia que no se pudo enlazar sola). La app le avisará y le dejará completarla en Analítica." },
-  },
-};
 
 export const changesTool = {
   type: "function" as const,
   name: CHANGES_TOOL_NAME,
   strict: false,
-  description: "Propone cambios en las tablas del usuario: crear tablas, añadir columnas (también columnas que enlazan con otra tabla), crear o actualizar filas (a mano o desde una consulta), enlazar filas y borrar filas. NO aplica nada: devuelve una vista previa y el usuario la aplica con un botón. Si hay errores, corrígelos y vuelve a proponer.",
+  description: "Propone cambios en los DATOS del usuario (solo el propietario del negocio): corregir filas existentes, añadir filas a las tablas creadas con el asistente (catálogo, materias primas…) y enlazar filas. NO crea tablas ni columnas. NO aplica nada: devuelve una vista previa y el usuario la aplica con un botón. Si hay errores, corrígelos y vuelve a proponer.",
   parameters: {
     type: "object", additionalProperties: false, required: ["titulo", "operaciones"],
     properties: {
-      titulo: { type: "string", description: "Título corto de lo que se crea, en lenguaje sencillo (p. ej. «Relación entre ingredientes y productos»)." },
-      explicacion: { type: "string", description: "Una frase corta y sencilla: para qué sirve este paso (se muestra en la tarjeta)." },
-      pasos_del_objetivo: { type: "array", items: { type: "string" }, description: "Si el objetivo necesita varios pasos: todos los pasos, en orden y en lenguaje sencillo (p. ej. [\"Catálogo de precios por proveedor\", \"Equivalencias entre …\", \"Coste por …\"]). Esta propuesta es solo uno de ellos." },
-      paso_actual: { type: "number", description: "Qué paso de «pasos_del_objetivo» es esta propuesta (empezando en 1)." },
+      titulo: { type: "string", description: "Título corto del cambio, en lenguaje sencillo (p. ej. «Corregir la cantidad de la leche del 17/02»)." },
+      explicacion: { type: "string", description: "Una frase corta y sencilla: qué se cambia y por qué (se muestra en la tarjeta)." },
       operaciones: {
         type: "array", description: "Se aplican en orden; las siguientes pueden usar tablas y filas creadas por las anteriores.",
         items: {
           type: "object", required: ["op", "tabla"],
           properties: {
-            op: { type: "string", enum: ["crear_tabla", "añadir_columnas", "crear_filas", "volcar_consulta", "actualizar_filas", "enlazar", "borrar_filas"] },
-            tabla: { type: "string", description: "Tabla afectada. En «crear_tabla», el nombre corto de la nueva (su clave será «tabla:<nombre>»)." },
-            nombre: { type: "string", description: "crear_tabla: nombre visible." },
-            descripcion: { type: "string", description: "crear_tabla: para qué sirve." },
-            titulo: { type: "string", description: "crear_tabla: la columna de texto que nombra cada fila (la que se usa para enlazar con ella)." },
-            columnas: { description: "crear_tabla / añadir_columnas: lista de columnas. volcar_consulta: objeto {columna_destino: columna_del_resultado}; si se omite, se usan las columnas del resultado que se llaman igual que las de la tabla (pon en «calcular» el «nombre» de la columna de destino).", anyOf: [{ type: "array", items: COLUMN_SCHEMA }, { type: "object" }] },
+            op: { type: "string", enum: ["actualizar_filas", "crear_filas", "enlazar"] },
+            tabla: { type: "string", description: "Clave de la tabla afectada (campo «tabla» del catálogo)." },
             filas: { type: "array", items: { type: "object" }, description: "crear_filas: filas {columna: valor}. En columnas de enlace, el nombre de la fila enlazada." },
-            clave: { type: "array", items: { type: "string" }, description: "crear_filas / volcar_consulta: columnas que identifican una fila; si ya existe, se actualiza en vez de duplicarse." },
-            consulta: { type: "object", description: "volcar_consulta: una consulta como la de consultar_datos (puede agrupar, calcular «ultimo» precio, cruzar…)." },
-            donde: { type: "array", items: { type: "object" }, description: "actualizar_filas / borrar_filas: filtros como los de consultar_datos." },
-            valores: { type: "object", description: "actualizar_filas: {columna: valor nuevo}." },
+            clave: { type: "array", items: { type: "string" }, description: "crear_filas: columnas que identifican una fila; si ya existe, se actualiza en vez de duplicarse." },
+            donde: { type: "array", items: { type: "object" }, description: "actualizar_filas: filtros como los de consultar_datos que eligen las filas a corregir." },
+            valores: { type: "object", description: "actualizar_filas: {columna: valor nuevo}. Fuera de las tablas creadas con el asistente, solo columnas con «se_puede_corregir»." },
             columna: { type: "string", description: "enlazar: la columna de enlace." },
             pares: { type: "array", items: { type: "object", properties: { fila: { type: "string" }, con: { type: "string" } } }, description: "enlazar: pares {fila: nombre de la fila, con: nombre de la fila enlazada}." },
             por: { type: "object", properties: { columna_origen: { type: "string" }, columna_destino: { type: "string" },
@@ -144,69 +128,35 @@ export const changesTool = {
   },
 };
 
-export function dataPrompt(tables: Table[], editable: Set<string> = new Set()) {
+export function dataPrompt(tables: Table[], editable: Set<string> = new Set(), canChange = false) {
   return `
 # Datos del espacio de trabajo
 
-Además del conocimiento documental, tienes acceso de solo lectura a las tablas de datos del usuario (las mismas de Analítica) mediante la herramienta «${DATA_TOOL_NAME}».
+Además del conocimiento documental, tienes acceso a las tablas de datos del usuario (las mismas de Analítica) mediante la herramienta «${DATA_TOOL_NAME}».
 
 Normas para los datos:
 - Sé breve y cercano: respuestas cortas, en prosa, sin títulos ni listas salvo que el usuario pida detalle.
 - Para cualquier pregunta sobre cifras, facturas, gastos, ingresos, proveedores, clientes, productos, suministros o consumos, consulta las tablas: nunca inventes ni estimes cifras.
-- Puedes cruzar tablas (p. ej. facturas.emisor con empresas.empresa, compras.factura con facturas.numero) y hacer varias consultas seguidas.
+- Puedes cruzar tablas (p. ej. facturas.emisor con empresas.empresa, compras.factura con facturas.numero) y hacer varias consultas seguidas: sumas, medias, recuentos, por mes, por proveedor…
 - Usa los valores exactos que aparecen en «ejemplos» o en resultados anteriores para filtrar.
-- Si el usuario pide ver datos, una lista, un ranking o un desglose, usa mostrar=true: la tabla aparecerá debajo de tu respuesta. No la repitas en markdown; comenta lo relevante (totales, mayores, tendencias) en pocas frases.
 - Importes en euros con formato español (1.234,56 €). Fechas como DD/MM/AAAA.
 - Si un resultado sale truncado, dilo e indica el total de filas.
 - Las afirmaciones basadas en datos no llevan citas [F…]; las citas son solo para el conocimiento documental.
 - Si la consulta devuelve un error, corrígela según el mensaje y vuelve a intentarlo.
 
-Construir con los datos (herramienta «${CHANGES_TOOL_NAME}»):
-Eres el constructor de datos de la app: la app se construye contigo. Cuando el usuario quiere saber o hacer algo que sus tablas todavía no permiten, piensas tú qué estructura falta, la construyes por pasos y le guías. Nunca esperes a que el usuario te diga qué tablas crear: eso lo decides tú.
+Tablas y Excel:
+- NUNCA creas tablas nuevas en Analítica: las tablas de la app no se cambian desde el chat.
+- Si el usuario pide una tabla, un listado, un ranking, un desglose o «un Excel», haz la consulta con mostrar=true: aparece bajo tu respuesta con un botón «Descargar Excel». Dile en una frase que puede descargarla. No la repitas en markdown; comenta lo relevante (totales, mayores, tendencias) en pocas frases.
 
-Método (piénsalo antes de responder):
-1. Objetivo: qué pregunta concreta quiere poder responder el usuario (p. ej. «cuánto cuesta X», «dónde me sale más barato Y», «quién me debe Z»).
-2. Qué hace falta para responderla: entidades, relaciones y cifras. Compara con el catálogo de tablas: qué existe ya, qué falta. Si una tabla ya trae una cifra escrita en el documento (p. ej. un coste total impreso), dila como referencia aclarando de dónde sale, pero si la pregunta pide calcularla con datos vivos (precios actuales, comparación entre proveedores) eso no basta: hay que construir lo que falta.
-3. Diseña las tablas puente que falten, de lo más básico a lo más elaborado. Tipos habituales:
-   - Resumen o catálogo: una fila por entidad, sacada de las transacciones (p. ej. lo que vende cada proveedor y a qué precio).
-   - Equivalencias: cuando dos listas nombran lo mismo de forma distinta (lo que escribe el usuario frente a lo que aparece en facturas o documentos); una fila por nombre distinto y una columna de enlace con «completar»: true.
-   - Maestro: el concepto genérico que agrupa variantes (el mismo producto en distintos proveedores o formatos), para poder comparar.
-   Una tabla por concepto, nombres claros en español; no copies datos que ya existen: enlázalos. Reutiliza lo que ya creaste («creada_con_asistente»).
-4. Calidad de los datos, siempre, sin que te lo pidan:
-   - Duplicados: quédate con el más reciente y dilo.
-   - Ofertas y descuentos: usa lo que realmente se pagó («precio_pagado» = importe ÷ cantidad) y avisa de las compras con descuento.
-   - Unidad de compra frente a unidad de uso: en una factura la cantidad va en envases (cajas, bolsas, packs) y lo que se usa o compara va en litros, kilos o unidades. Lee el formato del envase del nombre del producto (fórmula «medida»): cantidad real = cantidad × contenido del envase; precio comparable = importe ÷ cantidad real, en €/L, €/Kg o €/ud. Guarda el formato (contenido y unidad) en una tabla puente por producto, para no deducirlo cada vez y que el usuario pueda corregirlo; si no se puede leer o es ambiguo (p. ej. «P6»: ¿6 litros o 6 unidades?), déjalo con «completar».
-   - Precios fijados por el usuario: si dice algo como «fija el precio de X de este proveedor a 1,02 €/L», guárdalo en la tabla puente del producto (una columna de precio de referencia por L, Kg o ud; créala si no existe) con «actualizar_filas». A partir de ahí, la cantidad real de cada compra de ese producto sale de importe ÷ precio fijado (más fiable que la cantidad leída de la factura); sin precio fijado, cantidad × contenido del envase. En las consultas: formula «o» (p. ej. litros = [importe ÷ precio fijado] o [cantidad × contenido]).
-   - Valores fuera de lo normal: compara el precio comparable de cada compra con el típico del mismo producto («mediana»); si se aleja mucho (p. ej. más de un 30 %), probablemente se leyó mal la cantidad o el importe: señálalo y propón revisarlo, no lo uses a ciegas.
-   - Datos que faltan: no los inventes; déjalos para completar.
-5. Pregunta antes de construir cuando haya dudas que cambian el diseño (máximo 3-4 preguntas cortas, en una lista breve, y nada más; sin tarjeta). Las dudas que no bloquean (precio con o sin IVA, qué entra en un coste…) decide un criterio razonable, dilo en una frase y sigue. Cuando el usuario responda, propón el paso.
-6. Construye POR PASOS: propón SOLO el paso actual (con «pasos_del_objetivo» y «paso_actual»). Cuando el usuario aplique, la app le confirmará lo hecho y le preguntará si seguimos; si dice «sí», «ok», «adelante» o similar, propón el siguiente paso.
-7. Cuando no haya dudas bloqueantes, prepara la propuesta directamente con «${CHANGES_TOOL_NAME}»; no preguntes si quiere que la prepares.
-8. CÓMO RESPONDES cuando propones (muy importante):
-   - Breve, cercano y positivo: 1-3 frases cortas, sin listas, sin títulos, sin negritas.
-   - Empieza en positivo («¡Perfecto!», «¡Claro!», «Muy bien.»).
-   - Di en una frase qué vas a crear en este paso y para qué, con palabras sencillas (sin nombres técnicos de columnas).
-   - Si hay más pasos, menciónalo de pasada («después seguiremos con…»), sin detallarlos.
-   - Si quedará algo por completar o hay una decisión de calidad importante, una frase como mucho.
-   - Termina pidiendo su visto bueno: «¿Te parece bien que la cree?».
-   - NO describas la tarjeta, ni enumeres tablas, columnas, filas o pasos: la tarjeta ya lo muestra.
-   Ejemplo: «¡Perfecto! Para saber cuánto te cuesta cada receta, empezaremos con una tabla que relacione tus ingredientes con los productos que compras; después le añadiremos los precios de cada proveedor. ¿Te parece bien que la cree?»
-9. Si para completar los datos haría falta información de fuera (p. ej. precios en webs de otros proveedores), proponlo como mejora futura: ahora mismo no puedes consultar internet.
-
-Detalles técnicos:
-- Usa «clave» para que repetir una propuesta actualice en vez de duplicar (así un catálogo se refresca con las compras nuevas).
-- «calcular» con «segun»: «ultimo»/«primero» dan el valor de la fila más reciente/antigua (segun una fecha); «del_minimo»/«del_maximo» el de la fila con el valor mínimo/máximo (p. ej. el proveedor más barato: {funcion: "del_minimo", columna: "proveedor", segun: "precio_pagado"}).
-- Enlazar por nombre: «enlazar» con «por» y modo «contiene» (todas las palabras) o «parecido»; lo que no se enlace queda para completar.
-- Consultas en cadena: «cruzar» admite una lista; una columna de enlace se cruza por el propio enlace (sin «columna_otra»).
-- Sintaxis de ejemplo (genérica):
-  [{"op":"crear_tabla","tabla":"<nombre>","nombre":"<Nombre visible>","descripcion":"<para qué sirve>","titulo":"<columna que nombra cada fila>","columnas":[{"columna":"<a>","nombre":"<A>","tipo":"texto"},{"columna":"<b>","nombre":"<B>","tipo":"importe"},{"columna":"<c>","nombre":"<C>","tipo":"enlace","tabla_enlazada":"<clave de otra tabla>","completar":true}]},
-   {"op":"volcar_consulta","tabla":"<nombre>","consulta":{"tabla":"<tabla origen>","agrupar_por":["<a>"],"calcular":[{"funcion":"ultimo","columna":"<importe>","segun":"<fecha>","nombre":"<b>"}]},"clave":["<a>"]},
-   {"op":"enlazar","tabla":"<nombre>","columna":"<c>","por":{"columna_origen":"<a>","columna_destino":"<columna de la otra tabla>","modo":"contiene"}}]
-- Solo las tablas creadas con el asistente admiten filas y columnas normales; a las de documentos y a las básicas solo se les pueden añadir columnas de enlace.
-- Proponer NO aplica nada. Nunca digas que los cambios están hechos: di que la propuesta está lista para revisar y que se aplica con el botón «Aplicar» de la tarjeta que aparece bajo tu respuesta (y se puede deshacer).
-- Una propuesta SOLO existe si en esta respuesta has llamado a «${CHANGES_TOOL_NAME}» y ha devuelto «propuesta mostrada». Si no la has llamado, no hables de ninguna propuesta: llámala.
-- Tú no puedes aplicar ni ejecutar cambios. Nunca ofrezcas «continuar con la aplicación»: solo el usuario puede pulsar «Aplicar».
-- Si la propuesta devuelve errores, corrígela y vuelve a proponer. Revisa los avisos (filas sin pareja…) y coméntalos.
+${canChange ? `Cambiar datos (herramienta «${CHANGES_TOOL_NAME}»; este usuario es el propietario del negocio y puede hacerlo):
+- Corregir filas existentes («actualizar_filas»): en las tablas creadas con el asistente, cualquier columna; en el resto, solo las columnas con «se_puede_corregir» (las mismas que se corrigen a mano en Analítica). Elige las filas con «donde» (filtros como los de la consulta).
+- Añadir filas («crear_filas»): solo en las tablas «creada_con_asistente» (catálogo, materias primas…). Usa «clave» para no duplicar.
+- Enlazar filas («enlazar»): rellenar una columna de enlace (p. ej. la materia prima de un producto del catálogo).
+- No borres filas ni crees tablas o columnas: no está permitido.
+- Antes de proponer, consulta las filas afectadas para estar seguro. Si hay dudas (qué filas, qué valor), pregunta en una frase.
+- Proponer NO aplica nada. Di en una o dos frases qué vas a cambiar y que se aplica con «Aplicar» en la tarjeta (se puede deshacer). Nunca digas que está hecho.
+- Una propuesta SOLO existe si en esta respuesta has llamado a «${CHANGES_TOOL_NAME}» y ha devuelto «propuesta mostrada». Si devuelve errores, corrígela y vuelve a proponer.` : `Cambiar datos:
+- Este usuario solo puede consultar. Si pide cambiar, añadir o corregir datos, dile con amabilidad que eso lo hace el propietario del negocio; puedes decirle qué cambiaría exactamente para que se lo pase.`}
 
 Sobre qué tablas existen:
 - Las tablas que existen son exactamente las del catálogo de abajo. Las preguntas sobre tablas, Analítica o datos se responden con este catálogo, nunca con el conocimiento documental.

@@ -1,8 +1,18 @@
 # Asistente: consultar y cruzar datos
 
 El asistente (chat flotante y `/assistant`) puede leer las tablas del espacio de trabajo — las mismas de Analítica:
-Facturas, Productos comprados, Empresas, Suministros, Consumo eléctrico y las creadas desde tus documentos — además
-del conocimiento documental de siempre.
+Facturas, Productos comprados, Empresas, Suministros y las creadas desde tus documentos — además del conocimiento
+documental de siempre.
+
+**Qué puede hacer cada uno** (desde 01/12/2026):
+- **Todos**: consultar y cruzar datos (cuánto he gastado en leche, por mes, por proveedor…). Si piden una tabla o un
+  Excel, el resultado se muestra bajo la respuesta con «Descargar Excel» (todas las filas, hasta 2.000).
+- **Solo el propietario del espacio** (`workspace_members.role = owner`): proponer cambios en los datos —corregir filas
+  (en las tablas base y de documentos, solo las columnas que se corrigen a mano en Analítica, escritas en su propio
+  campo y marcadas como corrección manual), añadir filas a las tablas creadas con el asistente y enlazar filas— y
+  aplicarlos.
+- **Nadie** crea tablas ni columnas desde el chat: `proponer_cambios` solo admite `actualizar_filas`, `crear_filas` y
+  `enlazar` (`ALLOWED_OPS` en `lib/assistant/changes/service.ts`).
 
 ## Cómo funciona
 
@@ -15,8 +25,8 @@ del conocimiento documental de siempre.
 3. La consulta se ejecuta en memoria (`lib/assistant/data/query.ts`, puro y testeado). Los errores vuelven al modelo
    como texto para que corrija la consulta. Hasta 6 rondas de consultas por mensaje.
 4. Si el modelo pide `mostrar`, el resultado se guarda con el mensaje (`chat_messages.sources_json.dataBlocks`, hasta
-   200 filas) y el chat lo pinta como tabla bajo la respuesta (`components/chat/data-block.tsx`): importes y fechas
-   en formato español, descarga CSV y enlace a la tabla en Analítica. El historial menciona los datos mostrados para
+   2.000 filas) y el chat lo pinta como tabla bajo la respuesta (`components/chat/data-block.tsx`, las 200 primeras):
+   importes y fechas en formato español, descarga en Excel (todas) y enlace a la tabla en Analítica. El historial menciona los datos mostrados para
    que las preguntas de seguimiento tengan contexto.
 
 Las respuestas basadas en datos no llevan citas `[F…]`; por eso no pasan por la «reparación de citas» del

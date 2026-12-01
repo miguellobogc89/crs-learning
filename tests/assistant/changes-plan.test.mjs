@@ -122,3 +122,16 @@ test('equivalences table: one row per distinct ingredient, the sure ones linked,
  assert.deepEqual(plan.pendientes,[{tabla:'tabla:equivalencias_ingredientes',nombreTabla:'Equivalencias de ingredientes',columna:'producto',nombreColumna:'Producto del catálogo',filas:1}]);
  assert.ok(plan.acciones.some(a=>a.k==='enlace'&&a.completar===true));
 });
+
+test('a correction in a base table: only columns that can be edited in Analítica, written into their own field',()=>{
+ const t={key:'compras',label:'Productos comprados',description:'',title:'producto',columns:[{key:'producto',label:'Producto',edit:{field:'description',type:'text'}},
+   {key:'cantidad',label:'Cantidad en factura',kind:'number',edit:{field:'quantity',type:'number'}},{key:'cantidad_total',label:'Cantidad total',kind:'number'},
+   {key:'tipo',label:'Tipo',edit:{field:'direction',type:'select',options:[{value:'recibida',label:'Gasto'},{value:'emitida',label:'Ingreso'}]}}],
+  rows:[{_id:'l1',_rev:2,producto:'Leche',cantidad:3,cantidad_total:30,tipo:'Gasto'},{_id:'x',_rev:null,producto:'Leche',cantidad:1}]};
+ const c={tables:[t],types:[{tableKey:'compras',typeKey:'invoice_line',editable:false}],links:[],typeKeys:['invoice_line']};
+ const ok=p.planChanges(c,[{op:'actualizar_filas',tabla:'compras',donde:[{columna:'producto',op:'=',valor:'Leche'}],valores:{'Cantidad en factura':'6',tipo:'Ingreso'}}]);
+ assert.equal(ok.ok,true,ok.errores.join(' | '));
+ assert.deepEqual(ok.acciones,[{k:'actualizar',tabla:'compras',ref:'l1',valores:{quantity:6,direction:'emitida'}}],'only saved rows, into their fields');
+ const bad=p.planChanges(c,[{op:'actualizar_filas',tabla:'compras',donde:[{columna:'producto',op:'=',valor:'Leche'}],valores:{cantidad_total:60}}]);
+ assert.equal(bad.ok,false);assert.match(bad.errores[0],/no se puede cambiar «cantidad_total»/);
+});

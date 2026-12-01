@@ -79,7 +79,8 @@ export function catalog(tables: Table[], editable: Set<string> = new Set()) {
       columnas: cols.map(c => {
         const sample = c.filter || (!c.kind || c.kind === "text")
           ? [...new Set(t.rows.map(r => r[c.key]).filter(v => typeof v === "string" && v))].slice(0, c.filter ? 8 : 3) as string[] : undefined;
-        return { columna: c.key, nombre: c.label, tipo: c.link ? "enlace" : c.kind ?? "text", ...(c.link ? { enlaza_con: c.link } : {}), ...(sample?.length ? { ejemplos: sample } : {}) };
+        return { columna: c.key, nombre: c.label, tipo: c.link ? "enlace" : c.kind ?? "text", ...(c.link ? { enlaza_con: c.link } : {}), ...(sample?.length ? { ejemplos: sample } : {}),
+          ...(c.edit && c.edit.type !== "party" && c.edit.type !== "link" && !editable.has(t.key) ? { se_puede_corregir: true } : {}) };
       }),
     };
   });
