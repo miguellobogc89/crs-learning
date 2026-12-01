@@ -206,6 +206,24 @@ export async function POST(req: Request, route: RouteContext) {
       // Logos de comercios: la IA traduce los comercios aún no mirados a la web de su marca (se guarda para todos).
       return ok(await resolveLogos(uid));
     }
+    if (action === "transaction/refund") {
+      // Devolución de un gasto concreto: el dinero que entra (un Bizum por tu parte) resta de ese gasto. Pasa a ser
+      // devolución con la categoría del gasto y, si el gasto está en un evento, entra en el evento. null = desligar.
+      const ref = body.refundOf === null || body.refundOf === "" ? null : String(body.refundOf);
+      const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true } });
+      if (!tx || Number(tx.amount) <= 0) return fail("Movimiento no encontrado", 404);
+      if (!ref) {
+        await prisma.finance_transactions.update({ where: { id: tx.id }, data: { refund_of: null, planned_id: null, updated_at: new Date() } });
+        return ok({ ok: true });
+      }
+      const g = await prisma.finance_transactions.findFirst({ where: { id: ref, user_id: uid }, select: { id: true, amount: true, category: true, planned_id: true } });
+      if (!g || Number(g.amount) >= 0) return fail("Gasto no encontrado", 404);
+      await prisma.finance_transactions.update({
+        where: { id: tx.id },
+        data: { refund_of: g.id, kind: "devolucion", category: g.category, category_source: "usuario", planned_id: g.planned_id, updated_at: new Date() },
+      });
+      return ok({ ok: true });
+    }
     if (action === "transaction/planned") {
       // «Es parte de un previsto»: enlaza (o desenlaza, con null) un cargo con un gasto previsto tuyo.
       const pid = body.plannedId === null || body.plannedId === "" ? null : String(body.plannedId);
@@ -223,6 +241,8 @@ export async function POST(req: Request, route: RouteContext) {
         extra = { kind: "devolucion", category: cat, category_source: "usuario" };
       }
       await prisma.finance_transactions.update({ where: { id: tx.id }, data: { planned_id: pid, ...extra, updated_at: new Date() } });
+      // Sus devoluciones (tu parte devuelta) van con él al evento.
+      await prisma.finance_transactions.updateMany({ where: { user_id: uid, refund_of: tx.id }, data: { planned_id: pid } });
       return ok({ ok: true });
     }
     if (action === "transaction/imputed") {

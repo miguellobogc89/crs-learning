@@ -290,6 +290,11 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
   const merchantOf = (t: (typeof rows)[number]) => (Math.abs(t.amount) < 0.005 ? merchantKey(t.description, null) : merchantKey(t.description, t.counterparty));
   const logos = await domainsFor(rows.map(merchantOf));
   const plannedTitles = new Map(ctx.forecastItems.map((i) => [i.id, i.title]));
+  // Devoluciones ligadas a un gasto: en el gasto, lo que te devolvieron; en la devolución, de qué gasto es.
+  const label = (t: Tx) => t.alias?.trim() || t.counterparty || t.description;
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const refundsOf = new Map<string, { id: string; title: string; amount: number; date: string }[]>();
+  for (const t of all) if (t.refundOf) (refundsOf.get(t.refundOf) ?? refundsOf.set(t.refundOf, []).get(t.refundOf)!).push({ id: t.id, title: label(t), amount: t.amount, date: t.date });
   // Tramo (ciclo o mes) de cada fecha, calculado una vez por fecha distinta.
   const bucketOf = new Map<string, string>();
   const bucketLabels: Record<string, string> = {};
@@ -327,6 +332,8 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         declined: Math.abs(t.amount) < 0.005,
         // «Incluido en»: el nombre del previsto al que se ha incluido este gasto (sale en azul debajo).
         plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
+        refunds: refundsOf.get(t.id) ?? [],
+        refundOfTitle: t.refundOf ? (byId.get(t.refundOf) ? label(byId.get(t.refundOf) as Tx) : "un gasto") : null,
         logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logos.get(merchantOf(t)) ?? null,
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,
       };
@@ -693,7 +700,9 @@ export async function planView(userId: string) {
   // Eventos: gastos incluidos en un previsto tuyo (la comida de empresa, las compras de Navidad). En Inicio no van en
   // sus categorías sino juntos, en una línea con el nombre del previsto.
   const eventIds = new Set(ctx.forecastItems.filter((i) => i.source === "previsto").map((i) => i.id));
-  const isEventTx = (t: Tx) => !!t.plannedId && eventIds.has(t.plannedId) && isPackageCharge(t);
+  // Un gasto o, si es la devolución de un gasto concreto (tu parte de la cena), lo que resta de él.
+  const asCharge = (t: Tx) => isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0 && !!t.refundOf);
+  const isEventTx = (t: Tx) => !!t.plannedId && eventIds.has(t.plannedId) && asCharge(t);
   const load = () => prisma.finance_plan_groups.findMany({ where: { user_id: userId }, orderBy: [{ position: "asc" }, { created_at: "asc" }] });
   let rows = await load();
   if (!rows.length && ctx.txs.length) {
@@ -716,7 +725,7 @@ export async function planView(userId: string) {
   for (const t0 of ctx.txs) {
     if (t0.imputedDebt || isEventTx(t0)) continue;
     const t = spendDated(t0);
-    if (!isPackageCharge(t)) continue;
+    if (!asCharge(t)) continue;
     if (t.extraordinary) {
       if (t.date >= current.start && t.date <= current.end) extrasNow[t.category] = round2((extrasNow[t.category] ?? 0) - t.amount);
       continue;
@@ -737,7 +746,7 @@ export async function planView(userId: string) {
     for (const t0 of ctx.txs) {
       if (t0.imputedDebt || isEventTx(t0)) continue;
       const t = spendDated(t0);
-      if (!isPackageCharge(t) || t.extraordinary || t.date < c.start || t.date > c.end) continue;
+      if (!asCharge(t) || t.extraordinary || t.date < c.start || t.date > c.end) continue;
       full[t.category] = round2((full[t.category] ?? 0) - t.amount);
       if (t.date > cut) continue;
       atDay[t.category] = round2((atDay[t.category] ?? 0) - t.amount);
@@ -866,7 +875,7 @@ export async function planView(userId: string) {
           if (t.kind === "ingreso" && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
           if (isPackageCharge(t)) { if (fixedKeys.has(merchantKey(t.description, t.counterparty))) fixed -= t.amount; else spent -= t.amount; }
           // Lo que te devuelven por un evento (incluido en él) resta de lo gastado.
-          else if (t.kind === "devolucion" && t.amount > 0 && t.plannedId) spent -= t.amount;
+          else if (t.kind === "devolucion" && t.amount > 0 && (t.plannedId || t.refundOf)) spent -= t.amount;
         }
         // Lo que tenías al empezar: la foto del saldo del día anterior al ciclo si la hay (de cada cuenta); si no,
         // el saldo de hoy menos lo movido desde entonces (frágil: depende de que hoy esté todo listado).

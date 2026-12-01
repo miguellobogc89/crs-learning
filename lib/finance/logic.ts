@@ -26,6 +26,8 @@ export type Tx = {
   pending?: boolean;
   /** «Es parte de un previsto»: el gasto previsto al que se imputa. */
   plannedId?: string | null;
+  /** Devolución de un gasto concreto (id del gasto). */
+  refundOf?: string | null;
 };
 
 // ---------------------------------------------------------------------------------------------------------

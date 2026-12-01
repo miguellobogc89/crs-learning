@@ -24,6 +24,7 @@ const FREQ_LABEL: Record<NonNullable<Recurrence["frequency"]>, string> = { seman
 type Values = { category: string; kind: Kind; extraordinary: boolean; alias: string | null; subcategory: string | null; note: string | null };
 type Undo = { rows: unknown[]; pattern: string; rule: unknown } | null;
 
+const addDaysIso = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const FIELD_LABEL: Record<Field, string> = { category: "categoría", alias: "nombre", subcategory: "subcategoría" };
 const valuesOf = (t: Item): Values => ({ category: t.category, kind: t.kind, extraordinary: t.extraordinary, alias: t.alias ?? null, subcategory: t.subcategory ?? null, note: t.note ?? null });
@@ -145,7 +146,10 @@ function Row({ onClick, children, chevron = true }: { onClick?: () => void; chil
 
 export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item | null; onClose: () => void; items?: Item[] }) {
   const [override, setOverride] = useState<Partial<Values>>({});
-  const [sheet, setSheet] = useState<null | "category" | "subcategory" | "note" | "kind" | "month" | "planned">(null);
+  const [sheet, setSheet] = useState<null | "category" | "subcategory" | "note" | "kind" | "month" | "planned" | "refund" | "addRefund">(null);
+  // Abrir otro movimiento desde este (un gasto de la lista, la devolución, el gasto devuelto): encima, con su detalle.
+  const [jumpId, setJumpId] = useState<string | null>(null);
+  const all = useFinance<List>(jumpId || sheet === "refund" || sheet === "addRefund" ? "transactions?all=1" : null);
   // «Es parte de un previsto»: el previsto enlazado (lo guardado o lo que acabas de elegir).
   const [linked, setLinked] = useState<string | null | undefined>(undefined);
   // «Cambiar fecha»: mes en que cuenta el gasto (lo guardado o lo que acabas de elegir).
@@ -342,6 +346,15 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
       setErr(errorText(e));
     }
   };
+  const linkRefund = async (refundId: string, gastoId: string | null) => {
+    try {
+      await fapi("transaction/refund", { id: refundId, refundOf: gastoId });
+      refreshFinance();
+      setToast({ text: gastoId ? "Devolución ligada al gasto" : "Ya no es la devolución de ningún gasto", undo: () => {
+        void fapi("transaction/refund", { id: refundId, refundOf: gastoId ? null : item.refundOf ?? null }).then(refreshFinance).catch((e) => setErr(errorText(e)));
+      } });
+    } catch (e) { setErr(errorText(e)); }
+  };
   const linkPlanned = async (pid: string | null) => {
     const prev = linked === undefined ? item.plannedId ?? null : linked;
     if (pid === prev) return;
@@ -523,7 +536,40 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                   </label>
                 </li>
               )}
-              {((spend && item.amount < 0) || (item.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(v.kind) && v.category !== "nomina")) && (() => {
+              {/* Devolución de un gasto concreto (tu parte de la cena que te devuelve un amigo). */}
+              {item.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(v.kind) && v.category !== "nomina" && (
+                <Row onClick={() => setSheet("refund")}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] text-slate-800">{item.refundOf ? `Devolución de «${item.refundOfTitle ?? "un gasto"}»` : "Devolución de un gasto"}</span>
+                    <span className="block text-xs text-slate-400">{item.refundOf ? "Resta de ese gasto (y de su evento, si lo tiene)." : "Si te lo devuelven por un gasto (tu parte de una cena), resta de él."}</span>
+                  </span>
+                  {item.refundOf && <span role="link" tabIndex={0} onClick={(e) => { e.stopPropagation(); setJumpId(item.refundOf as string); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setJumpId(item.refundOf as string); } }} className="shrink-0 text-sm font-semibold text-blue-700">Ver gasto</span>}
+                </Row>
+              )}
+              {spend && item.amount < 0 && (
+                <li className="py-3">
+                  {!!item.refunds?.length && (
+                    <>
+                      <p className="text-[15px] text-slate-800">Te devolvieron {eur(item.refunds.reduce((t, r) => t + r.amount, 0), 2)} · tu parte, {eur(Math.max(0, -item.amount - item.refunds.reduce((t, r) => t + r.amount, 0)), 2)}</p>
+                      <ul className="mt-1">
+                        {item.refunds.map((r) => (
+                          <li key={r.id}>
+                            <button type="button" onClick={() => setJumpId(r.id)} className="flex w-full items-center gap-3 py-1.5 text-left">
+                              <span className="min-w-0 flex-1 truncate text-sm text-slate-600">{r.title} · {longDay(r.date)}</span>
+                              <span className="amount shrink-0 text-sm font-semibold tabular-nums text-emerald-700">+{eur(r.amount, 2)}</span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <button type="button" onClick={() => setSheet("addRefund")} className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-blue-700">
+                    <Plus className="h-4 w-4" />{item.refunds?.length ? "Añadir otra devolución" : "Te devolvieron una parte"}
+                  </button>
+                </li>
+              )}
+              {spend && item.amount < 0 && (() => {
                 const pid = linked === undefined ? item.plannedId ?? null : linked;
                 const p = pid ? previstos.find((x) => x.id === pid) : null;
                 return (
@@ -617,6 +663,32 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             />
           </BottomSheet>
           <PickSheet
+            open={sheet === "refund"}
+            onClose={() => setSheet(null)}
+            title="¿De qué gasto es la devolución?"
+            subtitle="Tus gastos de las semanas anteriores, el más cercano arriba."
+            current={item.refundOf ?? "__none"}
+            options={[
+              ...(all.data?.items ?? []).filter((t) => t.kind === "gasto" && t.amount < 0 && !t.declined && t.date <= addDaysIso(item.date, 3) && t.date >= addDaysIso(item.date, -45))
+                .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80)
+                .map((t) => ({ key: t.id, label: t.alias || t.counterparty || t.description, hint: `${eur(-t.amount, 2)} · ${longDay(t.date)} · ${categoryOf(t.category).label}` })),
+              ...(item.refundOf ? [{ key: "__none", label: "No es la devolución de ningún gasto" }] : []),
+            ]}
+            onPick={(k) => void linkRefund(item.id, k === "__none" ? null : k)}
+          />
+          <PickSheet
+            open={sheet === "addRefund"}
+            onClose={() => setSheet(null)}
+            title="¿Qué te devolvieron?"
+            subtitle="Lo que te ha entrado después de este gasto (Bizums, transferencias)."
+            current="__none"
+            options={(all.data?.items ?? []).filter((t) => t.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(t.kind) && t.category !== "nomina" && !t.refundOf && t.date >= addDaysIso(item.date, -3) && t.date <= addDaysIso(item.date, 45))
+              .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 80)
+              .map((t) => ({ key: t.id, label: t.alias || t.counterparty || t.description, hint: `+${eur(t.amount, 2)} · ${longDay(t.date)}` }))}
+            onPick={(k) => void linkRefund(k, item.id)}
+          />
+          {jumpId && <MovementDetailSheet item={all.data?.items.find((t) => t.id === jumpId) ?? null} items={all.data?.items} onClose={() => setJumpId(null)} />}
+          <PickSheet
             open={sheet === "planned"}
             onClose={() => setSheet(null)}
             title="¿En qué previsto lo incluyes?"
@@ -689,8 +761,7 @@ export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean;
   const chosen = sel ?? saved;
   const near = (d: string) => Math.abs(new Date(`${d}T00:00:00Z`).getTime() - new Date(`${planned.date}T00:00:00Z`).getTime()) / 86_400_000;
   const rows = items
-    // Gastos y, para restar, lo que te devuelven (Bizums de amigos; no la nómina).
-    .filter((t) => !t.excluded && !t.declined && ((t.amount < 0 && t.kind === "gasto") || (t.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(t.kind) && t.category !== "nomina")))
+    .filter((t) => !t.excluded && !t.declined && t.amount < 0 && t.kind === "gasto")
     .filter((t) => !q.trim() || fold(`${t.alias ?? ""} ${t.counterparty ?? ""} ${t.description} ${Math.abs(t.amount).toFixed(2).replace(".", ",")}`).includes(fold(q.trim())))
     .sort((a, b) => (near(a.date) <= 30 ? 0 : 1) - (near(b.date) <= 30 ? 0 : 1) || b.date.localeCompare(a.date))
     .slice(0, 300);
@@ -768,6 +839,9 @@ const whole = (p: PlannedItem | null): PlannedItem | null => (p ? { id: p.id, ti
 export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedItem | null; onClose: () => void; onDelete: (p: PlannedItem) => void }) {
   const [v, setV] = useState<PlannedItem | null>(whole(item));
   const [including, setIncluding] = useState(false);
+  // Tocar un gasto de la lista abre su detalle encima.
+  const [jumpId, setJumpId] = useState<string | null>(null);
+  const all = useFinance<List>(jumpId ? "transactions?all=1" : null);
   // Lo incluido, siempre al día (se recarga al marcar gastos en «Incluir gastos»).
   const fresh = useFinance<{ planned?: PlannedItem[]; events?: PlannedEvent[] }>("plan").data;
   const ev = fresh?.events?.find((e) => e.id === item?.id) ?? null;
@@ -872,14 +946,15 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
                 <p className="mt-5 text-sm font-medium text-slate-500">Lo que se gastó</p>
                 <ul className="mt-1 divide-y divide-slate-100">
                   {ev.txs.map((t) => (
-                    <li key={t.id} className="flex items-center gap-3 py-2.5">
+                    <li key={t.id}><button type="button" onClick={() => setJumpId(t.id)} className="flex w-full items-center gap-3 py-2.5 text-left active:bg-slate-50">
                       <CategoryIcon category={t.category} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] text-slate-900">{t.title}</span>
                         <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}</span>
                       </span>
                       <span className={`amount shrink-0 text-sm font-semibold tabular-nums ${t.amount < 0 ? "text-emerald-700" : "text-slate-900"}`}>{t.amount < 0 ? `−${eur(-t.amount, 2)}` : eur(t.amount, 2)}</span>
-                    </li>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                    </button></li>
                   ))}
                 </ul>
               </>
@@ -906,6 +981,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               onPick={(c) => { setSheet(null); if (c.key !== v.category) void save({ category: c.key }, `Ahora es ${c.label}`); }} />
           </BottomSheet>
           <IncludeSheet open={including} onClose={() => setIncluding(false)} planned={v} />
+          {jumpId && <MovementDetailSheet item={all.data?.items.find((t) => t.id === jumpId) ?? null} items={all.data?.items} onClose={() => setJumpId(null)} />}
           <TextSheet open={sheet === "amount"} onClose={() => setSheet(null)} title="Importe" initial={String(v.amount).replace(".", ",")} placeholder="0,00"
             onSave={(raw) => {
               const t = raw.trim().replace(/\s|€/g, "");

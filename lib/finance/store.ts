@@ -37,6 +37,7 @@ export const toTx = (r: TxRow): Tx => ({
   imputedDebt: r.imputed_date ? r.imputed_debt : false,
   pending: r.pending,
   plannedId: r.planned_id ?? null,
+  refundOf: r.refund_of ?? null,
 });
 
 /** Movimientos de las cuentas incluidas (en EUR), del más reciente al más antiguo. */
