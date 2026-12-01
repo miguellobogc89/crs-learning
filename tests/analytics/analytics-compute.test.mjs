@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 function load(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>{if(n in deps)return deps[n];throw Error(n);},m,m.exports);return m.exports;}
 const pa=load('lib/purchases/analytics.ts',{'@/lib/assistant/data/query':load('lib/assistant/data/query.ts'),'./rules':load('lib/purchases/rules.ts')});
-const a=load('lib/analytics/compute.ts',{'@/lib/knowledge/intake/writer/duplicates':load('lib/knowledge/intake/writer/duplicates.ts'),'@/lib/purchases/analytics':pa,'@/lib/purchases/catalog':load('lib/purchases/catalog.ts',{'./analytics':pa})});
+const sup=load('lib/analytics/supplies.ts');
+const a=load('lib/analytics/compute.ts',{'./supplies':sup,'@/lib/knowledge/intake/writer/duplicates':load('lib/knowledge/intake/writer/duplicates.ts'),'@/lib/purchases/analytics':pa,'@/lib/purchases/catalog':load('lib/purchases/catalog.ts',{'./analytics':pa})});
 
 // Synthetic workspace (no customer data).
 const row=(id,values)=>({id,values});
@@ -84,7 +85,7 @@ test('useful tables: readable columns, joined names, no relation tables, documen
  assert.equal(a.buildTable(data,'proveedores').key,'empresas','old links keep working');
  assert.equal(e.columns.find(c=>c.key==='empresa').edit.field,'legal_name');
  const s=a.buildTable(data,'suministros');
- assert.deepEqual(s.rows[0],{_id:'s1',tipo:'electricidad',identificador:'ES0000',tarifa:'2.0TD',titular:'Mi Negocio',facturas:1,gasto:60.5});
+ assert.deepEqual(s.rows.map(r=>[r._id,r.tipo,r.proveedor,r.contrato,r.consumo,r.total,r.origen]),[['i2','Luz','Eléctrica Sur','ES0000',160,60.5,'Factura']],'one row per bill, with its kWh');
  assert.deepEqual(a.buildTable(data,'consumos').rows,[{mes:'ene 26',kwh:160}]);
  assert.equal(a.buildTable(data,'otra').key,'facturas');
 });
@@ -252,4 +253,24 @@ test('productos comprados: what the quantity and the tariff price measure, read 
  assert.deepEqual(u('kilos'),{unidad:'Kg',precio_por:'envase'});
  assert.deepEqual(u('regalo'),{unidad:'envase',precio_por:null});
  assert.deepEqual(a.lineUnits('KG',lines[0],n.get('saco')),{unidad:'Kg',precio_por:'Kg'},'a unit read on the invoice wins');
+});
+
+test('suministros: one row per bill from invoices, and from bank charges only when the bill is not uploaded',()=>{
+ const tpl={id:'t',nombre:'Movimientos bancarios',descripcion:'',campos:[{key:'fecha_operacion',label:'Fecha',type:'date'},{key:'concepto_completo',label:'Concepto',type:'text'},{key:'importe',label:'Importe',type:'decimal'}],
+  analitica:{sumar:true,categoria:'servicios',importe:'importe',fecha:'fecha_operacion',tercero:null},
+  rows:[row('m1',{fecha_operacion:'2026-02-05',concepto_completo:'RECIBO ELECTRICA SUR SA',importe:'-60.50'}),   // pays F2: not a second bill
+        row('m2',{fecha_operacion:'2026-02-10',concepto_completo:'ADEUDO RECIBO EMASESA 0045',importe:'-31.20'}),  // water, no invoice uploaded
+        row('m3',{fecha_operacion:'2026-02-12',concepto_completo:'RECIBO MOVISTAR',importe:'-38.00'}),
+        row('m4',{fecha_operacion:'2026-02-12',concepto_completo:'COBRO TARIFA PLANA',importe:'-5.00'}),           // not a supply
+        row('m5',{fecha_operacion:'2026-02-13',concepto_completo:'DEVOLUCION ENDESA',importe:'12.00'})]};          // a refund, not a charge
+ const d={...data,invoices:data.invoices.map(i=>i.id==='i2'?{...i,values:{...i.values,period_start:'2025-12-16',expense_subcategory:'electricidad'}}:i),templates:[tpl]};
+ const rows=sup.supplyBills(d);
+ assert.deepEqual(rows.map(r=>[r.id,r.origen,r.tipo,r.total]),[['m3','Banco','Teléfono e internet',38],['m2','Banco','Agua',31.2],['i2','Factura','Luz',60.5]]);
+ const f=rows.find(r=>r.id==='i2');
+ assert.equal(f.pagado,'2026-02-05','the bank charge marks the invoice as paid');
+ assert.equal(f.dias,30);assert.equal(f.coste_dia,2.02,'total ÷ days');
+ assert.equal(sup.supplyKind('telecomunicaciones'),'Teléfono e internet');assert.equal(sup.supplyKind('Aguas de Cádiz'),'Agua');assert.equal(sup.supplyKind('Compra Mercadona'),null);
+ const t=a.buildTable(d,'suministros');
+ assert.equal(t.rows.find(r=>r._id==='m2')._rev,null,'bank charges are not edited here');
+ assert.equal(t.rows.find(r=>r._id==='i2')._type,'invoice');
 });

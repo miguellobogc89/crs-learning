@@ -28,7 +28,7 @@ export type CustomTable = { typeId: string; typeKey: string; nombre: string; des
 export type LinkColumn = { from: string; columna: string; nombre: string; to: string; relationId: string; relationKey: string; pairs: [string, string][]; completar: boolean };
 export type TableType = { tableKey: string; typeId: string; typeKey: string; editable: boolean; settings: Record<string, unknown> };
 /** Engine type of each base table (the ones whose rows are records). */
-export const BASE_TABLE_TYPES: Record<string, string> = { facturas: "invoice", compras: "invoice_line", empresas: "company", suministros: "supply_point" };
+export const BASE_TABLE_TYPES: Record<string, string> = { facturas: "invoice", compras: "invoice_line", empresas: "company", suministros: "invoice" };
 export type LinkSetting = { columna: string; nombre: string; relacion: string; destino: string; completar?: boolean };
 export const linkSettings = (settings: unknown): LinkSetting[] => {
   const list = settings && typeof settings === "object" ? (settings as { enlaces?: unknown }).enlaces : undefined;

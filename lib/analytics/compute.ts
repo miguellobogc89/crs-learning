@@ -1,3 +1,4 @@
+import { supplyBills } from "./supplies";
 import type { AnalyticsData, CustomTable, Row } from "./data";
 import { extraCopies } from "@/lib/knowledge/intake/writer/duplicates";
 import { normalizePurchases, PURCHASE_COLUMNS, purchaseCatalog, purchaseCells } from "@/lib/purchases/analytics";
@@ -544,14 +545,30 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           { key: "facturas", label: "Facturas", kind: "number" }, { key: "gasto", label: "Le has comprado", kind: "money" },
           { key: "ingreso", label: "Le has vendido", kind: "money" }, { key: "ultima", label: "Última factura", kind: "date" }], rows };
     }
-    case "suministros": return { key, label: "Suministros", description: "Luz, gas, agua y telecomunicaciones contratados, con lo facturado.", title: "identificador",
-      columns: [{ key: "tipo", label: "Tipo", filter: true }, { key: "identificador", label: "Identificador" }, { key: "tarifa", label: "Tarifa" }, { key: "titular", label: "Titular" },
-        { key: "facturas", label: "Facturas", kind: "number" }, { key: "gasto", label: "Facturado", kind: "money" }],
-      rows: data.supplies.map(s => {
-        const invoices = data.relations.invoice_supply_point.filter(([supply]) => supply === s.id).map(([, inv]) => ix.byId.get(inv)).filter((x): x is Row => !!x);
-        return { _id: s.id, tipo: str(s.values.supply_type), identificador: str(s.values.supply_point_id), tarifa: str(s.values.tariff),
-          titular: companyName(ix.byId.get(ix.holderOfSupply.get(s.id) ?? "")), facturas: invoices.length, gasto: round(invoices.reduce((a, i) => a + (invoiceAmount(i) ?? 0), 0)) };
-      }) };
+    case "suministros": {
+      // One row per bill (invoices, or bank charges when the invoice is not uploaded): see lib/analytics/supplies.
+      const tipos = [{ value: "electricidad", label: "Luz" }, { value: "gas", label: "Gas" }, { value: "agua", label: "Agua" }, { value: "telecomunicaciones", label: "Teléfono e internet" }];
+      return { key, label: "Suministros", title: "proveedor",
+        description: "Cada recibo de luz, gas, agua y teléfono e internet: de las facturas y, si no se suben, de los cargos del banco (sin contar dos veces el mismo recibo). «Coste por día» compara recibos de periodos distintos.",
+        columns: [{ key: "fecha", label: "Fecha", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha de la factura (o del cargo en el banco)." },
+          { key: "tipo", label: "Tipo", filter: true, width: 150, edit: { field: "expense_subcategory", type: "select", options: tipos }, hint: "Luz, gas, agua o teléfono e internet." },
+          { key: "proveedor", label: "Proveedor", filter: true, width: 200 },
+          { key: "desde", label: "Desde", kind: "date", edit: { field: "period_start", type: "date" }, hint: "Primer día del periodo facturado." },
+          { key: "hasta", label: "Hasta", kind: "date", edit: { field: "period_end", type: "date" }, hint: "Último día del periodo facturado." },
+          { key: "dias", label: "Días", kind: "number", width: 80, hint: "Días que cubre el recibo." },
+          { key: "consumo", label: "Consumo luz (kWh)", kind: "number", hint: "kWh del periodo, leídos de la factura." },
+          { key: "base", label: "Importe s/IVA", kind: "money", edit: { field: "net_amount", type: "number" }, hint: "Base imponible del recibo." },
+          { key: "total", label: "Total c/IVA", kind: "money", edit: { field: "total_amount", type: "number" }, hint: "Lo que se paga: con IVA e impuestos." },
+          { key: "coste_dia", label: "Coste por día", kind: "money", width: 120, hint: "Total ÷ días del periodo: sirve para comparar un recibo mensual con uno bimestral." },
+          { key: "contrato", label: "Contrato / CUPS / línea", width: 200, hint: "Identificador del suministro: CUPS de la luz, póliza del agua o número de línea." },
+          { key: "origen", label: "Origen", filter: true, width: 100, hint: "«Factura»: leído de la factura. «Banco»: cargo del banco sin factura subida." },
+          { key: "pagado", label: "Pagado en banco", kind: "date", hint: "Fecha del cargo en el banco que paga este recibo, si se ha encontrado." },
+          { key: "concepto", label: "Nº factura / concepto", width: 200 },
+          { key: "documento", label: "Documento", kind: "document" }],
+        rows: supplyBills(data).map(b => ({ _id: b.id, _rev: b.origen === "Factura" ? b.revision : null, ...(b.origen === "Factura" ? { _type: "invoice" } : {}),
+          fecha: b.fecha, tipo: b.tipo, proveedor: b.proveedor, desde: b.desde, hasta: b.hasta, dias: b.dias, consumo: b.consumo, base: b.base, total: b.total,
+          coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, pagado: b.pagado, concepto: b.concepto, documento: data.documents?.[b.id]?.fileId ?? null })) };
+    }
     case "consumos": {
       const electricity = electricityByMonth(data);
       return { key, label: "Consumo eléctrico", description: "kWh facturados por mes (el total impreso de la factura o, si no lo hay, la suma de sus periodos).",

@@ -15,9 +15,10 @@ test('rows can be added in every table with rows of its own; deleted only in own
  assert.deepEqual(rows.rowCapabilities('facturas'),{add:true,remove:false});
  assert.deepEqual(rows.rowCapabilities('empresas'),{add:true,remove:false});
  assert.deepEqual(rows.rowCapabilities('consumos'),{add:false,remove:false},'calculated from invoices');
+ assert.deepEqual(rows.rowCapabilities('suministros'),{add:false,remove:false},'one row per bill: read from invoices and bank charges');
  assert.deepEqual(rows.addExtras('facturas').map(f=>f.field),['issuer','customer']);
  assert.deepEqual(rows.addExtras('compras').map(f=>f.field),['invoice']);
- assert.equal(rows.addExtras('suministros').find(f=>f.field==='supply_point_id').required,true);
+ assert.deepEqual(rows.addExtras('suministros'),[]);
  assert.deepEqual(rows.addDefaults('facturas'),{direction:'recibida'});
 });
 
@@ -147,7 +148,7 @@ test('delete is scoped to the table type and revision, and sets the document ide
  assert.ok(calls.updates.every(u=>u.data.status==='active'));
 });
 
-test('add row by hand in base tables: invoice with its parties, line with its invoice, company and supply without duplicates',async()=>{
+test('add row by hand in base tables: invoice with its parties, line with its invoice, company without duplicates',async()=>{
  const fields=[{key:'invoice_number',name:'Número de factura',field_type:'text',is_required:true},{key:'issue_date',name:'Fecha',field_type:'date'},
   {key:'total_amount',name:'Total',field_type:'decimal'},{key:'direction',field_type:'text'},{key:'expense_category',field_type:'text'},
   {key:'description',field_type:'text'},{key:'unit_price',field_type:'decimal'},{key:'legal_name',field_type:'text'},{key:'tax_identifier',field_type:'text'},
@@ -169,8 +170,7 @@ test('add row by hand in base tables: invoice with its parties, line with its in
  assert.deepEqual(calls.created.values_json,{legal_name:'Aguas de Cádiz',tax_identifier:'A22222222'});
  await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'empresas',values:{legal_name:'Otra',tax_identifier:'B11111111'}}),/Ya existe una empresa/);
  await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'empresas',values:{legal_name:'Otra',tax_identifier:'MAL'}}),/no es un NIF/);
- await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'suministros',values:{supply_type:'Agua'}}),/Identificador: es obligatorio/);
- await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'suministros',values:{supply_point_id:'ES001'}}),/Ya existe un suministro/);
+ await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'suministros',values:{supply_point_id:'ES002'}}),/no se pueden añadir/,'bills come from invoices');
  await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'consumos',values:{}}),/no se pueden añadir/);
  await assert.rejects(()=>svc.addTableRow({workspaceId:WS,userId:'u',tableKey:'facturas',values:{total_amount:'5'}}),/Número de factura: es obligatorio/);
  // An empty NIF is fine: the company is saved by name.

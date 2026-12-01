@@ -44,7 +44,7 @@ test('pages: slices, and a page beyond the end shows the last one',()=>{
 
 test("tablas del asistente: filtros automáticos en columnas que se repiten y en las «por completar»", async () => {
   const pa=load('lib/purchases/analytics.ts',{'@/lib/assistant/data/query':load('lib/assistant/data/query.ts'),'./rules':load('lib/purchases/rules.ts')});
-  const { withAutoFilters } = load('lib/analytics/compute.ts', { '@/lib/knowledge/intake/writer/duplicates': load('lib/knowledge/intake/writer/duplicates.ts'), '@/lib/purchases/analytics':pa, '@/lib/purchases/catalog':load('lib/purchases/catalog.ts',{'./analytics':pa}) });
+  const { withAutoFilters } = load('lib/analytics/compute.ts', { './supplies': load('lib/analytics/supplies.ts'), '@/lib/knowledge/intake/writer/duplicates': load('lib/knowledge/intake/writer/duplicates.ts'), '@/lib/purchases/analytics':pa, '@/lib/purchases/catalog':load('lib/purchases/catalog.ts',{'./analytics':pa}) });
   const rows = [
     { _id: "1", producto: "Leche", estado: "OK", envase: 10, precio: 10.2 },
     { _id: "2", producto: "Nata", estado: "Revisar", envase: null, precio: 4 },

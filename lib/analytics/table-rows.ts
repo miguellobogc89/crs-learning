@@ -8,8 +8,8 @@ import { coerce, type EngineType } from "@/lib/assistant/changes/plan";
  */
 export function rowCapabilities(tableKey: string) {
   const own = tableKey.startsWith("tabla:") || tableKey.startsWith("plantilla:");
-  // «Consumo eléctrico» is calculated from the invoices: it has no rows of its own.
-  return { add: tableKey !== "consumos", remove: own || tableKey === "compras" };
+  // «Consumo eléctrico» and «Suministros» are read from the invoices (and bank charges): no rows of their own to add.
+  return { add: tableKey !== "consumos" && tableKey !== "suministros", remove: own || tableKey === "compras" };
 }
 
 /**
@@ -24,10 +24,6 @@ export function addExtras(tableKey: string): ExtraField[] {
     { field: "customer", label: "Receptor", type: "company" }];
   if (tableKey === "empresas") return [{ field: "tax_identifier", label: "NIF/CIF", type: "text", hint: "Opcional. Si lo pones, debe ser válido." }];
   if (tableKey === "compras") return [{ field: "invoice", label: "Factura", type: "invoice", hint: "La factura de la que es esta línea (su proveedor y fecha)." }];
-  if (tableKey === "suministros") return [
-    { field: "supply_type", label: "Tipo", type: "text", hint: "Electricidad, gas, agua, telecomunicaciones…" },
-    { field: "supply_point_id", label: "Identificador", type: "text", required: true, hint: "CUPS, número de contrato o de póliza." },
-    { field: "tariff", label: "Tarifa", type: "text" }];
   return [];
 }
 /** Form defaults: a new invoice is an expense unless said otherwise. */
