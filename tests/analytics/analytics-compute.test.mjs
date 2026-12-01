@@ -273,7 +273,8 @@ test('suministros: one row per bill from invoices, and from bank charges only wh
  const t=a.buildTable(d,'suministros');
  assert.equal(t.rows.find(r=>r._id==='m2')._rev,null,'bank charges are not edited here');
  assert.equal(t.rows.find(r=>r._id==='i2')._type,'invoice');
- assert.equal(t.columns[0].key,'numero','the identifier goes first');
+ assert.deepEqual(t.columns.slice(0,5).map(c=>c.label),['Nº factura / concepto','Empresa','Tipo','Fecha emisión','Fecha cobro'],'identifier first, then company, type and dates');
+ assert.equal(t.rows.find(r=>r._id==='i2').periodo,'16/12/2025 – 15/01/2026');
  assert.deepEqual(['emision','cobro'].map(k=>t.rows.find(r=>r._id==='i2')[k]),['2026-01-20','2026-02-05'],'issued and charged');
  assert.deepEqual(['numero','emision','cobro'].map(k=>t.rows.find(r=>r._id==='m2')[k]),['ADEUDO RECIBO EMASESA 0045',null,'2026-02-10'],'a bank charge: its concept, no issue date');
 });

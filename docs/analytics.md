@@ -41,7 +41,9 @@ relaciones ni de impuestos.
 facturas de categoría «suministros» (o enlazadas a un punto de suministro) y, si el negocio no las sube, de los cargos de
 su tabla de movimientos bancarios cuyo concepto nombra una compañía de suministros (origen «Banco»). Un cargo que paga
 una factura ya listada (mismo tipo, importe ±1 %, de 10 días antes a 75 después de la emisión) no es otro recibo: da la
-«Fecha cobro» de esa factura.
+«Fecha cobro» de esa factura. Columnas: Nº factura / concepto, Empresa, Tipo, Fecha emisión, Fecha cobro, importes,
+Periodo de consumo (días de consumo que cobra el recibo, distinto de emisión y cobro), Días, kWh, Coste por día,
+Contrato, Origen y enlace a la factura.
 
 - **Vista general** (`?view=tablas`): cifras (tablas, filas, avisos), «Necesita revisión» (tipos sin tabla, documentos
   de plantilla con error o nuevos, facturas sin emisor/receptor, sin total o con líneas repetidas; cada uno enlaza donde

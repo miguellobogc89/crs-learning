@@ -348,6 +348,9 @@ export type Column = { key: string; label: string; kind?: "money" | "number" | "
 export type Table = { key: string; label: string; description: string; columns: Column[]; rows: Record<string, CellValue>[]; title?: string;
   /** The product catalog: every purchase of each row (by `_id`), opened under the row. */
   history?: Record<string, PurchaseHistoryRow[]> };
+/** «2026-07-31» → «31/07/2026». */
+const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
 /** The base tables. «consumos» (kWh totals per month) is no longer listed: tables hold one record per document, and
  * Suministros carries the kWh of each bill. It is still built for old links and the Panel chart. */
 export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros"] as const;
@@ -553,22 +556,22 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       return { key, label: "Suministros", title: "numero",
         description: "Cada recibo de luz, gas, agua y teléfono e internet: de las facturas y, si no se suben, de los cargos del banco (sin contar dos veces el mismo recibo). «Coste por día» compara recibos de periodos distintos.",
         columns: [{ key: "numero", label: "Nº factura / concepto", width: 190, edit: { field: "invoice_number", type: "text" }, hint: "Número de la factura; si el recibo sale del banco, el concepto del cargo." },
-          { key: "emision", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha en que se emitió la factura." },
-          { key: "cobro", label: "Fecha cobro", kind: "date", hint: "Fecha del cargo en el banco que paga este recibo, si está en los movimientos." },
+          { key: "proveedor", label: "Empresa", filter: true, width: 200, hint: "Compañía que factura el suministro." },
           { key: "tipo", label: "Tipo", filter: true, width: 150, edit: { field: "expense_subcategory", type: "select", options: tipos }, hint: "Luz, gas, agua o teléfono e internet." },
-          { key: "proveedor", label: "Proveedor", filter: true, width: 200 },
-          { key: "desde", label: "Desde", kind: "date", edit: { field: "period_start", type: "date" }, hint: "Primer día del periodo facturado." },
-          { key: "hasta", label: "Hasta", kind: "date", edit: { field: "period_end", type: "date" }, hint: "Último día del periodo facturado." },
-          { key: "dias", label: "Días", kind: "number", width: 80, hint: "Días que cubre el recibo." },
-          { key: "consumo", label: "Consumo luz (kWh)", kind: "number", hint: "kWh del periodo, leídos de la factura." },
+          { key: "emision", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha en que se emitió la factura." },
+          { key: "cobro", label: "Fecha cobro", kind: "date", hint: "Fecha en que el banco cobró el recibo, si está en los movimientos bancarios." },
           { key: "base", label: "Importe s/IVA", kind: "money", edit: { field: "net_amount", type: "number" }, hint: "Base imponible del recibo." },
           { key: "total", label: "Total c/IVA", kind: "money", edit: { field: "total_amount", type: "number" }, hint: "Lo que se paga: con IVA e impuestos." },
-          { key: "coste_dia", label: "Coste por día", kind: "money", width: 120, hint: "Total ÷ días del periodo: sirve para comparar un recibo mensual con uno bimestral." },
+          { key: "periodo", label: "Periodo de consumo", width: 190, hint: "Días de consumo que cobra el recibo (de la lectura anterior a la actual). No es la fecha de emisión ni la de cobro." },
+          { key: "dias", label: "Días", kind: "number", width: 80, hint: "Días de consumo que cubre el recibo." },
+          { key: "consumo", label: "Consumo luz (kWh)", kind: "number", hint: "kWh del periodo, leídos de la factura." },
+          { key: "coste_dia", label: "Coste por día", kind: "money", width: 120, hint: "Total ÷ días de consumo: compara un recibo mensual con uno bimestral." },
           { key: "contrato", label: "Contrato / CUPS / línea", width: 200, hint: "Identificador del suministro: CUPS de la luz, póliza del agua o número de línea." },
           { key: "origen", label: "Origen", filter: true, width: 100, hint: "«Factura»: leído de la factura. «Banco»: cargo del banco sin factura subida." },
           { key: "documento", label: "Factura", kind: "document", hint: "Abre el documento original." }],
         rows: supplyBills(data).map(b => ({ _id: b.id, _rev: b.origen === "Factura" ? b.revision : null, ...(b.origen === "Factura" ? { _type: "invoice" } : {}),
-          numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor, desde: b.desde, hasta: b.hasta, dias: b.dias, consumo: b.consumo,
+          numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor,
+          periodo: b.desde || b.hasta ? `${b.desde ? dmy(b.desde) : "?"} – ${b.hasta ? dmy(b.hasta) : "?"}` : null, dias: b.dias, consumo: b.consumo,
           base: b.base, total: b.total, coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, documento: data.documents?.[b.id]?.fileId ?? null })) };
     }
     case "consumos": {
