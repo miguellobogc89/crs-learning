@@ -381,14 +381,46 @@ export function allTableKeys(data: AnalyticsData): string[] {
 /** A table with its link columns (each row shows the name of the row it points to; `_link_<col>` keeps its id). */
 export function buildTable(data: AnalyticsData, key: string): Table {
   const table = withLinks(data, buildBaseTable(data, key));
+  if (key === "compras") return applyLayout(table, PURCHASES_LAYOUT);
   return key === `tabla:${purchaseCatalog(data)?.catalog.typeKey}` ? catalogLayout(table) : table;
 }
+
+/** A table's visible columns, in order and with the names the business uses; the rest stay, out of sight. */
+type LayoutColumn = { key: string; label: string; hint?: string; width?: number; align?: "center"; kind?: Column["kind"]; suffix?: string };
+function applyLayout(table: Table, layout: LayoutColumn[], virtual: (key: string) => Column | undefined = () => undefined): Table {
+  const at = (k: string) => table.columns.find(c => c.key === k) ?? virtual(k);
+  const first = layout.flatMap(l => { const c = at(l.key); return c ? [{ ...c, label: l.label, ...(l.hint ? { hint: l.hint } : {}), ...(l.width ? { width: l.width } : {}),
+    ...(l.align ? { align: l.align } : {}), ...(l.kind ? { kind: l.kind } : {}), ...(l.suffix ? { suffix: l.suffix } : {}), defaultHidden: false }] : []; });
+  const rest = table.columns.filter(c => !layout.some(l => l.key === c.key)).map(c => ({ ...c, defaultHidden: true }));
+  return { ...table, columns: [...first, ...rest] };
+}
+
+/** «Productos comprados»: one row per purchase, with the columns the business asked for. */
+const PURCHASES_LAYOUT: LayoutColumn[] = [
+  { key: "producto", label: "Producto", width: 280 },
+  { key: "fecha", label: "Fecha" },
+  { key: "proveedor", label: "Proveedor", width: 200 },
+  { key: "envases", label: "Envases", width: 90 },
+  { key: "contenido", label: "Cantidad (contenido del envase)", width: 150, hint: "Lo que trae cada envase." },
+  { key: "cantidad_total", label: "Cantidad total", width: 120, hint: "Total comprado: envases × contenido del envase." },
+  { key: "ud_total", label: "Ud.", width: 70 },
+  { key: "precio_unitario", label: "Precio Ud. (sin IVA)", width: 140, hint: "Precio de un kg, L o ud., sin IVA y antes del descuento." },
+  { key: "dto_pct", label: "Dto %", width: 80 },
+  { key: "precio_ud", label: "Precio Ud. final (con dto. y sin IVA)", width: 210, hint: "Lo que costó de verdad un kg, L o ud.: con el descuento y sin IVA." },
+  { key: "importe", label: "Importe S/I", width: 120, hint: "Precio total sin IVA." },
+  { key: "importe_iva", label: "Importe I/I", width: 120, hint: "Precio total con IVA." },
+  { key: "alias", label: "Alias" },
+  { key: "materia_prima", label: "Materia prima" },
+  { key: "producto_catalogo", label: "Producto del catálogo", width: 220 },
+  { key: "documento", label: "Documento", hint: "Abre la factura." },
+  { key: "revisar", label: "Revisar", width: 180 },
+];
 
 /**
  * The product catalog as the person reads it: a price list, one row per product. Its price, the pack it comes in and
  * what to complete; quantities bought live in «Productos comprados». The other columns stay, out of sight.
  */
-const CATALOG_LAYOUT: { key: string; label: string; hint: string; width?: number; align?: "center"; kind?: Column["kind"]; suffix?: string }[] = [
+const CATALOG_LAYOUT: LayoutColumn[] = [
   { key: "producto", label: "Producto", width: 280, hint: "El producto, tal como lo factura el proveedor." },
   { key: "ultima_compra", label: "Fecha", kind: "date", hint: "Fecha de la última compra." },
   { key: "proveedor", label: "Proveedor", width: 200, hint: "A quién se le compra." },
@@ -406,14 +438,10 @@ const CATALOG_LAYOUT: { key: string; label: string; hint: string; width?: number
   { key: "aviso", label: "Revisar", width: 170, hint: "Qué hay que mirar: por completar, subida de tarifa, no cuadra, sin precio… Se puede filtrar." },
 ];
 function catalogLayout(table: Table): Table {
-  const at = (k: string) => table.columns.find(c => c.key === k);
   // «Ud.» is not a column of the table: it is the pack's unit, written the same way everywhere (kg, L, ud).
-  const virtual = (k: string): Column | undefined => k === "ud_envase" ? { key: k, label: "Ud." } : undefined;
-  const first = CATALOG_LAYOUT.flatMap(l => { const c = at(l.key) ?? virtual(l.key); return c ? [{ ...c, label: l.label, hint: l.hint, ...(l.width ? { width: l.width } : {}),
-    ...(l.align ? { align: l.align } : {}), ...(l.kind ? { kind: l.kind } : {}), ...(l.suffix ? { suffix: l.suffix } : {}) }] : []; });
-  const rest = table.columns.filter(c => !CATALOG_LAYOUT.some(l => l.key === c.key)).map(c => ({ ...c, defaultHidden: true }));
   const unit = (u: unknown) => { const t = typeof u === "string" ? u.trim().toLowerCase() : ""; return !t ? null : /^k/.test(t) ? "kg" : /^l/.test(t) ? "L" : /^u/.test(t) ? "ud" : t; };
-  return { ...table, columns: [...first, ...rest], rows: table.rows.map(r => ({ ...r, ud_envase: unit(r.unidad) })) };
+  const laid = applyLayout(table, CATALOG_LAYOUT, k => k === "ud_envase" ? { key: k, label: "Ud." } : undefined);
+  return { ...laid, rows: laid.rows.map(r => ({ ...r, ud_envase: unit(r.unidad) })) };
 }
 
 function withLinks(data: AnalyticsData, table: Table): Table {
@@ -557,6 +585,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         ...([
           { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
           { key: "envase", label: "Tamaño del envase", align: "center", width: 130, hint: "Lo que trae cada envase (del catálogo o del nombre del producto)." },
+          { key: "contenido", label: "Contenido del envase", kind: "number", hint: "Lo que trae cada envase, en la unidad de «Ud.»." },
           { key: "precio_envase", label: "Precio por envase", kind: "money", width: 130, hint: "Lo que costó cada envase: importe sin IVA ÷ envases." },
           { key: "alias", label: "Alias", hint: "Nombre común del producto, del catálogo." },
           { key: "referencia", label: "Ref.", align: "center", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." },
@@ -590,6 +619,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           importe: n?.estado === "regalo" ? 0 : sinIva, importe_iva: n?.estado === "regalo" ? 0 : conIva, ...(n?.estado === "regalo" ? { _note: "Regalo del proveedor" } : {}),
           // What the quantity and the price measure: as read, or deduced from how the line adds up.
           ...lineUnits(str(l.values.unit), pl, n), iva,
+          contenido: pl?.envase && pl.unidadEnvase ? pl.envase : null,
           envase: pl?.envase && pl.unidadEnvase ? `${String(pl.envase).replace(".", ",")} ${pl.unidadEnvase}` : null, descuento: num(l.values.discount_amount), referencia: str(l.values.product_reference),
           // What was really paid per unit, without VAT (after discounts and offers): amount ÷ quantity.
           precio_pagado: q && sinIva !== null ? Math.round((sinIva / q) * 1e5) / 1e5 : null,
