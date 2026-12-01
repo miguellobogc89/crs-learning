@@ -11,14 +11,14 @@ const cols=[{key:'fecha',label:'Fecha',kind:'date'},{key:'receptor',label:'Recep
 test('saved view: validated against the current columns; unknown or invalid parts forgotten',()=>{
  assert.deepEqual(v.normalizeView(null,cols),v.DEFAULT_VIEW);
  assert.deepEqual(v.normalizeView({hidden:['doc','borrada','doc'],groupBy:'receptor',sort:{key:'total',dir:'desc'},pageSize:50},cols),
-  {hidden:['doc'],groupBy:'receptor',sort:{key:'total',dir:'desc'},pageSize:50,widths:{}});
+  {hidden:['doc'],groupBy:'receptor',sort:{key:'total',dir:'desc'},pageSize:50,widths:{},shown:[]});
  assert.equal(v.normalizeView({groupBy:'total'},cols).groupBy,null,'amounts are not grouped by');
  assert.equal(v.normalizeView({groupBy:'doc'},cols).groupBy,null);
  assert.equal(v.normalizeView({pageSize:7},cols).pageSize,25);
  assert.equal(v.normalizeView({sort:{key:'total',dir:'up'}},cols).sort,null);
  assert.deepEqual(v.normalizeView({hidden:cols.map(c=>c.key)},cols).hidden,[],'never every column hidden');
  // When saving, only the shape is checked.
- assert.deepEqual(v.normalizeView({hidden:['x',3],groupBy:'y',extra:1}),{hidden:['x'],groupBy:'y',sort:null,pageSize:25,widths:{}});
+ assert.deepEqual(v.normalizeView({hidden:['x',3],groupBy:'y',extra:1}),{hidden:['x'],groupBy:'y',sort:null,pageSize:25,widths:{},shown:[]});
 })
 
 test('saved view: column widths kept per column, within limits, only for existing columns',()=>{
@@ -69,4 +69,16 @@ test('a group row reads like one summarised row: shared values, added amounts, p
  assert.deepEqual(g.cells,{materia:{type:'same',value:'Agua'},proveedor:{type:'same',value:'Makro'},factura:{type:'mixed',count:2},
   cantidad:{type:'sum',value:36},precio:{type:'range',min:0.3,max:0.32},importe:{type:'sum',value:11.04},nota:{type:'empty'}});
  assert.deepEqual(v.groupCell([{p:1},{p:1}],{key:'p',label:'Precio',kind:'money'}),{type:'same',value:1},'same price: shown once');
+});
+
+test('columns hidden by default: out of sight until shown, and the person can still hide or show any column',()=>{
+ const c2=[{key:'a',label:'A'},{key:'b',label:'B',defaultHidden:true}];
+ const v0=v.normalizeView(null,c2);
+ assert.deepEqual(c2.map(c=>v.isHidden(c,v0)),[false,true]);
+ const v1={...v0,...v.toggleColumn(v0,c2,'b')};
+ assert.deepEqual(c2.map(c=>v.isHidden(c,v1)),[false,false]);assert.deepEqual(v1.shown,['b']);
+ const v2={...v1,...v.toggleColumn(v1,c2,'b')};
+ assert.equal(v.isHidden(c2[1],v2),true);
+ assert.deepEqual(v.toggleColumn(v0,c2,'a'),{hidden:[],shown:[]},'never every column hidden');
+ assert.deepEqual(v.normalizeView({hidden:['a']},c2).shown,['a','b'],'a saved view hiding everything shows all');
 });

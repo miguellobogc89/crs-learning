@@ -6,9 +6,22 @@ import { filterValue, type Sort } from "./table-query";
  * column groups the rows, the order, the rows per page and the width of each column. Pure: what is saved is validated against the table's
  * current columns, so a column that no longer exists is simply forgotten.
  */
-export type TableView = { hidden: string[]; groupBy: string | null; sort: Sort; pageSize: number; widths: Record<string, number> };
+/** `hidden`: columns the person hid; `shown`: columns hidden by default (Column.defaultHidden) that the person shows. */
+export type TableView = { hidden: string[]; shown: string[]; groupBy: string | null; sort: Sort; pageSize: number; widths: Record<string, number> };
 export const PAGE_SIZES = [25, 50, 100] as const;
-export const DEFAULT_VIEW: TableView = { hidden: [], groupBy: null, sort: null, pageSize: 25, widths: {} };
+export const DEFAULT_VIEW: TableView = { hidden: [], shown: [], groupBy: null, sort: null, pageSize: 25, widths: {} };
+
+/** Whether a column is out of sight: hidden by the person, or hidden by default and not asked for. */
+export const isHidden = (c: Column, view: Pick<TableView, "hidden" | "shown">) => view.hidden.includes(c.key) || (!!c.defaultHidden && !view.shown.includes(c.key));
+/** The view with one column shown or hidden (never every column hidden). */
+export function toggleColumn(view: TableView, columns: Column[], key: string): Pick<TableView, "hidden" | "shown"> {
+  const c = columns.find(x => x.key === key);
+  if (!c) return { hidden: view.hidden, shown: view.shown };
+  const without = (l: string[]) => l.filter(k => k !== key);
+  if (isHidden(c, view)) return { hidden: without(view.hidden), shown: c.defaultHidden ? [...without(view.shown), key] : without(view.shown) };
+  if (columns.filter(x => !isHidden(x, view)).length <= 1) return { hidden: view.hidden, shown: view.shown };
+  return { hidden: [...without(view.hidden), key], shown: without(view.shown) };
+}
 export const MIN_WIDTH = 60, MAX_WIDTH = 800;
 
 /** The width a column takes: the one the person dragged, else the column's own, else one that suits its kind. */
@@ -33,8 +46,9 @@ export function normalizeView(raw: unknown, columns?: Column[]): TableView {
   const v = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   const known = (k: unknown): k is string => typeof k === "string" && k.length > 0 && k.length <= 80 && (!columns || columns.some(c => c.key === k));
   let hidden = Array.isArray(v.hidden) ? [...new Set(v.hidden.filter(known))].slice(0, 100) : [];
+  let shown = Array.isArray(v.shown) ? [...new Set(v.shown.filter(known))].slice(0, 100) : [];
   // Never every column hidden: the table would be empty.
-  if (columns && hidden.length >= columns.length) hidden = [];
+  if (columns && columns.every(c => isHidden(c, { hidden, shown }))) { hidden = []; shown = columns.map(c => c.key); }
   const groupBy = known(v.groupBy) && (!columns || columns.some(c => c.key === v.groupBy && groupable(c))) ? v.groupBy : null;
   const s = v.sort as { key?: unknown; dir?: unknown } | null | undefined;
   const sort: Sort = s && known(s.key) && (s.dir === "asc" || s.dir === "desc") ? { key: s.key, dir: s.dir } : null;
@@ -43,7 +57,7 @@ export function normalizeView(raw: unknown, columns?: Column[]): TableView {
   const w = v.widths && typeof v.widths === "object" && !Array.isArray(v.widths) ? v.widths as Record<string, unknown> : {};
   const widths = Object.fromEntries(Object.entries(w).filter(([k, n]) => known(k) && typeof n === "number" && Number.isFinite(n)).slice(0, 100)
     .map(([k, n]) => [k, Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, n as number)))]));
-  return { hidden, groupBy, sort, pageSize, widths };
+  return { hidden, shown, groupBy, sort, pageSize, widths };
 }
 
 /**

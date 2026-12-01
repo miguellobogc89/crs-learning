@@ -6,7 +6,7 @@ import type { CellValue, Column, Table } from "@/lib/analytics/compute";
 import type { PurchaseHistoryRow } from "@/lib/purchases/catalog";
 import { activeColumnFilter, queryRows, type ColumnFilter } from "@/lib/analytics/table-query";
 import { addDefaults, addExtras, groupEdits, rowCapabilities, type PendingEdit } from "@/lib/analytics/table-rows";
-import { columnWidth, groupRows, MAX_WIDTH, MIN_WIDTH, PAGE_SIZES } from "@/lib/analytics/table-view";
+import { columnWidth, groupRows, isHidden, MAX_WIDTH, MIN_WIDTH, PAGE_SIZES, toggleColumn } from "@/lib/analytics/table-view";
 import { useTableView } from "./table-view-context";
 import { addTableRowAction, deleteTableRowsAction, mergeCompaniesAction, restoreTableRowsAction, saveTableChangesAction, setInvoicePartyAction, setTableLinkAction } from "@/app/(app)/analytics/actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -95,11 +95,10 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
   const groupColumn = groupBy ? table.columns.find(c => c.key === groupBy) : undefined;
   // Grouped, the grouping column goes first (each group row then reads «Producto · cantidades · precios…»).
   const columns = useMemo(() => {
-    const hidden = new Set(view.hidden);
-    let c = table.columns.filter(x => !hidden.has(x.key));
+    let c = table.columns.filter(x => !isHidden(x, view));
     if (!c.length) c = table.columns;
     return groupColumn ? [groupColumn, ...c.filter(x => x.key !== groupColumn.key)] : c;
-  }, [table.columns, view.hidden, groupColumn]);
+  }, [table.columns, view, groupColumn]);
 
   // Search looks in every column, also the hidden ones.
   const result = useMemo(() => queryRows(table.rows, table.columns, { search, filters: {}, columnFilters, sort, page: groupColumn ? 1 : page, pageSize: groupColumn ? Number.MAX_SAFE_INTEGER : pageSize }),
@@ -326,7 +325,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
             aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
             {c.kind === "document" ? <span className="block truncate">{c.label}</span> : <ColumnMenu column={c} rows={table.rows} sort={sort} filter={columnFilters[c.key]} alignRight={right(c)}
               onSort={dir => setSort(c.key, dir)} onFilter={f => setFilter(c.key, f)}
-              onHide={columns.length > 1 ? () => update({ hidden: [...view.hidden, c.key] }) : undefined} />}
+              onHide={columns.length > 1 ? () => update(toggleColumn(view, table.columns, c.key)) : undefined} />}
             {/* Drag the edge to change the width; double click goes back to the default one. */}
             <span role="separator" aria-orientation="vertical" aria-label={`Ancho de ${c.label}`} title="Arrastra para cambiar el ancho · doble clic para restablecerlo"
               onPointerDown={e => startResize(e, c)} onDoubleClick={() => resetWidth(c)} onClick={e => e.stopPropagation()}

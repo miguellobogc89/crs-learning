@@ -106,7 +106,8 @@ export function purchaseCells(n: Normalized | undefined): Record<string, CellVal
  * repair, a parking ticket) is not flagged: it is simply counted in units.
  */
 export type PackCells = { cantidad: number | null; ud: string | null; envases: number | null; tamano: string | null;
-  precio_envase: number | null; precio_ud: number | null; revisar: string | null };
+  /** Price of one L, kg or unit before the discount, and after it (both without VAT). */
+  precio_envase: number | null; precio_unitario: number | null; dto_pct: number | null; precio_ud: number | null; revisar: string | null };
 export function packCells(lines: Line[], normalized: Map<string, Normalized>, importeOf: (id: string) => number | null): Map<string, PackCells> {
   const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
   const base = new Map<string, Omit<PackCells, "revisar"> & { reasons: string[] }>();
@@ -119,8 +120,13 @@ export function packCells(lines: Line[], normalized: Map<string, Normalized>, im
     const reasons: string[] = [];
     if (n?.estado === "no_cuadra") reasons.push("No cuadra");
     if (size && envases !== null && size.u !== "ud" && Math.abs(envases - Math.round(envases)) > 0.01) reasons.push("Envases con decimales");
-    base.set(l.id, { cantidad: size ? total : l.cantidad, ud: size ? (size.u === "Kg" ? "kg" : size.u) : null, envases, tamano: size ? `${String(size.e).replace(".", ",")} ${size.u === "Kg" ? "kg" : size.u}` : null,
-      precio_envase: importe !== null && envases ? round(importe / envases, 4) : null, precio_ud: size ? n?.precio_final ?? null : null, reasons });
+    const cantidad = size ? total : l.cantidad;
+    // Price per L, kg or unit (per unit bought when the pack size is unknown): with the discount, then without it.
+    const precio_ud = n?.precio_final ?? (importe !== null && cantidad ? round(importe / cantidad, 5) : null);
+    const dto_pct = n?.descuento_pct ?? null;
+    const precio_unitario = precio_ud !== null ? (dto_pct && dto_pct < 100 ? round(precio_ud / (1 - dto_pct / 100), 5) : precio_ud) : null;
+    base.set(l.id, { cantidad, ud: size ? (size.u === "Kg" ? "kg" : size.u) : cantidad !== null ? "ud" : null, envases, tamano: size ? `${String(size.e).replace(".", ",")} ${size.u === "Kg" ? "kg" : size.u}` : null,
+      precio_envase: importe !== null && envases ? round(importe / envases, 4) : null, precio_unitario, dto_pct, precio_ud, reasons });
   }
   // Unusual prices: against the other purchases of the same product (gifts aside).
   const byGroup = new Map<string, number[]>();

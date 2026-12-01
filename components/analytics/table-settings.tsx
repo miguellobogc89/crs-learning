@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { Check, Eye, EyeOff, Loader2, RotateCcw, Settings2 } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
-import { groupable } from "@/lib/analytics/table-view";
+import { groupable, isHidden, toggleColumn } from "@/lib/analytics/table-view";
 import { cn } from "@/lib/utils";
 import { useSharedTableView } from "./table-view-context";
 
@@ -13,14 +13,9 @@ export function TableSettingsButton() {
   const [open, setOpen] = useState(false);
   if (!ctx) return null;
   const { columns, view, update, reset, saving, error } = ctx;
-  const hidden = new Set(view.hidden);
-  const shown = columns.length - columns.filter(c => hidden.has(c.key)).length;
-  const toggle = (key: string) => {
-    const next = new Set(hidden);
-    if (next.has(key)) next.delete(key); else if (shown > 1) next.add(key);
-    update({ hidden: [...next] });
-  };
-  const changed = view.hidden.length > 0 || !!view.groupBy || Object.keys(view.widths).length > 0;
+  const shown = columns.filter(c => !isHidden(c, view)).length;
+  const toggle = (key: string) => update(toggleColumn(view, columns, key));
+  const changed = view.hidden.length > 0 || view.shown.length > 0 || !!view.groupBy || Object.keys(view.widths).length > 0;
 
   return <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
     <PopoverPrimitive.Trigger asChild>
@@ -51,11 +46,11 @@ export function TableSettingsButton() {
         <div className="px-2 py-2">
           <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Columnas <span className="font-medium normal-case tracking-normal text-slate-400">· {shown} de {columns.length}</span></p>
-            {view.hidden.length > 0 && <button type="button" onClick={() => update({ hidden: [] })} className="text-xs font-medium text-[#0A58FF] hover:underline">Mostrar todas</button>}
+            {shown < columns.length && <button type="button" onClick={() => update({ hidden: [], shown: columns.filter(c => c.defaultHidden).map(c => c.key) })} className="text-xs font-medium text-[#0A58FF] hover:underline">Mostrar todas</button>}
           </div>
           <ul className="max-h-[300px] overflow-y-auto">
             {columns.map(c => {
-              const on = !hidden.has(c.key);
+              const on = !isHidden(c, view);
               const last = on && shown === 1;
               return <li key={c.key}><button type="button" disabled={last} onClick={() => toggle(c.key)} title={last ? "Debe quedar al menos una columna" : undefined}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
