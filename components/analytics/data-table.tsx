@@ -286,8 +286,10 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
     </tr> : null];
   };
 
-  return <section className="min-w-0 max-w-full overflow-clip rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-    <div className="border-b border-slate-200 px-5 py-3.5">
+  // No card: the table takes the whole width and height of the page; the toolbar, the save bar and the footer
+  // (pages and the side scroll right above it) stay in sight, only the rows scroll.
+  return <section className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden border-t border-slate-200 bg-white">
+    <div className="shrink-0 border-b border-slate-200 px-5 py-3 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput className="w-full sm:w-72" placeholder="Buscar en la tabla…" value={search} onChange={v => { setSearch(v); setPage(1); }} />
         {active > 0 && <button type="button" onClick={() => { setSearch(""); setColumnFilters({}); setPage(1); }}
@@ -306,14 +308,14 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
           </span>; })}
       </div>}
     </div>
-    {undo && <p className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 py-2 text-sm text-slate-700">{undo.text}
+    {undo && <p className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 py-2 text-sm text-slate-700">{undo.text}
       <button type="button" onClick={() => void undoRemove()} disabled={busy === "undo"} className="inline-flex items-center gap-1 font-medium text-[#0A58FF] hover:underline">
         {busy === "undo" ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />}Deshacer</button>
       <button type="button" aria-label="Cerrar" onClick={() => setUndo(null)} className="ml-auto rounded p-0.5 text-slate-400 hover:bg-slate-200"><X className="size-3.5" /></button></p>}
-    {error && <p className="border-b border-rose-100 bg-rose-50 px-5 py-2 text-sm text-rose-700">{error}</p>}
-    {notice && <p className="border-b border-emerald-100 bg-emerald-50 px-5 py-2 text-sm text-emerald-800">{notice}</p>}
+    {error && <p className="shrink-0 border-b border-rose-100 bg-rose-50 px-5 py-2 text-sm text-rose-700">{error}</p>}
+    {notice && <p className="shrink-0 border-b border-emerald-100 bg-emerald-50 px-5 py-2 text-sm text-emerald-800">{notice}</p>}
     {table.rows.length ? <>
-      <div className="max-h-[65vh] overflow-auto"><table className="min-w-full table-fixed border-collapse text-left text-sm"
+      <div className="min-h-[200px] flex-1 overflow-auto"><table className="min-w-full table-fixed border-collapse text-left text-sm"
         style={{ width: columns.reduce((a, c) => a + widthOf(c), 0) + (purchaseHistory ? 32 : 0) + (mergeable ? 150 : 0) + (recordRows ? 40 : 0) }}>
         <colgroup>
           {purchaseHistory && <col style={{ width: 32 }} />}
@@ -366,7 +368,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
         }) : result.rows.flatMap((r, i) => row(r, typeof r._id === "string" ? r._id : `${result.page}-${i}`))}
         {!result.rows.length && <tr><td colSpan={columns.length + extraCols} className="px-4 py-10 text-center text-sm text-slate-500">Ninguna fila coincide con la búsqueda o los filtros.</td></tr>}</tbody>
       </table></div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-2.5 text-xs text-slate-500 sm:px-6 lg:px-8">
         <span className="flex items-center gap-2">{groups ? "Grupos" : "Filas"} por página
           <Combobox className="h-7 w-[72px]" ariaLabel="Por página" value={String(pageSize)} options={PAGE_SIZES.map(n => ({ value: String(n), label: String(n) }))}
             onChange={v => { update({ pageSize: Number(v) }); setPage(1); }} />
@@ -385,7 +387,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
       </div>
     </> : <p className="px-5 py-10 text-center text-sm text-slate-500">{caps.add && canEdit ? "La tabla está vacía. Usa «Añadir registro» para empezar." : "Todavía no hay datos. Importa documentos desde Conocimiento o desde Drive."}</p>}
 
-    {edits.size > 0 && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-sm">
+    {edits.size > 0 && <div className="z-20 flex shrink-0 flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-sm">
       <span className="font-medium text-amber-900">{edits.size} {edits.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}</span>
       <button type="button" onClick={() => setReviewing(true)} className="font-medium text-[#0A58FF] hover:underline">Revisar</button>
       <span className="ml-auto flex gap-2">

@@ -18,8 +18,6 @@ import { TemplateTableStatus } from "@/components/knowledge/templates/template-t
 import { TablesOverview } from "@/components/analytics/tables-overview";
 import { TableViewProvider } from "@/components/analytics/table-view-context";
 import { TableSettingsButton } from "@/components/analytics/table-settings";
-import { PurchasesCleanup } from "@/components/purchases/purchases-cleanup";
-import { cleanupPlan, cleanupSummary } from "@/lib/purchases/cleanup";
 import { reviewPurchases } from "@/lib/purchases/agent";
 import { purchaseCatalog } from "@/lib/purchases/analytics";
 import { CorrectionAgent } from "@/components/purchases/correction-agent";
@@ -128,11 +126,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   if (unsupported) {
     content = <div className="pt-4"><UnsupportedTypeView group={unsupported} canEdit={canEdit} /></div>;
   } else if (table) {
-    content = <div className="space-y-4 pt-4">{notice}
-      {templateGroup && <TemplateTableStatus group={templateGroup} canEdit={canEdit} />}
-      {(table.key === "facturas" || table.key === "compras") && <DuplicateLinesReview issues={duplicatedLineIssues(data)} canEdit={canEdit} />}
-      {table.key === "compras" && <PurchasesCleanup summary={cleanupSummary(cleanupPlan(data))} canEdit={canEdit} />}
-      {(table.key === "compras" || table.key === `tabla:${purchaseCatalog(data)?.catalog.typeKey}`) && <CorrectionAgent proposals={reviewPurchases(data)} canEdit={canEdit} />}
+    // The table fills the page below the header: its toolbar on top, its pages and side scroll always in sight.
+    // Above it only what needs the person on that table (no review banners on «Productos comprados»).
+    const isCatalog = table.key === `tabla:${purchaseCatalog(data)?.catalog.typeKey}`;
+    const duplicated = table.key === "facturas" ? duplicatedLineIssues(data) : [];
+    const proposals = isCatalog ? reviewPurchases(data) : [];
+    content = <div className="flex h-full min-h-0 flex-col">
+      {(notice || templateGroup || duplicated.length > 0 || proposals.length > 0) && <div className="shrink-0 space-y-3 px-5 pb-3 sm:px-6 lg:px-8">{notice}
+        {templateGroup && <TemplateTableStatus group={templateGroup} canEdit={canEdit} />}
+        {duplicated.length > 0 && <DuplicateLinesReview issues={duplicated} canEdit={canEdit} />}
+        {proposals.length > 0 && <CorrectionAgent proposals={proposals} canEdit={canEdit} />}
+      </div>}
       <DataTable key={`${table.key}|${params.pendiente ?? ""}`} table={table} canEdit canManage={canEdit} companies={table.key === "facturas" ? companyOptions(data) : []}
         invoices={table.key === "compras" ? invoiceOptions(data) : []}
         initialFilters={params.pendiente && table.columns.some(c => c.key === params.pendiente) ? { [params.pendiente]: "__empty" } : {}} /></div>;
@@ -285,7 +289,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const crumbs = table || unsupported ? [{ label: "Tablas", href: "/analytics?view=tablas" }] : [];
   const title = table ? table.label : unsupported ? unsupported.label : view === "tablas" ? "Tablas" : "Panel";
   const page = <AppPageLayout header={<AppPageHeader section={APP_SECTIONS.analytics} items={crumbs} title={title} actions={table ? <TableSettingsButton /> : undefined} />}
-    contentClassName="overflow-y-auto pb-6">
+    contentClassName={table ? "overflow-hidden px-0 pb-0 sm:px-0 lg:px-0" : "overflow-y-auto pb-6"}>
     {content}
   </AppPageLayout>;
   return <AppSectionShell sidebar={<AnalyticsNavigation view={view} table={table?.key} extra={templateTables} pending={pending} sintabla={unsupported ? params.sintabla : undefined} />}>
