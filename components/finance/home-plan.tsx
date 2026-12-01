@@ -50,13 +50,21 @@ const store = {
 export type ListProps = { plan: Plan; open: string | null; toggle: (id: string, header: HTMLElement) => void; toSheet: (id: string, target?: { cat?: string; sub?: string }) => void; toCategory: (key: string) => void; openEvent?: (id: string) => void };
 
 type EventLine = { id: string; title: string; category: string; amount: number; count: number; left: number };
-/** Eventos (gastos incluidos en un previsto) de un mes, con lo que cae en cada categoría para colocarlos en su grupo. */
+/**
+ * Eventos (gastos incluidos en un previsto) de un mes, enteros: una sola línea con todo lo gastado en él, aunque sus
+ * gastos sean de categorías distintas (la comida, el taxi, las copas). Van en el grupo de su categoría «de casa»: la
+ * del previsto si es de gasto (Restaurantes) o, si es de evento (Cumpleaños), la de sus gastos que más pesa.
+ */
 function eventsIn(plan: Plan, mode: Mode, cats: (c: string) => boolean): EventLine[] {
   const range = mode === "prev" ? plan.money?.prev : mode === "now" ? plan.money?.cur ?? plan.cycle : null;
   if (!range) return [];
   return (plan.events ?? []).flatMap((e) => {
-    const txs = e.txs.filter((t) => t.date >= range.start && t.date <= range.end && cats(t.category));
+    const txs = e.txs.filter((t) => t.date >= range.start && t.date <= range.end);
     if (!txs.length) return [];
+    const by = new Map<string, number>();
+    for (const t of txs) by.set(t.category, (by.get(t.category) ?? 0) + t.amount);
+    const home = e.category.startsWith("ev_") ? [...by.entries()].sort((a, b) => b[1] - a[1])[0][0] : e.category;
+    if (!cats(home)) return [];
     return [{ id: e.id, title: e.title, category: e.category, amount: Math.round(txs.reduce((x, t) => x + t.amount, 0) * 100) / 100, count: txs.length, left: mode === "now" ? e.left : 0 }];
   });
 }

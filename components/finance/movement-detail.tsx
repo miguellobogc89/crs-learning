@@ -805,19 +805,28 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               <ArrowLeft className="h-5 w-5" />
             </button>
             <span className="ml-auto mr-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              <CalendarClock className="h-3.5 w-3.5" /> {ev ? (left > 0.005 ? "Evento en curso" : "Evento") : "Previsto, sin pagar"}
+              <CalendarClock className="h-3.5 w-3.5" /> {ev ? "Evento" : "Previsto, sin pagar"}
             </span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-20">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-blue-50 text-blue-600" aria-hidden="true"><CalendarClock className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-slate-800">Gasto previsto</span>
-                <span className="block text-xs text-slate-400">Se enlazará con el cargo cuando llegue</span>
+                {ev ? <>
+                  <span className="block truncate text-sm font-medium text-slate-800">Gastado en total</span>
+                  <span className="block text-xs text-slate-400">{ev.txs.length === 1 ? "1 gasto" : `${ev.txs.length} gastos`}{v.amount > 0 ? ` · presupuesto ${eur(v.amount, 0)}` : ""}</span>
+                </> : <>
+                  <span className="block truncate text-sm font-medium text-slate-800">Gasto previsto</span>
+                  <span className="block text-xs text-slate-400">Se enlazará con el cargo cuando llegue</span>
+                </>}
               </span>
-              <button type="button" onClick={() => setSheet("amount")} aria-label="Cambiar el importe" className="shrink-0 text-3xl font-semibold tabular-nums tracking-tight text-blue-700 active:opacity-70">
-                {eur(-v.amount, 2)}
-              </button>
+              {ev ? (
+                <span className="amount shrink-0 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{eur(ev.used, 2)}</span>
+              ) : (
+                <button type="button" onClick={() => setSheet("amount")} aria-label="Cambiar el importe" className="shrink-0 text-3xl font-semibold tabular-nums tracking-tight text-blue-700 active:opacity-70">
+                  {eur(-v.amount, 2)}
+                </button>
+              )}
             </div>
             {editingName ? (
               <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName}
@@ -831,7 +840,11 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               </button>
             )}
             <SheetDescription className="mt-1 text-sm text-blue-700">Previsto para el {longDay(v.date)}</SheetDescription>
-            {ev && <p className="amount mt-1 text-sm text-slate-600">{ev.txs.length === 1 ? "1 gasto" : `${ev.txs.length} gastos`} · {eur(ev.used, 2)}{left > 0.005 ? ` · quedan ${eur(left, 2)}` : ev.used > ev.total + 0.005 ? ` · ${eur(ev.used - ev.total, 2)} más de lo previsto` : ""}</p>}
+            {ev && v.amount > 0 && (
+              <p className={`amount mt-1 text-sm ${ev.used > v.amount + 0.005 ? "text-amber-700" : "text-slate-600"}`}>
+                {ev.used > v.amount + 0.005 ? `${eur(ev.used - v.amount, 2)} más de lo presupuestado (${eur(v.amount, 0)})` : `Quedan ${eur(Math.max(0, v.amount - ev.used), 2)} de ${eur(v.amount, 0)}`}
+              </p>
+            )}
 
             <ul className="mt-5 divide-y divide-slate-100 border-y border-slate-100">
               <Row onClick={() => setSheet("category")}>
@@ -843,8 +856,8 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
                 <span className="min-w-0 flex-1 text-[15px] text-slate-800">{longDay(v.date)}</span>
               </Row>
               <Row onClick={() => setSheet("amount")}>
-                <span className="w-9 shrink-0 text-center text-xs text-slate-400">Importe</span>
-                <span className="amount min-w-0 flex-1 text-[15px] tabular-nums text-slate-800">{eur(v.amount, 2)}</span>
+                <span className="w-9 shrink-0 text-center text-xs text-slate-400">{ev ? "Presup." : "Importe"}</span>
+                <span className="amount min-w-0 flex-1 text-[15px] tabular-nums text-slate-800">{v.amount > 0 ? eur(v.amount, 2) : "Sin presupuesto"}</span>
               </Row>
             </ul>
             {ev && (
