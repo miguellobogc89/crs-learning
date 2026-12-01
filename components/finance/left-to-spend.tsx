@@ -31,10 +31,9 @@ type Tab = "i" | "g" | "a";
 type Ev = { id: string; title: string; category: string; amount: number; count: number; left: number; total: number };
 type Cycle = { events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
-// Colores del aro (01/12/2026, los de la maqueta de Lovable): comprometido azul, gastado naranja, ahorro verde y lo
-// disponible en gris lavanda.
-const C = { fixed: "oklch(0.61 0.219 260)", spent: "oklch(0.745 0.154 36)", free: "oklch(0.72 0.054 264)", saving: "oklch(0.725 0.147 158)", over: "#dc2626", track: "#b9d2fd" };
-// Fuente de la cifra del centro y de su pastilla (DM Sans, como la maqueta).
+// Paleta armónica con el azul de la app (#3478f6).
+const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", track: "#b9d2fd" };
+// Fuente de la cifra grande del centro (DM Sans, como la maqueta).
 const dmSans = DM_Sans({ subsets: ["latin"], display: "swap" });
 const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 9;
 const pt = (r: number, f: number) => { const a = Math.PI * (1 - f); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
@@ -91,8 +90,8 @@ const Pill = ({ y, text }: { y: number; text: string }) => {
   const w = Math.min(220, text.length * 6.9 + 28);
   return (
     <g>
-      <rect x={cx - w / 2} y={y - 15} width={w} height={24} rx={12} fill="oklch(0.947 0.024 268)" fillOpacity={0.65} />
-      <text x={cx} y={y + 1.5} textAnchor="middle" fontSize="12.5" fontWeight="500" fill="oklch(0.56 0.034 275)" style={{ fontFamily: dmSans.style.fontFamily }}>{text}</text>
+      <rect x={cx - w / 2} y={y - 15} width={w} height={24} rx={12} fill="#eef1f6" />
+      <text x={cx} y={y + 1.5} textAnchor="middle" fontSize="12.5" fontWeight="500" fill="#475569">{text}</text>
     </g>
   );
 };
