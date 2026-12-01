@@ -872,10 +872,13 @@ export async function planView(userId: string) {
       const one = (c: { start: string; end: string; label: string }, isCurrent: boolean) => {
         let inc = 0, fixed = 0, spent = 0;
         const incomeByCat: Record<string, number> = {};
+        // Lo que mandaste a inversión o ahorro (Kraken, un fondo…): no es gasto, va en tu ahorro.
+        const invested: { id: string; title: string; category: string; amount: number; date: string }[] = [];
         for (const t0 of ctx.txs) {
           const t = moneyDated(t0);
           if (t.date < c.start || t.date > c.end) continue;
           if (t.kind === "ingreso" && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
+          if (t.kind === "ahorro" && t.amount < 0) invested.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, category: t.category, amount: round2(-t.amount), date: t.date });
           if (isPackageCharge(t)) { if (fixedKeys.has(merchantKey(t.description, t.counterparty))) fixed -= t.amount; else spent -= t.amount; }
           // Lo que te devuelven por un evento (incluido en él) resta de lo gastado.
           else if (t.kind === "devolucion" && t.amount > 0 && (t.plannedId || t.refundOf)) spent -= t.amount;
@@ -888,7 +891,7 @@ export async function planView(userId: string) {
           const snap = snaps.get(`${a.id}|${dayBefore}`);
           carry += snap ?? (a.balance ?? 0) - ctx.txs.filter((t) => t.accountId === a.id && t.date >= c.start).reduce((t, x) => t + x.amount, 0);
         }
-        return { start: c.start, end: c.end, label: c.label, income: round2(inc), incomeByCat, fixed: round2(fixed + (isCurrent ? pend : 0)), spent: round2(spent), carry: round2(carry) };
+        return { start: c.start, end: c.end, label: c.label, income: round2(inc), incomeByCat, invested, fixed: round2(fixed + (isCurrent ? pend : 0)), spent: round2(spent), carry: round2(carry) };
       };
       const nextItems = nextMonthCommitted(ctx);
       return {
