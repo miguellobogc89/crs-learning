@@ -32,7 +32,7 @@ type Cycle = { events?: Ev[]; incomeByCat?: Record<string, number>; label: strin
 
 // Paleta armónica con el azul de la app (#3478f6).
 const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", track: "#b9d2fd" };
-const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 12;
+const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 9;
 const pt = (r: number, f: number) => { const a = Math.PI * (1 - f); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
 const arc = (r: number, f0: number, f1: number) => {
   const [x0, y0] = pt(r, f0), [x1, y1] = pt(r, f1);
@@ -66,7 +66,6 @@ const drawArc = (segs: Seg[], total: number, glowId: string) => {
   const [ex, ey] = pt(R, last.f1);
   return (
     <g>
-      <path d={arc(R, 0, 1)} fill="none" stroke="#eef2f8" strokeWidth={W + 14} strokeLinecap="round" />
       <g filter={`url(#${glowId})`} opacity={0.45}>
         {parts.map((p, i) => <path key={i} d={arc(R, p.f0 + gap / 2, Math.max(p.f0 + gap, p.f1 - gap / 2))} fill="none" stroke={p.c} strokeWidth={W} />)}
       </g>
@@ -258,8 +257,8 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
       <svg viewBox="0 0 320 188" className="block h-auto w-full overflow-visible" role="img" aria-label={focusText ? `${focusText.t} ${eur(focusText.v, 0)}` : `${title} ${eur(big, 0)}`}>
         <ArcDefs id={glowId} />
         <g style={fade(!focus)}>
-          {kind !== "next" && carry > 0 && <path d={arc(RO, 0, 1)} fill="none" stroke={C.track} strokeOpacity={0.6} strokeWidth={4} />}
-          {carryFrac > 0 && <path d={arc(RO, 1 - carryFrac, 1)} fill="none" stroke={C.over} strokeWidth={4} />}
+          {kind !== "next" && carry > 0 && <path d={arc(RO, 0, 1)} fill="none" stroke={C.track} strokeWidth={6} />}
+          {carryFrac > 0 && <path d={arc(RO, 1 - carryFrac, 1)} fill="none" stroke={C.over} strokeWidth={6} />}
           {paths}
           <Pill y={cy - 62} text={title} />
           <text x={cx} y={cy - 18} textAnchor="middle" fontSize="40" fontWeight="700" letterSpacing="-1" fill={tone}>{eur(big, 0)}</text>
