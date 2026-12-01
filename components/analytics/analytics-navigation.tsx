@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileQuestion, LayoutDashboard, LayoutGrid, Table2 } from "lucide-react";
 import { TABLE_GROUPS, tableGroup } from "@/lib/analytics/table-groups";
+import { NavGroup } from "./nav-group";
 
 const TABLES = [
   { key: "facturas", label: "Facturas" }, { key: "compras", label: "Productos comprados" }, { key: "empresas", label: "Empresas" },
@@ -36,14 +37,13 @@ export function AnalyticsNavigation({ view, table, extra = [], pending = [], sin
       {TABLE_GROUPS.map(g => {
         const inGroup = tables.filter(t => tableGroup(t.key, t.label, t.categoria) === g);
         if (!inGroup.length) return null;
-        return <div key={g} className="pt-2">
-          <p className="px-3 pb-1 text-[11px] font-medium text-slate-400">{g}</p>
+        return <NavGroup key={g} title={g} count={inGroup.length} active={view === "tablas" && !sintabla && inGroup.some(t => t.key === table)}>
           {inGroup.map(t => {
             const on = view === "tablas" && !sintabla && table === t.key;
             return <Link key={t.key} href={`/analytics?view=tablas&table=${encodeURIComponent(t.key)}`} aria-current={on ? "page" : undefined} className={item + " " + (on ? active : inactive)}>
               <Table2 className="h-4 w-4 shrink-0" /> <span className="min-w-0 truncate">{t.label}</span></Link>;
           })}
-        </div>;
+        </NavGroup>;
       })}
     </nav>
     {pending.length > 0 && <div className="border-t border-slate-200/60 pt-4">
