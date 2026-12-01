@@ -88,29 +88,23 @@ function RefFrame({ title, note, children }: { title: string; note: string; chil
   );
 }
 
-/** Círculo de la fila de resumen (referencia de la captura): aro con brillo difuso de su color, pista muy clara y
- * relleno interior del mismo tono mucho más claro. Sin icono ni etiquetas por ahora. */
+/** Círculo de la fila de resumen (referencia de la captura): aro con un brillo leve de su color, pista muy clara y
+ * un círculo interior del mismo tono claro, separado del aro por un hueco blanco. Sin icono ni etiquetas por ahora. */
 function Ring({ id, color, soft, pct }: { id: string; color: string; soft: string; pct: number }) {
   const S = 100, c = S / 2, r = 40, w = 9, len = 2 * Math.PI * r;
   return (
     <svg viewBox="-10 -10 120 120" className="block h-auto w-full overflow-visible" aria-hidden>
       <defs>
-        <filter id={`${id}-glow`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" /></filter>
-        <filter id={`${id}-halo`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7" /></filter>
+        <filter id={`${id}-glow`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2" /></filter>
         <linearGradient id={`${id}-g`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.55" />
           <stop offset="1" stopColor={color} />
         </linearGradient>
-        <radialGradient id={`${id}-in`} cx="0.5" cy="0.4" r="0.6">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor={soft} />
-        </radialGradient>
       </defs>
-      <circle cx={c} cy={c} r={r + w / 2} fill={color} opacity={0.18} filter={`url(#${id}-halo)`} />
       <circle cx={c} cy={c} r={r} fill="none" stroke={soft} strokeWidth={w} />
-      <circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} opacity={0.6} filter={`url(#${id}-glow)`} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} opacity={0.35} filter={`url(#${id}-glow)`} />
       <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id}-g)`} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} />
-      <circle cx={c} cy={c} r={r - w / 2 - 4} fill={`url(#${id}-in)`} />
+      <circle cx={c} cy={c} r={r - w / 2 - 7} fill={soft} />
     </svg>
   );
 }
