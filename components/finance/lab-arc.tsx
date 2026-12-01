@@ -38,11 +38,67 @@ function Frame({ title, note, children }: { title: string; note: string; childre
   );
 }
 
+/**
+ * Referencia de Lovable (01/12/2026), portada tal cual: halo fino por fuera, pista base clara, resplandor de color
+ * desenfocado y desplazado hacia abajo, tramos nítidos con separaciones rectas de 4 px y solo los extremos redondos.
+ */
+const L = { cx: 170, cy: 168, r: 140, stroke: 26, gap: 4 };
+const lpt = (t: number, r = L.r) => ({ x: L.cx + r * Math.cos(t), y: L.cy - r * Math.sin(t) });
+const lpath = (from: number, to: number, r = L.r) => { const a = lpt(from, r), b = lpt(to, r); return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`; };
+const LV = { committed: "oklch(0.61 0.219 260)", spent: "oklch(0.745 0.154 36)", saving: "oklch(0.725 0.147 158)", available: "oklch(0.72 0.054 264)", track: "oklch(0.932 0.03 265)", base: "oklch(0.935 0.015 273)" };
+
+function RefArc({ id, segs }: { id: string; segs: { key: string; v: number; c: string }[] }) {
+  const total = segs.reduce((t, x) => t + x.v, 0);
+  const cap = L.stroke / 2 / L.r, gap = L.gap / L.r;
+  const start = Math.PI - cap, end = cap;
+  const usable = start - end - gap * (segs.length - 1);
+  let cur = start;
+  const parts = segs.map((x) => { const sweep = (x.v / total) * usable; const from = cur, to = cur - sweep; cur -= sweep + gap; return { ...x, from, to, d: lpath(from, to) }; });
+  const first = parts[0], last = parts[parts.length - 1];
+  return (
+    <svg viewBox="0 0 340 186" className="block h-auto w-full overflow-visible" role="img" aria-label="Reparto del mes">
+      <defs><filter id={id} x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="9" /></filter></defs>
+      <path d={lpath(Math.PI, 0, L.r + 24)} fill="none" stroke={LV.track} strokeWidth={10} strokeLinecap="round" />
+      <path d={lpath(start, end)} fill="none" stroke={LV.base} strokeWidth={L.stroke} strokeLinecap="round" />
+      <g filter={`url(#${id})`} opacity={0.22} transform="translate(0 5)">
+        {parts.map((p) => <path key={p.key} d={p.d} fill="none" stroke={p.c} strokeWidth={L.stroke} />)}
+      </g>
+      {parts.map((p) => <path key={p.key} d={p.d} fill="none" stroke={p.c} strokeWidth={L.stroke} />)}
+      <circle cx={lpt(first.from).x} cy={lpt(first.from).y} r={L.stroke / 2} fill={first.c} />
+      <circle cx={lpt(last.to).x} cy={lpt(last.to).y} r={L.stroke / 2} fill={last.c} />
+    </svg>
+  );
+}
+
+/** El aro de referencia con su centro (pastilla, cifra grande y «al día») sobre el fondo de cristal de la maqueta. */
+function RefFrame({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-[28px] border border-white p-5" style={{ background: "linear-gradient(135deg, oklch(0.95 0.023 24), oklch(0.96 0.021 275) 50%, oklch(0.947 0.025 230))" }}>
+      <div className="relative">
+        {children}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0.5 flex flex-col items-center">
+          <span className="rounded-full px-3.5 py-1 text-[12px] font-medium" style={{ color: "oklch(0.56 0.034 275)", background: "color-mix(in oklab, oklch(0.947 0.024 268) 65%, transparent)" }}>Disponible este mes</span>
+          <span className="mt-1.5 text-[52px] font-[750] leading-[1.16] tabular-nums" style={{ color: "oklch(0.245 0.033 275)" }}>612 €</span>
+          <span className="mt-0.5 text-[14px]" style={{ color: "oklch(0.56 0.034 275)" }}>unos <b className="font-semibold">27 €</b> al día</span>
+        </div>
+      </div>
+      <p className="mt-3 text-sm font-semibold text-slate-900">{title}</p>
+      <p className="text-xs text-slate-500">{note}</p>
+    </section>
+  );
+}
+
 export function LabArc() {
   const full = arc(R, 0, 1);
   return (
     <div className="space-y-3 pb-8">
-      <p className="text-sm text-slate-600">Cuatro acabados con un solo color. Dime cuál se acerca más y lo afinamos.</p>
+      <RefFrame title="E · Referencia (Lovable)" note="Su aro tal cual, con los cuatro colores de la maqueta y sus cifras.">
+        <RefArc id="e-glow" segs={[{ key: "c", v: 1430, c: LV.committed }, { key: "g", v: 856, c: LV.spent }, { key: "a", v: 2300, c: LV.saving }, { key: "d", v: 612, c: LV.available }]} />
+      </RefFrame>
+      <RefFrame title="F · Referencia, un solo color" note="El mismo acabado con un único tramo gris, para comparar con A–D.">
+        <RefArc id="f-glow" segs={[{ key: "g", v: 1, c: GRAY }]} />
+      </RefFrame>
+      <p className="pt-2 text-sm text-slate-600">Los de antes, con un solo color:</p>
 
       <Frame title="A · Tubo" note="Degradado a lo ancho: bordes más oscuros y centro claro, como un tubo.">
         <defs><Tube id="a-tube" /></defs>
