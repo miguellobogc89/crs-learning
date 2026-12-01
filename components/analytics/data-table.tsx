@@ -247,6 +247,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
                     display={staged ?? (missing ? <span className="font-medium text-amber-700">Por completar</span> : undefined)} busy={false} onSave={v => save(r, c, v)} />
                 : missing ? <span className="font-medium text-amber-700">Por completar</span>
                 : c.unitKey && typeof r[c.unitKey] === "string" && typeof r[c.key] === "number" ? <>{show(r[c.key] ?? null, c.kind)} {r[c.unitKey] as string}</>
+                : c.suffix && typeof r[c.key] === "number" ? <>{show(r[c.key] ?? null, c.kind)} {c.suffix}</>
                 : show(r[c.key] ?? null, c.kind, isPriceColumn(c))}
             </td>;
           });

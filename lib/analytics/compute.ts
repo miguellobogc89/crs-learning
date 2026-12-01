@@ -345,6 +345,8 @@ export type Column = { key: string; label: string; kind?: "money" | "number" | "
   align?: "center";
   /** Out of sight unless the person shows it in «Ajustes» (columns still under review). */
   defaultHidden?: boolean;
+  /** Shown after every number of the column («20 %»). */
+  suffix?: string;
   /** A number shown with the unit of its row («30 L»): the row key holding the unit. */
   unitKey?: string;
   /** Default width in pixels (the person can drag it; theirs is remembered in their view). */
@@ -510,7 +512,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         { key: "ud_total", label: "Ud.", align: "center", width: 70, hint: "Unidad de la cantidad: L, kg o ud." },
         { key: "envases", label: "Nº de envases", kind: "number", width: 110, hint: "Cuántos envases (botellas, cajas, sacos…) se compraron." },
         { key: "precio_unitario", label: "Precio unitario", kind: "money", width: 130, hint: "Precio de un litro, kilo o unidad, sin IVA y antes del descuento." },
-        { key: "dto_pct", label: "Descuento", kind: "number", width: 100, hint: "Descuento en %." },
+        { key: "dto_pct", label: "Descuento", kind: "number", suffix: "%", width: 100, hint: "Descuento sobre el precio unitario (0 % si no hay)." },
         { key: "precio_ud", label: "Precio unitario con dto.", kind: "money", width: 160, hint: "Lo que costó de verdad un litro, kilo o unidad: sin IVA y con el descuento. Es el que se usa en las recetas." },
         { key: "importe", label: "Precio total S/I", kind: "money", width: 130, edit: { field: "line_total", type: "number" }, hint: "Lo pagado por esta compra, sin IVA y con el descuento." },
         { key: "importe_iva", label: "Precio total I/I", kind: "money", width: 130, edit: { field: "line_total_with_tax", type: "number" }, hint: "Lo pagado por esta compra, con IVA." },

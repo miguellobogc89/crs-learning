@@ -294,7 +294,7 @@ test('productos comprados: total quantity with its unit first, packs and size af
  const p=pa.packCells(lines,n,id=>lines.find(l=>l.id===id).importe);
  const v=id=>{const x=p.get(id);return [x.cantidad,x.ud,x.envases,x.tamano,x.precio_envase,x.precio_ud,x.revisar];};
  assert.deepEqual([p.get('saco').precio_unitario,p.get('saco').dto_pct,p.get('saco').precio_ud],[1.93,20,1.544],'unit price before and after the discount');
- assert.deepEqual(v('leche'),[30,'L',3,'10 L',10.2,1.02,null]);
+ assert.deepEqual(v('leche'),[30,'L',3,'10 L',10.2,1.02,null]);assert.equal(p.get('leche').dto_pct,0,'no discount: 0, not empty');
  assert.deepEqual(v('saco'),[25,'kg',1,'25 kg',38.6,1.544,null]);
  assert.deepEqual(v('kilos'),[12.5,'kg',5,'2,5 kg',49.8,19.92,null]);
  assert.deepEqual(v('suelto'),[2,'ud',2,null,3,3,null],'no size: counted in units, not flagged');
