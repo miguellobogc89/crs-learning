@@ -11,6 +11,27 @@ const TONE = {
 const card = "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 const n = (v: number) => v.toLocaleString("es-ES");
 
+/** What needs the person (documents without a table, invoices without a party or total…), each linking where it is solved. */
+export function ReviewList({ review }: { review: ReviewItem[] }) {
+  if (!review.length) return null;
+  return <section>
+    <h2 className="mb-2.5 text-sm font-semibold text-slate-900">Necesita revisión</h2>
+    <ul className={cn(card, "divide-y divide-slate-100 overflow-hidden")}>
+      {review.map(item => {
+        const { tile, Icon } = TONE[item.tone];
+        return <li key={item.key}><Link href={item.href} className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50/70">
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", tile)}><Icon className="size-[18px]" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-slate-900">{item.title}</span>
+            <span className="block truncate text-xs text-slate-500">{item.detail}</span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#0A58FF] group-hover:underline">{item.action}<ArrowRight className="size-3.5" /></span>
+        </Link></li>;
+      })}
+    </ul>
+  </section>;
+}
+
 /** Analítica → Tablas, with no table chosen: a few figures, what needs a look, and every table. */
 export function TablesOverview({ tables, review }: { tables: TableCard[]; review: ReviewItem[] }) {
   const rows = tables.reduce((s, t) => s + t.rows, 0);

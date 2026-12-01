@@ -16,6 +16,8 @@ import { DuplicateLinesReview } from "@/components/analytics/duplicate-lines-rev
 import { UnsupportedTypeView } from "@/components/knowledge/templates/unsupported-type-view";
 import { TemplateTableStatus } from "@/components/knowledge/templates/template-table-status";
 import { TableViewProvider } from "@/components/analytics/table-view-context";
+import { ReviewList } from "@/components/analytics/tables-overview";
+import { tablesReview } from "@/lib/analytics/tables-overview";
 import { TableSettingsButton } from "@/components/analytics/table-settings";
 import { reviewPurchases } from "@/lib/purchases/agent";
 import { purchaseCatalog } from "@/lib/purchases/analytics";
@@ -275,8 +277,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <p className="text-[11px] text-slate-500">El inventario (existencias) necesita albaranes o recuentos de almacén; cuando los importes, aparecerá aquí.</p>
       </>;
     }
+    // What needs a look in the tables (it used to live in the tables overview), on top of the Panel.
+    const allTables = [...TABLE_KEYS, ...templateTables.map(t => t.key)].map(key => buildTable(data, key));
+    const review = tablesReview({ invoices: allTables[0], duplicatedLines: duplicatedLineIssues(data).length, groups, tables: allTables });
     content = <div className="space-y-3 pt-4">
       {notice}
+      <ReviewList review={review} />
       <Toolbar tab={tab} years={years} periodo={periodo} />
       {body}
     </div>;
