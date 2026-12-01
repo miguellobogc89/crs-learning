@@ -55,27 +55,43 @@ const monthOf = (start?: string) => {
 type Seg = [number, string];
 /** Dibuja tramos seguidos sobre el arco grande, cada uno en proporción a «total». */
 /**
- * El aro (01/12/2026, estilo más moderno): grueso, con un fondo claro detrás, cada tramo con un brillo suave de su
- * color, una línea de luz por dentro y separaciones finas; los dos extremos, redondeados.
+ * Tramo del aro relleno (corona circular), con los extremos rectos; «rs»/«re» redondean un poco las esquinas del
+ * principio y del final (solo en los extremos del aro, no entre tramos).
+ */
+const sector = (f0: number, f1: number, rs: number, re: number) => {
+  const Ro = R + W / 2, Ri = R - W / 2;
+  const P = (r: number, f: number) => pt(r, f).map((n) => n.toFixed(1)).join(" ");
+  const d = (r: number, rc: number) => rc / (Math.PI * r);
+  return [
+    `M${P(Ro - rs, f0)}`, `Q${P(Ro, f0)} ${P(Ro, f0 + d(Ro, rs))}`,
+    `A${Ro} ${Ro} 0 0 1 ${P(Ro, f1 - d(Ro, re))}`, `Q${P(Ro, f1)} ${P(Ro - re, f1)}`,
+    `L${P(Ri + re, f1)}`, `Q${P(Ri, f1)} ${P(Ri, f1 - d(Ri, re))}`,
+    `A${Ri} ${Ri} 0 0 0 ${P(Ri, f0 + d(Ri, rs))}`, `Q${P(Ri, f0)} ${P(Ri + rs, f0)}`, "Z",
+  ].join(" ");
+};
+/**
+ * El aro: grueso, cada tramo con un brillo suave de su color y separaciones finas; los extremos, rectos con las
+ * esquinas apenas redondeadas.
  */
 const drawArc = (segs: Seg[], total: number, glowId: string) => {
   const shown = segs.filter(([v]) => v > 0);
   if (!shown.length) return null;
   let f = 0;
   const parts = shown.map(([v, c]) => { const f0 = f; f = Math.min(1, f + v / total); return { f0, f1: f, c }; });
-  const gap = 0.008;
-  const [sx, sy] = pt(R, 0);
-  const last = parts[parts.length - 1];
-  const [ex, ey] = pt(R, last.f1);
+  const gap = 0.008, rc = 5, n = parts.length;
+  const paths = parts.map((p, i) => {
+    const a = i === 0 ? p.f0 : p.f0 + gap / 2, b = i === n - 1 ? p.f1 : p.f1 - gap / 2;
+    const rs = i === 0 ? rc : 0, re = i === n - 1 ? rc : 0;
+    // Un tramo muy corto no admite esquinas redondeadas: se queda recto.
+    const ok = (b - a) * Math.PI * (R - W / 2) > rs + re + 1;
+    return { d: sector(a, Math.max(a + 0.002, b), ok ? rs : 0, ok ? re : 0), c: p.c };
+  });
   return (
     <g>
       <g filter={`url(#${glowId})`} opacity={0.45}>
-        {parts.map((p, i) => <path key={i} d={arc(R, p.f0 + gap / 2, Math.max(p.f0 + gap, p.f1 - gap / 2))} fill="none" stroke={p.c} strokeWidth={W} />)}
+        {paths.map((p, i) => <path key={i} d={p.d} fill={p.c} />)}
       </g>
-      {parts.map((p, i) => <path key={i} d={arc(R, p.f0 + gap / 2, Math.max(p.f0 + gap, p.f1 - gap / 2))} fill="none" stroke={p.c} strokeWidth={W} />)}
-      <circle cx={sx} cy={sy} r={W / 2} fill={parts[0].c} />
-      <circle cx={ex} cy={ey} r={W / 2} fill={last.c} />
-      <path d={arc(R + W / 4, 0.01, Math.max(0.011, last.f1 - 0.01))} fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeWidth={2.5} strokeLinecap="round" />
+      {paths.map((p, i) => <path key={i} d={p.d} fill={p.c} />)}
     </g>
   );
 };
