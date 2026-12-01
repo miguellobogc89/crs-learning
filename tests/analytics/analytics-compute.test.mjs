@@ -313,9 +313,9 @@ test('catálogo: lista de precios (producto, envase, precio unitario…); el des
     links:[{from:'compras',columna:'cat',nombre:'Producto',to:'tabla:catalogo',relationId:'r',relationKey:'r',completar:false,pairs:lines.map(l=>[l.id,'p'])}]});
   const always=a.buildTable(base([line('a',1.93,20),line('b',1.93,20),line('c',1.93,20)]),'tabla:catalogo');
   assert.equal(always.rows[0].precio_unitario,1.544,'habitual discount: the real price');
-  assert.deepEqual(always.columns.filter(c=>!c.defaultHidden).map(c=>c.label).slice(0,4),['Producto','Envase','Precio unitario','Fecha']);
-  assert.equal(always.columns.find(c=>c.key==='compras').defaultHidden,true,'quantities are not in the price list');
-  assert.equal(always.rows[0]._ud_envase,'kg');
+  assert.deepEqual(always.columns.filter(c=>!c.defaultHidden).map(c=>c.label),['Producto','Fecha','Envases','Cantidad (contenido del envase)','Cantidad total','Ud.','Precio Ud. (sin IVA)','Dto %','Precio Ud. final (con dto. y sin IVA)','Documento','Revisar']);
+  assert.equal(always.columns.find(c=>c.key==='compras').defaultHidden,true);
+  assert.deepEqual(['ud_envase','envases_total','cantidad_total','precio_ud_tarifa','dto_pct','precio_ud_final','ultima_compra'].map(k=>always.rows[0][k]),['kg',3,75,1.93,20,1.544,'2026-05-01']);
   const once=a.buildTable(base([line('a',1.93,0),line('b',1.93,0),line('c',1.93,20)]),'tabla:catalogo');
   assert.equal(once.rows[0].precio_unitario,1.93,'a one-off offer does not lower the catalog price');
 });

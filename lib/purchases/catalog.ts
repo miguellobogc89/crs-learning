@@ -22,7 +22,7 @@ import { normalizePurchases, purchaseCatalog } from "./analytics";
  * The catalog shows these even when the table has no field for them (they are not stored: see LIVE_CATALOG_LABELS).
  * `history`: every purchase of each product, newest first, to open under its row.
  */
-export const LIVE_CATALOG_FIELDS = ["compras", "no_cuadran", "notas", "estado", "precio_envase", "precio_unidad", "precio_tarifa", "desde", "dto_pct", "ultima_factura", "aviso", "precio_unitario"] as const;
+export const LIVE_CATALOG_FIELDS = ["compras", "no_cuadran", "notas", "estado", "precio_envase", "precio_unidad", "precio_tarifa", "desde", "dto_pct", "ultima_factura", "aviso", "precio_unitario", "ultima_compra", "envases_total", "cantidad_total", "precio_ud_tarifa", "precio_ud_final"] as const;
 /** How the live columns are titled when the catalog table has no field of its own for them. */
 export const LIVE_CATALOG_LABELS: Record<(typeof LIVE_CATALOG_FIELDS)[number], { label: string; kind?: "money" | "number" | "document" }> = {
   compras: { label: "Compras", kind: "number" }, no_cuadran: { label: "No cuadran", kind: "number" }, notas: { label: "Notas" }, estado: { label: "Estado" },
@@ -30,6 +30,8 @@ export const LIVE_CATALOG_LABELS: Record<(typeof LIVE_CATALOG_FIELDS)[number], {
   precio_tarifa: { label: "Precio sin dto.", kind: "money" }, desde: { label: "Desde" },
   dto_pct: { label: "Dto. %", kind: "number" }, ultima_factura: { label: "Factura", kind: "document" }, aviso: { label: "Aviso" },
   precio_unitario: { label: "Precio unitario", kind: "money" },
+  ultima_compra: { label: "Fecha" }, envases_total: { label: "Envases", kind: "number" }, cantidad_total: { label: "Cantidad total", kind: "number" },
+  precio_ud_tarifa: { label: "Precio Ud. (sin IVA)", kind: "money" }, precio_ud_final: { label: "Precio Ud. final (con dto. y sin IVA)", kind: "money" },
 };
 /** The kinds of warning of the «aviso» column, in the order they are listed. */
 export const CATALOG_WARNINGS = ["Subida de tarifa", "No cuadra", "Sin precio", "Por completar", "Solo regalo", "Solo 1 compra", "Sin compras"] as const;
@@ -95,6 +97,12 @@ export function liveCatalog(data: AnalyticsData): LiveCatalog | null {
     }).sort((a, b) => (a.fecha ?? "").localeCompare(b.fecha ?? ""));
     const last = paid.at(-1);
     const out: Partial<Record<(typeof LIVE_CATALOG_FIELDS)[number], CellValue>> = { compras: own.length, no_cuadran: noCuadran.length };
+    // What was bought of it (gifts aside): packs and total L, kg or ud; and the date of the last purchase.
+    const bought = own.filter(l => { const x = n(l.id); return x && x.estado !== "regalo" && x.estado !== "no_cuadra"; });
+    const total = bought.reduce((a, l) => a + (n(l.id)?.cantidad_real ?? 0), 0);
+    out.cantidad_total = bought.length ? r(total, 3) : null;
+    out.envases_total = bought.length ? r(envase ? total / envase : bought.reduce((a, l) => a + (n(l.id)?.unidades ?? l.cantidad ?? 0), 0), 3) : null;
+    out.ultima_compra = [...own].map(l => l.fecha).filter((f): f is string => !!f).sort().at(-1) ?? null;
     const notes: string[] = [];
     const gifts = own.length > 0 && own.every(l => n(l.id)?.estado === "regalo");
     let revisar = !last && !gifts && own.length > 0;
@@ -105,6 +113,8 @@ export function liveCatalog(data: AnalyticsData): LiveCatalog | null {
       const habitual = recent.every(p => (n(p.id)?.descuento_pct ?? 0) > 0);
       out.precio_unitario = r(habitual ? last.unit : last.tarifa, 5);
       out.precio_unidad = envase ? r(last.unit, 5) : null;
+      out.precio_ud_tarifa = r(last.tarifa, 5);
+      out.precio_ud_final = r(last.unit, 5);
       out.precio_envase = r(envase ? last.unit * envase : last.unit, 5);
       const tarifa = envase ? last.tarifa * envase : last.tarifa;
       out.precio_tarifa = r(tarifa, 5);
@@ -126,7 +136,7 @@ export function liveCatalog(data: AnalyticsData): LiveCatalog | null {
     else if (paid.length === 1) notes.push("Solo hay 1 compra: precio sin comparar.");
     out.notas = notes.length ? notes.join(" ") : null;
     out.estado = revisar ? "Revisar" : gifts ? "Regalo" : "OK";
-    out.dto_pct = last ? n(last.id)?.descuento_pct ?? null : null;
+    out.dto_pct = last ? n(last.id)?.descuento_pct ?? 0 : null;
     const byDate = [...own].sort((a, b) => (b.fecha ?? "").localeCompare(a.fecha ?? ""));
     out.ultima_factura = (last && own.find(l => l.id === last.id)?.documento) || byDate.find(l => l.documento)?.documento || null;
     const avisos: string[] = [];

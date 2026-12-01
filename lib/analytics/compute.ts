@@ -388,25 +388,32 @@ export function buildTable(data: AnalyticsData, key: string): Table {
  * The product catalog as the person reads it: a price list, one row per product. Its price, the pack it comes in and
  * what to complete; quantities bought live in «Productos comprados». The other columns stay, out of sight.
  */
-const CATALOG_LAYOUT: { key: string; label: string; hint: string; width?: number; align?: "center"; unitKey?: string }[] = [
+const CATALOG_LAYOUT: { key: string; label: string; hint: string; width?: number; align?: "center"; kind?: Column["kind"]; suffix?: string }[] = [
   { key: "producto", label: "Producto", width: 280, hint: "El producto, tal como lo factura el proveedor." },
-  { key: "envase", label: "Envase", width: 110, align: "center", unitKey: "_ud_envase", hint: "Lo que trae cada envase: 200 ud, 2,5 kg, 10 L." },
-  { key: "precio_unitario", label: "Precio unitario", width: 130, hint: "Lo que cuesta un litro, kilo o unidad, sin IVA, según la última compra (sin regalos). Con el descuento solo si es habitual en ese producto. Es el que usan las recetas." },
-  { key: "desde", label: "Fecha", width: 110, hint: "Desde cuándo está ese precio." },
-  { key: "aviso", label: "Revisar", width: 170, hint: "Qué hay que mirar: por completar, subida de tarifa, no cuadra, sin precio…" },
+  { key: "ultima_compra", label: "Fecha", kind: "date", hint: "Fecha de la última compra." },
   { key: "proveedor", label: "Proveedor", width: 200, hint: "A quién se le compra." },
+  { key: "envases_total", label: "Envases", width: 90, hint: "Envases comprados en total (sin regalos)." },
+  { key: "envase", label: "Cantidad (contenido del envase)", width: 150, hint: "Lo que trae cada envase." },
+  { key: "cantidad_total", label: "Cantidad total", width: 120, hint: "Total comprado (sin regalos): envases × contenido del envase." },
+  { key: "ud_envase", label: "Ud.", width: 70, align: "center", hint: "Unidad: kg, L o ud." },
+  { key: "precio_ud_tarifa", label: "Precio Ud. (sin IVA)", width: 140, hint: "Precio de un kg, L o ud. en la última compra, sin IVA y antes del descuento." },
+  { key: "dto_pct", label: "Dto %", width: 80, suffix: "%", hint: "Descuento de la última compra (0 % si no hubo)." },
+  { key: "precio_ud_final", label: "Precio Ud. final (con dto. y sin IVA)", width: 210, hint: "Lo que costó de verdad un kg, L o ud. en la última compra: con el descuento y sin IVA." },
+  { key: "referencia", label: "Ref.", width: 90, align: "center", hint: "Código del producto del proveedor." },
   { key: "alias", label: "Alias", hint: "Nombre común del producto (el que se usa en las recetas)." },
   { key: "materia_prima", label: "Materia prima", hint: "La materia prima de la que es este producto." },
-  { key: "referencia", label: "Ref.", width: 90, align: "center", hint: "Código del producto del proveedor." },
   { key: "ultima_factura", label: "Documento", hint: "Abre la factura de la última compra." },
+  { key: "aviso", label: "Revisar", width: 170, hint: "Qué hay que mirar: por completar, subida de tarifa, no cuadra, sin precio… Se puede filtrar." },
 ];
 function catalogLayout(table: Table): Table {
   const at = (k: string) => table.columns.find(c => c.key === k);
-  const first = CATALOG_LAYOUT.flatMap(l => { const c = at(l.key); return c ? [{ ...c, label: l.label, hint: l.hint, ...(l.width ? { width: l.width } : {}),
-    ...(l.align ? { align: l.align } : {}), ...(l.unitKey ? { unitKey: l.unitKey } : {}) }] : []; });
+  // «Ud.» is not a column of the table: it is the pack's unit, written the same way everywhere (kg, L, ud).
+  const virtual = (k: string): Column | undefined => k === "ud_envase" ? { key: k, label: "Ud." } : undefined;
+  const first = CATALOG_LAYOUT.flatMap(l => { const c = at(l.key) ?? virtual(l.key); return c ? [{ ...c, label: l.label, hint: l.hint, ...(l.width ? { width: l.width } : {}),
+    ...(l.align ? { align: l.align } : {}), ...(l.kind ? { kind: l.kind } : {}), ...(l.suffix ? { suffix: l.suffix } : {}) }] : []; });
   const rest = table.columns.filter(c => !CATALOG_LAYOUT.some(l => l.key === c.key)).map(c => ({ ...c, defaultHidden: true }));
   const unit = (u: unknown) => { const t = typeof u === "string" ? u.trim().toLowerCase() : ""; return !t ? null : /^k/.test(t) ? "kg" : /^l/.test(t) ? "L" : /^u/.test(t) ? "ud" : t; };
-  return { ...table, columns: [...first, ...rest], rows: table.rows.map(r => ({ ...r, _ud_envase: unit(r.unidad) })) };
+  return { ...table, columns: [...first, ...rest], rows: table.rows.map(r => ({ ...r, ud_envase: unit(r.unidad) })) };
 }
 
 function withLinks(data: AnalyticsData, table: Table): Table {
