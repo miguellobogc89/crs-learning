@@ -414,9 +414,22 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                 <span className="block truncate text-sm font-medium text-slate-800">{item.account}</span>
                 {item.accountLast4 && <span className="block text-xs tabular-nums text-slate-400">···· {item.accountLast4}</span>}
               </span>
-              <span className={`shrink-0 text-3xl font-semibold tabular-nums tracking-tight ${item.amount > 0 ? "text-emerald-700" : v.kind === "interna" ? "text-slate-400" : "text-slate-900"}`}>
-                {item.amount > 0 ? "+" : ""}{eur(item.amount, 2)}
-              </span>
+              {(() => {
+                const back = item.amount < 0 ? (item.refunds ?? []).reduce((x, r) => x + r.amount, 0) : 0;
+                // Con devoluciones, en grande tu parte; el cargo del banco y lo devuelto, debajo.
+                if (back > 0) return (
+                  <span className="shrink-0 text-right">
+                    <span className="block text-xs text-slate-500">Tu parte</span>
+                    <span className="amount block text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{eur(Math.min(0, item.amount + back), 2)}</span>
+                    <span className="amount block text-[11px] tabular-nums text-slate-400">El banco cargó {eur(-item.amount, 2)} · te devolvieron {eur(back, 2)}</span>
+                  </span>
+                );
+                return (
+                  <span className={`shrink-0 text-3xl font-semibold tabular-nums tracking-tight ${item.refundOf ? "text-slate-400" : item.amount > 0 ? "text-emerald-700" : v.kind === "interna" ? "text-slate-400" : "text-slate-900"}`}>
+                    {item.amount > 0 ? "+" : ""}{eur(item.amount, 2)}
+                  </span>
+                );
+              })()}
             </div>
             {editingName ? (
               <input

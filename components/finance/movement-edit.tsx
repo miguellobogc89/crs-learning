@@ -34,6 +34,16 @@ export function Amount({ t }: { t: Item }) {
   if (t.declined) return <span className="amount whitespace-nowrap font-semibold tabular-nums text-slate-400">{eur(0, 2)}</span>;
   // Un traspaso entre tus cuentas no suma ni resta: en gris y sin signo.
   if (t.kind === "interna") return <span className="amount whitespace-nowrap font-semibold tabular-nums text-slate-400">{eur(Math.abs(t.amount), 2)}</span>;
+  // Devolución imputada a un gasto: ya resta de él, no es un ingreso más (gris).
+  if (t.refundOf) return <span className="amount whitespace-nowrap font-semibold tabular-nums text-slate-400">+{eur(t.amount, 2)}</span>;
+  // Gasto con devoluciones: lo que se ve es tu parte; el cargo del banco, debajo y en pequeño.
+  const back = t.amount < 0 ? (t.refunds ?? []).reduce((x, r) => x + r.amount, 0) : 0;
+  if (back > 0) return (
+    <span className="shrink-0 text-right">
+      <span className="amount block whitespace-nowrap font-semibold tabular-nums text-slate-900">{eur(Math.min(0, t.amount + back), 2)}</span>
+      <span className="amount block whitespace-nowrap text-[11px] tabular-nums text-slate-400">cargo {eur(-t.amount, 2)}</span>
+    </span>
+  );
   return <span className={`amount whitespace-nowrap font-semibold tabular-nums ${t.amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>{t.amount > 0 ? "+" : ""}{eur(t.amount, 2)}</span>;
 }
 
@@ -66,10 +76,10 @@ export function MovementRowButton({ t, onClick }: { t: Item; onClick: () => void
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           {isReview(t) && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="Por revisar" />}
-          <span className={`truncate text-[15px] font-medium ${t.kind === "interna" ? "text-slate-600" : "text-slate-900"}`}>{label(t)}</span>
+          <span className={`truncate text-[15px] font-medium ${t.kind === "interna" || t.refundOf ? "text-slate-600" : "text-slate-900"}`}>{label(t)}</span>
         </span>
         <span className="mt-0.5 block truncate text-xs text-slate-500">
-          {t.plannedTitle ? <span className="font-medium text-blue-700">{t.plannedTitle}</span> : <>{t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""}</>} · {shortDay(t.date)}
+          {t.refundOf ? <>Imputado a «{t.refundOfTitle ?? "un gasto"}»</> : t.plannedTitle ? <span className="font-medium text-blue-700">{t.plannedTitle}</span> : <>{t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""}</>} · {shortDay(t.date)}
           {t.pending && <span className="text-amber-700"> · Retenido</span>}
           {t.extraordinary && <span className="text-amber-700"> · Extraordinario</span>}
           {t.imputedDate && t.imputedDate.slice(0, 7) !== t.date.slice(0, 7) && (

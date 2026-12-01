@@ -823,8 +823,11 @@ export async function planView(userId: string) {
       const txs = ctx.txs.filter((t) => t.plannedId === i.id && (isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0)));
       if (!txs.length) return [];
       const used = round2(txs.reduce((x, t) => x - t.amount, 0));
+      // En la lista, cada gasto con su parte (lo devuelto ya restado): las devoluciones imputadas no van aparte.
+      const back = new Map<string, number>();
+      for (const t of txs) if (t.refundOf) back.set(t.refundOf, (back.get(t.refundOf) ?? 0) + t.amount);
       return [{ id: i.id, title: i.title, date: i.startDate, category: (i.category as string) ?? "otros_gastos", total: i.amount, used, left: round2(Math.max(0, i.amount - used)),
-        txs: txs.map((t) => ({ id: t.id, title: t.alias?.trim() || t.counterparty || t.description, date: t.date, amount: round2(-t.amount), category: t.category })).sort((a, b) => b.date.localeCompare(a.date)) }];
+        txs: txs.filter((t) => !t.refundOf).map((t) => ({ id: t.id, title: t.alias?.trim() || t.counterparty || t.description, date: t.date, amount: round2(-t.amount - (back.get(t.id) ?? 0)), category: t.category })).sort((a, b) => b.date.localeCompare(a.date)) }];
     }),
     pending: pend.items.map(withLogo), cancelledNow: pend.cancelled.map(withLogo),
     next: { ...nxt, items: nxt.items.map(withLogo), cancelled: nxt.cancelled.map(withLogo) },

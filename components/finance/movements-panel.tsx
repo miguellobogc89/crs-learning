@@ -545,7 +545,7 @@ export function MovementsPanel() {
                 <Fragment key={g.key}>
                   {group !== "none" && groupHeader(g, true)}
                   {g.visible.map((t) => (
-                    <li key={t.id} className={`flex items-center gap-3 px-4 py-3 ${selected.has(t.id) ? "bg-blue-50/60" : t.kind === "interna" ? "bg-slate-50" : ""}`}>
+                    <li key={t.id} className={`flex items-center gap-3 px-4 py-3 ${selected.has(t.id) ? "bg-blue-50/60" : t.kind === "interna" || t.refundOf ? "bg-slate-50" : ""}`}>
                       {selectionMode && <Check checked={selected.has(t.id)} onChange={() => toggle([t.id], !selected.has(t.id))} label="Seleccionar" />}
                       <MovementRowButton t={t} onClick={() => setViewingId(t.id)} />
                     </li>
