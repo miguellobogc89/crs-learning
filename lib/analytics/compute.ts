@@ -351,8 +351,8 @@ export type Table = { key: string; label: string; description: string; columns: 
 /** «2026-07-31» → «31/07/2026». */
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
-/** The base tables. «consumos» (kWh totals per month) is no longer listed: tables hold one record per document, and
- * Suministros carries the kWh of each bill. It is still built for old links and the Panel chart. */
+/** The base tables. No table of monthly totals (the old «Consumo eléctrico»): tables hold one record per document, and
+ * Suministros carries the kWh of each bill; the Panel keeps the kWh chart. */
 export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros"] as const;
 /** Edits allowed from Analítica (record type → fields). Anything else is changed in Tablas of the engine. */
 export const EDITABLE: Record<string, Record<string, "text" | "boolean" | "direction" | "category">> = {
@@ -573,11 +573,6 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor,
           periodo: b.desde || b.hasta ? `${b.desde ? dmy(b.desde) : "?"} – ${b.hasta ? dmy(b.hasta) : "?"}` : null, dias: b.dias, consumo: b.consumo,
           base: b.base, total: b.total, coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, documento: data.documents?.[b.id]?.fileId ?? null })) };
-    }
-    case "consumos": {
-      const electricity = electricityByMonth(data);
-      return { key, label: "Consumo eléctrico", description: "kWh facturados por mes (el total impreso de la factura o, si no lo hay, la suma de sus periodos).",
-        columns: [{ key: "mes", label: "Mes" }, { key: "kwh", label: "kWh", kind: "number" }], rows: electricity.map(e => ({ mes: MONTH_LABEL(e.month), kwh: e.kwh })) };
     }
     default: return { key: "facturas", label: "Facturas", title: "numero", description: "Todas tus facturas guardadas. «Tipo» dice si es un gasto o un ingreso: cámbialo si no es correcto.",
       columns: [{ key: "numero", label: "Nº factura", edit: { field: "invoice_number", type: "text" } }, { key: "fecha", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" } },

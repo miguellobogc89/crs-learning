@@ -8,8 +8,8 @@ import { coerce, type EngineType } from "@/lib/assistant/changes/plan";
  */
 export function rowCapabilities(tableKey: string) {
   const own = tableKey.startsWith("tabla:") || tableKey.startsWith("plantilla:");
-  // «Consumo eléctrico» and «Suministros» are read from the invoices (and bank charges): no rows of their own to add.
-  return { add: tableKey !== "consumos" && tableKey !== "suministros", remove: own || tableKey === "compras" };
+  // «Suministros» is read from the invoices (and bank charges): no rows of its own to add.
+  return { add: tableKey !== "suministros", remove: own || tableKey === "compras" };
 }
 
 /**

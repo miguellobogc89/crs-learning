@@ -33,7 +33,7 @@ relaciones ni de impuestos.
 **Reglas de toda tabla** (el objetivo es poder analizar el negocio en el tiempo):
 1. La **primera columna es el identificador** del registro (nº de factura, producto, empresa, trabajador…).
 2. **Un registro por documento o cobro, nunca totales.** Los totales salen de agrupar o del Panel; una tabla de
-   sumas por mes no es una tabla (por eso «Consumo eléctrico» ya no se lista: los kWh van en cada recibo de Suministros).
+   sumas por mes no es una tabla (por eso ya no existe la tabla «Consumo eléctrico»: los kWh van en cada recibo de Suministros).
 3. **Fechas del registro**: emisión y cobro/pago cuando existan.
 4. **Enlace al documento original** de cada registro.
 

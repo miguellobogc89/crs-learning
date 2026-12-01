@@ -86,7 +86,6 @@ test('useful tables: readable columns, joined names, no relation tables, documen
  assert.equal(e.columns.find(c=>c.key==='empresa').edit.field,'legal_name');
  const s=a.buildTable(data,'suministros');
  assert.deepEqual(s.rows.map(r=>[r._id,r.tipo,r.proveedor,r.contrato,r.consumo,r.total,r.origen]),[['i2','Luz','Eléctrica Sur','ES0000',160,60.5,'Factura']],'one row per bill, with its kWh');
- assert.deepEqual(a.buildTable(data,'consumos').rows,[{mes:'ene 26',kwh:160}]);
  assert.equal(a.buildTable(data,'otra').key,'facturas');
 });
 
@@ -133,7 +132,6 @@ test('year selector: years with spend; a calendar year (the current one up to to
  const past=a.computeDashboard(data,{year:2025,today:new Date('2026-05-10T12:00:00Z')});
  assert.equal(past.months.length,12);assert.equal(past.kpis.totalSpend,0);assert.deepEqual(past.electricity,[],'consumption filtered by the period too');
  assert.deepEqual(past.topProducts.map(p=>p.name),['Nata'],'products go by the real ticket date, even inside a 2026 invoice');
- assert.deepEqual(a.buildTable(data,'consumos').rows,[{mes:'ene 26',kwh:160}],'the table keeps every month');
 });
 
 test('edits from Analítica: only a few fields, validated',()=>{
