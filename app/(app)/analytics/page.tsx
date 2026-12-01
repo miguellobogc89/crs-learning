@@ -204,7 +204,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               color: CATEGORY_COLOR[s.category], detail: `${s.invoices} ${s.invoices === 1 ? "factura" : "facturas"}` }))} />
           </Panel>
           <Panel title="Proveedores con más gasto" subtitle={range || undefined} href="/analytics?view=tablas&table=empresas">{suppliersRanking}</Panel>
-          {costs.electricity.length > 0 && <Panel title="Consumo eléctrico" subtitle="kWh por mes de fin del periodo facturado" href="/analytics?view=tablas&table=consumos">
+          {costs.electricity.length > 0 && <Panel title="Consumo eléctrico" subtitle="kWh por mes de fin del periodo facturado" href="/analytics?view=tablas&table=suministros">
             <GroupedBarChart compact title="Consumo eléctrico por mes" unit="kwh" series={[{ key: "kwh", label: "kWh", color: SINGLE_SERIES_COLOR }]}
               groups={costs.electricity.map(e => ({ key: e.month, label: MONTH_LABEL(e.month), values: { kwh: e.kwh } }))} />
           </Panel>}

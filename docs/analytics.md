@@ -19,7 +19,7 @@ Sección `/analytics` (menú «Analítica»). Lee los registros ya guardados del
 - **KPIs**: gasto del periodo, media mensual, último mes frente al anterior, nº de facturas y de proveedores.
 - **Proveedores con más gasto** (relación `invoice_issuer`).
 - **Productos con más gasto**: líneas de factura que no son de suministros, agrupadas por descripción; fecha = `source_ticket_date` o la de la factura; importe con impuestos si existe.
-- **Consumo eléctrico**: kWh por mes de fin de periodo; si la factura imprime un total se usa ese, si no la suma de periodos.
+- **Consumo eléctrico**: kWh por mes de fin de periodo; si la factura imprime un total se usa ese, si no la suma de periodos. El enlace lleva a Suministros (kWh de cada recibo).
 
 Las facturas sin fecha o importe no se inventan: se cuentan y se avisa debajo del gráfico.
 
@@ -27,8 +27,21 @@ Las facturas sin fecha o importe no se inventan: se cuentan y se avisa debajo de
 
 Es el único sitio de tablas de la app (el antiguo apartado «Tablas» del motor, `/engine/tables`, se quitó del menú y
 redirige aquí). Solo tablas de utilidad, con nombres legibles y los nombres de las relaciones ya resueltos: Facturas,
-Productos comprados, Empresas, Suministros, Consumo eléctrico, más las creadas desde tus documentos (plantillas). No se
-muestran tablas de relaciones ni de impuestos.
+Productos comprados, Empresas, Suministros, más las creadas desde tus documentos (plantillas). No se muestran tablas de
+relaciones ni de impuestos.
+
+**Reglas de toda tabla** (el objetivo es poder analizar el negocio en el tiempo):
+1. La **primera columna es el identificador** del registro (nº de factura, producto, empresa, trabajador…).
+2. **Un registro por documento o cobro, nunca totales.** Los totales salen de agrupar o del Panel; una tabla de
+   sumas por mes no es una tabla (por eso «Consumo eléctrico» ya no se lista: los kWh van en cada recibo de Suministros).
+3. **Fechas del registro**: emisión y cobro/pago cuando existan.
+4. **Enlace al documento original** de cada registro.
+
+**Suministros** (`lib/analytics/supplies.ts`): un recibo por fila de luz, gas, agua y teléfono e internet. Sale de las
+facturas de categoría «suministros» (o enlazadas a un punto de suministro) y, si el negocio no las sube, de los cargos de
+su tabla de movimientos bancarios cuyo concepto nombra una compañía de suministros (origen «Banco»). Un cargo que paga
+una factura ya listada (mismo tipo, importe ±1 %, de 10 días antes a 75 después de la emisión) no es otro recibo: da la
+«Fecha cobro» de esa factura.
 
 - **Vista general** (`?view=tablas`): cifras (tablas, filas, avisos), «Necesita revisión» (tipos sin tabla, documentos
   de plantilla con error o nuevos, facturas sin emisor/receptor, sin total o con líneas repetidas; cada uno enlaza donde

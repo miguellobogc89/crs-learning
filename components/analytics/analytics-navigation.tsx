@@ -3,7 +3,7 @@ import { FileQuestion, LayoutDashboard, LayoutGrid, Table2 } from "lucide-react"
 
 const TABLES = [
   { key: "facturas", label: "Facturas" }, { key: "compras", label: "Productos comprados" }, { key: "empresas", label: "Empresas" },
-  { key: "suministros", label: "Suministros" }, { key: "consumos", label: "Consumo eléctrico" },
+  { key: "suministros", label: "Suministros" },
 ];
 
 export type PendingType = { key: string; label: string; count: number };

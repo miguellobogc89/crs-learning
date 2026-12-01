@@ -348,7 +348,9 @@ export type Column = { key: string; label: string; kind?: "money" | "number" | "
 export type Table = { key: string; label: string; description: string; columns: Column[]; rows: Record<string, CellValue>[]; title?: string;
   /** The product catalog: every purchase of each row (by `_id`), opened under the row. */
   history?: Record<string, PurchaseHistoryRow[]> };
-export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros", "consumos"] as const;
+/** The base tables. «consumos» (kWh totals per month) is no longer listed: tables hold one record per document, and
+ * Suministros carries the kWh of each bill. It is still built for old links and the Panel chart. */
+export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros"] as const;
 /** Edits allowed from Analítica (record type → fields). Anything else is changed in Tablas of the engine. */
 export const EDITABLE: Record<string, Record<string, "text" | "boolean" | "direction" | "category">> = {
   company: { legal_name: "text", is_own_company: "boolean" },
@@ -487,9 +489,9 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       const pc = (k: string) => PURCHASE_COLUMNS.find(c => c.key === k)!;
       return { key, label: "Productos comprados", description: "Cada línea de compra con su fecha real (la del ticket cuando la factura agrupa varios) y lo que se pagó de verdad por unidad (descuentos y ofertas incluidos). Importes sin IVA salvo «Importe c/IVA».", title: "producto",
       // Grouped by meaning: who and what · what the invoice says · what it cost · what was really bought · checks.
-      columns: [{ key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
+      columns: [{ key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
+        { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
         { key: "proveedor", label: "Proveedor", filter: true },
-        { key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
         { key: "alias", label: "Alias", hint: "Nombre común del producto, del catálogo." },
         { key: "referencia", label: "Ref.", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." }, pc("tipo"),
         { key: "cantidad", label: "Cantidad facturada", kind: "number", edit: { field: "quantity", type: "number" }, hint: "La «Cantidad» de la factura. En qué va (envases, Kg, L o unidades) lo dice «Ud. cantidad»." },
@@ -548,9 +550,11 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
     case "suministros": {
       // One row per bill (invoices, or bank charges when the invoice is not uploaded): see lib/analytics/supplies.
       const tipos = [{ value: "electricidad", label: "Luz" }, { value: "gas", label: "Gas" }, { value: "agua", label: "Agua" }, { value: "telecomunicaciones", label: "Teléfono e internet" }];
-      return { key, label: "Suministros", title: "proveedor",
+      return { key, label: "Suministros", title: "numero",
         description: "Cada recibo de luz, gas, agua y teléfono e internet: de las facturas y, si no se suben, de los cargos del banco (sin contar dos veces el mismo recibo). «Coste por día» compara recibos de periodos distintos.",
-        columns: [{ key: "fecha", label: "Fecha", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha de la factura (o del cargo en el banco)." },
+        columns: [{ key: "numero", label: "Nº factura / concepto", width: 190, edit: { field: "invoice_number", type: "text" }, hint: "Número de la factura; si el recibo sale del banco, el concepto del cargo." },
+          { key: "emision", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha en que se emitió la factura." },
+          { key: "cobro", label: "Fecha cobro", kind: "date", hint: "Fecha del cargo en el banco que paga este recibo, si está en los movimientos." },
           { key: "tipo", label: "Tipo", filter: true, width: 150, edit: { field: "expense_subcategory", type: "select", options: tipos }, hint: "Luz, gas, agua o teléfono e internet." },
           { key: "proveedor", label: "Proveedor", filter: true, width: 200 },
           { key: "desde", label: "Desde", kind: "date", edit: { field: "period_start", type: "date" }, hint: "Primer día del periodo facturado." },
@@ -562,12 +566,10 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           { key: "coste_dia", label: "Coste por día", kind: "money", width: 120, hint: "Total ÷ días del periodo: sirve para comparar un recibo mensual con uno bimestral." },
           { key: "contrato", label: "Contrato / CUPS / línea", width: 200, hint: "Identificador del suministro: CUPS de la luz, póliza del agua o número de línea." },
           { key: "origen", label: "Origen", filter: true, width: 100, hint: "«Factura»: leído de la factura. «Banco»: cargo del banco sin factura subida." },
-          { key: "pagado", label: "Pagado en banco", kind: "date", hint: "Fecha del cargo en el banco que paga este recibo, si se ha encontrado." },
-          { key: "concepto", label: "Nº factura / concepto", width: 200 },
-          { key: "documento", label: "Documento", kind: "document" }],
+          { key: "documento", label: "Factura", kind: "document", hint: "Abre el documento original." }],
         rows: supplyBills(data).map(b => ({ _id: b.id, _rev: b.origen === "Factura" ? b.revision : null, ...(b.origen === "Factura" ? { _type: "invoice" } : {}),
-          fecha: b.fecha, tipo: b.tipo, proveedor: b.proveedor, desde: b.desde, hasta: b.hasta, dias: b.dias, consumo: b.consumo, base: b.base, total: b.total,
-          coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, pagado: b.pagado, concepto: b.concepto, documento: data.documents?.[b.id]?.fileId ?? null })) };
+          numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor, desde: b.desde, hasta: b.hasta, dias: b.dias, consumo: b.consumo,
+          base: b.base, total: b.total, coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, documento: data.documents?.[b.id]?.fileId ?? null })) };
     }
     case "consumos": {
       const electricity = electricityByMonth(data);
@@ -575,7 +577,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         columns: [{ key: "mes", label: "Mes" }, { key: "kwh", label: "kWh", kind: "number" }], rows: electricity.map(e => ({ mes: MONTH_LABEL(e.month), kwh: e.kwh })) };
     }
     default: return { key: "facturas", label: "Facturas", title: "numero", description: "Todas tus facturas guardadas. «Tipo» dice si es un gasto o un ingreso: cámbialo si no es correcto.",
-      columns: [{ key: "fecha", label: "Fecha", kind: "date", edit: { field: "issue_date", type: "date" } }, { key: "numero", label: "Número", edit: { field: "invoice_number", type: "text" } },
+      columns: [{ key: "numero", label: "Nº factura", edit: { field: "invoice_number", type: "text" } }, { key: "fecha", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" } },
         { key: "emisor", label: "Emisor", filter: true, edit: { field: "issuer", type: "party" } }, { key: "receptor", label: "Receptor", filter: true, edit: { field: "customer", type: "party" } },
         { key: "tipo", label: "Tipo", filter: true, edit: { field: "direction", type: "select", options: [{ value: "recibida", label: "Gasto" }, { value: "emitida", label: "Ingreso" }] } },
         { key: "categoria", label: "Categoría", filter: true, edit: { field: "expense_category", type: "select", options: CATEGORIES.map(c => ({ value: c.key, label: c.label })) } },

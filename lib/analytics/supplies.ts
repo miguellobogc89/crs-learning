@@ -12,6 +12,7 @@ export const SUPPLY_KINDS = ["Luz", "Gas", "Agua", "Teléfono e internet"] as co
 export type SupplyKind = (typeof SUPPLY_KINDS)[number] | "Otro suministro";
 
 export type SupplyBill = {
+  /** `fecha`: when the invoice was issued (none for a bank charge without invoice); `pagado`: when it was charged. */
   id: string; origen: "Factura" | "Banco"; fecha: string | null; tipo: SupplyKind; proveedor: string | null;
   desde: string | null; hasta: string | null; dias: number | null; consumo: number | null; unidad_consumo: string | null;
   base: number | null; total: number | null; coste_dia: number | null; contrato: string | null; concepto: string | null;
@@ -113,9 +114,11 @@ export function supplyBills(data: AnalyticsData): SupplyBill[] {
     const paid = fecha ? bills.find(b => b.origen === "Factura" && b.tipo === tipo && !b.pagado && b.total !== null && Math.abs(b.total - total) <= Math.max(0.05, b.total * 0.01)
       && b.fecha && days(b.fecha, fecha) >= -10 && days(b.fecha, fecha) <= 75) : undefined;
     if (paid) { paid.pagado = fecha; continue; }
-    bills.push({ id: r.id, origen: "Banco", fecha, tipo, proveedor: hit ? bills.find(b => b.proveedor && normalize(b.proveedor) === hit[0])?.proveedor ?? null : null,
+    bills.push({ id: r.id, origen: "Banco", fecha: null, tipo, proveedor: hit ? bills.find(b => b.proveedor && normalize(b.proveedor) === hit[0])?.proveedor ?? null : null,
       desde: null, hasta: null, dias: null, consumo: null, unidad_consumo: null, base: null, total, coste_dia: null, contrato: null,
       concepto, pagado: fecha, invoiceId: null, revision: r.revision ?? null });
   }
-  return bills.sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")));
+  // Newest first, by the date it was issued (a bank charge with no invoice: the date it was charged).
+  const when = (b: SupplyBill) => b.fecha ?? b.pagado ?? "";
+  return bills.sort((a, b) => when(b).localeCompare(when(a)));
 }
