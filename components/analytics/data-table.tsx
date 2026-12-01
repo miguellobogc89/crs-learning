@@ -27,6 +27,8 @@ type Company = { id: string; nombre: string; nif: string | null };
 const right = (c: Column) => c.kind === "money" || c.kind === "number";
 /** Figures, units, percentages, dates, ticks and links are centred (header and cells); long names stay on the left. */
 const center = (c: Column) => right(c) || c.kind === "date" || c.kind === "boolean" || c.kind === "document" || c.align === "center";
+/** The first column (the identifier) stays in place while the table scrolls sideways; a soft shadow marks its edge. */
+const PINNED = "sticky z-[1] shadow-[6px_0_8px_-6px_rgba(15,23,42,0.12)]";
 /** A value as the cell editor shows it: "12,5", "31/12/2026". */
 const editText = (v: CellValue, c: Column) => v === null || v === undefined ? "" : c.edit?.type === "date" && typeof v === "string" ? fmtDate(v)
   : typeof v === "number" ? String(v).replace(".", ",") : String(v);
@@ -210,14 +212,18 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
   const from = count ? (current - 1) * pageSize + 1 : 0, to = Math.min(count, current * pageSize);
   const allOpen = !!groups && shownGroups.every(g => open.has(g.key));
 
-  const cells = (r: Row) => columns.map(c => {
+  // Left offset of the pinned first column (after the expand button of the catalog, when there is one).
+  const pinLeft = purchaseHistory ? 32 : 0;
+  const pinBg = (r: Row) => typeof r._attention === "string" ? "bg-amber-50" : "bg-white group-hover/row:bg-slate-50";
+  const cells = (r: Row) => columns.map((c, ci) => {
             const editable = canEdit && !!c.edit && typeof r._id === "string" && typeof r._rev === "number";
             const cellBusy = busy === `${r._id}:${c.key}`;
             const p = edits.get(`${r._id}:${c.key}`);
             const missing = !p && c.completar && (r[c.key] === null || r[c.key] === undefined || r[c.key] === "");
             const staged = p ? <span className="font-medium text-slate-900">{p.text || <span className="italic text-slate-400">vacío</span>}</span> : undefined;
             return <td key={c.key} title={p ? (p.error ?? `Antes: ${editText(p.before, c) || "vacío"} · sin guardar`) : typeof r[c.key] === "string" && !c.edit ? r[c.key] as string : undefined}
-              className={cn("overflow-hidden px-2.5 py-1.5 text-slate-700", center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap"
+              style={ci === 0 ? { left: pinLeft } : undefined}
+              className={cn("overflow-hidden px-2.5 py-1.5 text-slate-700", ci === 0 && cn(PINNED, pinBg(r)), center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap"
                 : !c.edit && typeof r[c.key] === "string" && "truncate", missing && "bg-amber-50/70",
                 p && (p.error ? "bg-rose-100/70" : "bg-amber-100/80"))}>
               {c.kind === "document" ? (typeof r[c.key] === "string"
@@ -258,8 +264,8 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
     const purchases = id && purchaseHistory ? purchaseHistory[id] ?? [] : null;
     const expanded = !!id && openRows.has(id);
     return [<tr key={key} title={typeof r._attention === "string" ? r._attention : typeof r._note === "string" ? r._note : undefined}
-    className={cn("border-t border-slate-100", typeof r._attention === "string" ? "bg-amber-50/60 hover:bg-amber-50" : "hover:bg-slate-50/60", expanded && "bg-[#0A58FF]/[0.03]")}>
-    {purchaseHistory && <td className="w-8 py-1.5 pl-2 pr-0">{purchases && purchases.length > 0
+    className={cn("group/row border-t border-slate-100", typeof r._attention === "string" ? "bg-amber-50/60 hover:bg-amber-50" : "hover:bg-slate-50/60", expanded && "bg-[#0A58FF]/[0.03]")}>
+    {purchaseHistory && <td className={cn("sticky left-0 z-[1] w-8 py-1.5 pl-2 pr-0", pinBg(r))}>{purchases && purchases.length > 0
       ? <button type="button" onClick={() => toggleRow(id!)} aria-expanded={expanded} aria-label={`${expanded ? "Ocultar" : "Ver"} compras de ${titleOf(r)}`}
           title={`${purchases.length} ${purchases.length === 1 ? "compra" : "compras"}`} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[#0A58FF]">
           <ChevronDown className={cn("size-4 transition-transform", !expanded && "-rotate-90")} /></button>
@@ -324,9 +330,9 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
           {recordRows && <col style={{ width: 40 }} />}
         </colgroup>
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500"><tr>
-          {purchaseHistory && <th className="w-8 bg-slate-50 py-2.5 pl-2 pr-0" aria-label="Compras" />}
-          {columns.map(c => <th key={c.key} title={c.hint ? `${c.label}: ${c.hint}` : c.label}
-            className={cn("relative overflow-hidden whitespace-nowrap bg-slate-50 px-2.5 py-2.5 font-semibold", center(c) && "text-center")}
+          {purchaseHistory && <th className="sticky left-0 z-[2] w-8 bg-slate-50 py-2.5 pl-2 pr-0" aria-label="Compras" />}
+          {columns.map((c, ci) => <th key={c.key} title={c.hint ? `${c.label}: ${c.hint}` : c.label} style={ci === 0 ? { left: pinLeft } : undefined}
+            className={cn("relative overflow-hidden whitespace-nowrap bg-slate-50 px-2.5 py-2.5 font-semibold", ci === 0 && "sticky z-[2] shadow-[6px_0_8px_-6px_rgba(15,23,42,0.12)]", center(c) && "text-center")}
             aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
             {c.kind === "document" ? <span className="block truncate">{c.label}</span> : <ColumnMenu column={c} rows={table.rows} sort={sort} filter={columnFilters[c.key]} alignRight={false}
               onSort={dir => setSort(c.key, dir)} onFilter={f => setFilter(c.key, f)}
@@ -354,8 +360,8 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
             return <span className="text-xs italic text-slate-400">{cell.count} distintos</span>;
           };
           return [<tr key={`g:${g.key}`} className="border-t border-slate-200 bg-slate-50/70 hover:bg-slate-100/70">
-            {purchaseHistory && <td />}
-            {columns.map((c, ci) => <td key={c.key} className={cn("overflow-hidden px-2.5 py-2 text-slate-700", ci > 0 && center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap" : "truncate")}>
+            {purchaseHistory && <td className="sticky left-0 z-[1] bg-slate-50" />}
+            {columns.map((c, ci) => <td key={c.key} style={ci === 0 ? { left: pinLeft } : undefined} className={cn("overflow-hidden px-2.5 py-2 text-slate-700", ci === 0 && cn(PINNED, "bg-slate-50"), ci > 0 && center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap" : "truncate")}>
               {ci === 0 ? <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={expanded} className="flex w-full items-center gap-2 text-left">
                 <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", !expanded && "-rotate-90")} />
                 <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 ring-1 ring-slate-200" title="Filas en el grupo">{g.rows.length.toLocaleString("es-ES")}</span>
