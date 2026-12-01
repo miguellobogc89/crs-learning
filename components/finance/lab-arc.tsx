@@ -88,10 +88,47 @@ function RefFrame({ title, note, children }: { title: string; note: string; chil
   );
 }
 
+/** Círculo de la fila de resumen (referencia de la captura): aro con brillo difuso de su color, pista muy clara y
+ * relleno interior del mismo tono mucho más claro. Sin icono ni etiquetas por ahora. */
+function Ring({ id, color, soft, pct }: { id: string; color: string; soft: string; pct: number }) {
+  const S = 100, c = S / 2, r = 40, w = 9, len = 2 * Math.PI * r;
+  return (
+    <svg viewBox="-10 -10 120 120" className="block h-auto w-full overflow-visible" aria-hidden>
+      <defs>
+        <filter id={`${id}-glow`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" /></filter>
+        <filter id={`${id}-halo`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7" /></filter>
+        <linearGradient id={`${id}-g`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.55" />
+          <stop offset="1" stopColor={color} />
+        </linearGradient>
+        <radialGradient id={`${id}-in`} cx="0.5" cy="0.4" r="0.6">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor={soft} />
+        </radialGradient>
+      </defs>
+      <circle cx={c} cy={c} r={r + w / 2} fill={color} opacity={0.18} filter={`url(#${id}-halo)`} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={soft} strokeWidth={w} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} opacity={0.6} filter={`url(#${id}-glow)`} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id}-g)`} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} />
+      <circle cx={c} cy={c} r={r - w / 2 - 4} fill={`url(#${id}-in)`} />
+    </svg>
+  );
+}
+const RINGS = [
+  { id: "r-c", color: "#2f7bf6", soft: "#e3edfd", pct: 0.75 },
+  { id: "r-g", color: "#f2684f", soft: "#fde6e1", pct: 0.82 },
+  { id: "r-a", color: "#2fc463", soft: "#e0f6e8", pct: 0.7 },
+  { id: "r-s", color: "#4b5a80", soft: "#e6e9f0", pct: 0.3 },
+];
+
 export function LabArc() {
   const full = arc(R, 0, 1);
   return (
     <div className="space-y-3 pb-8">
+      <section className="px-1 pb-2">
+        <p className="mb-2 text-sm font-semibold text-slate-900">Círculos (solo los aros)</p>
+        <div className="grid grid-cols-4 gap-3">{RINGS.map((x) => <Ring key={x.id} {...x} />)}</div>
+      </section>
       <RefFrame title="E · Referencia (Lovable)" note="Su aro tal cual, con los cuatro colores de la maqueta y sus cifras.">
         <RefArc id="e-glow" segs={[{ key: "c", v: 1430, c: LV.committed }, { key: "g", v: 856, c: LV.spent }, { key: "a", v: 2300, c: LV.saving }, { key: "d", v: 612, c: LV.available }]} />
       </RefFrame>
