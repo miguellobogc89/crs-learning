@@ -288,6 +288,7 @@ test('productos comprados: total quantity with its unit first, packs and size af
   line('n1',{grupo:'nata',cantidad:6,precio:3.74,importe:22.44,envase:1,unidadEnvase:'L'}),
   line('n2',{grupo:'nata',cantidad:6,precio:3.74,importe:22.44,envase:1,unidadEnvase:'L'}),
   line('n3',{grupo:'nata',cantidad:6,precio:7.5,importe:45,envase:1,unidadEnvase:'L'}),              // twice the usual price
+  line('regalo',{grupo:'nata',cantidad:1,precio:0,importe:0,envase:1,unidadEnvase:'L'}),             // a free bottle
  ];
  const n=rules.normalizeLines(lines);
  const p=pa.packCells(lines,n,id=>lines.find(l=>l.id===id).importe);
@@ -297,5 +298,6 @@ test('productos comprados: total quantity with its unit first, packs and size af
  assert.deepEqual(v('saco'),[25,'kg',1,'25 kg',38.6,1.544,null]);
  assert.deepEqual(v('kilos'),[12.5,'kg',5,'2,5 kg',49.8,19.92,null]);
  assert.deepEqual(v('suelto'),[2,'ud',2,null,3,3,null],'no size: counted in units, not flagged');
+ assert.deepEqual(['precio_unitario','dto_pct','precio_ud','revisar'].map(k=>p.get('regalo')[k]),[3.74,100,0,null],'a gift: usual price, 100 % off');
  assert.equal(p.get('n3').revisar,'Precio raro');assert.equal(p.get('n1').revisar,null);
 });

@@ -81,13 +81,13 @@ export function normalizePurchases(data: AnalyticsData): { lines: Line[]; normal
 
 /** The columns «Productos comprados» adds: what was really bought and what it really cost. */
 export const PURCHASE_COLUMNS: Column[] = [
-  { key: "tipo", label: "Tipo", filter: true, width: 90, hint: "Compra o regalo (unidades sin cobrar)." },
+  { key: "tipo", label: "Tipo", align: "center", filter: true, width: 90, hint: "Compra o regalo (unidades sin cobrar)." },
   { key: "cantidad_real", label: "Cantidad total", kind: "number", hint: "Total comprado en Kg, L o ud.: envases × contenido de cada envase." },
-  { key: "unidad_real", label: "Ud. total", width: 90, hint: "Unidad de «Cantidad total» y de «Coste real»." },
+  { key: "unidad_real", label: "Ud. total", align: "center", width: 90, hint: "Unidad de «Cantidad total» y de «Coste real»." },
   { key: "descuento_pct", label: "Dto. %", kind: "number", width: 80, hint: "Descuento en porcentaje sobre el precio de tarifa." },
   { key: "precio_final", label: "Coste real s/IVA", kind: "money", width: 130, hint: "Lo que cuesta de verdad cada Kg, L o ud. («Ud. total»): sin IVA y con el descuento. Es el dato para los escandallos." },
   { key: "ahorro", label: "Ahorro (regalo)", kind: "money", hint: "Lo que habrían costado las unidades regaladas." },
-  { key: "no_cuadra", label: "No cuadra", filter: true, width: 100, hint: "Cantidad × precio no da el importe: hay que revisar la línea." },
+  { key: "no_cuadra", label: "No cuadra", align: "center", filter: true, width: 100, hint: "Cantidad × precio no da el importe: hay que revisar la línea." },
   { key: "detalle", label: "Detalle", width: 320, hint: "Qué se ha corregido o calculado en la línea." },
 ];
 
@@ -138,6 +138,9 @@ export function packCells(lines: Line[], normalized: Map<string, Normalized>, im
     const prices = byGroup.get(l.grupo) ?? [];
     if (b.precio_ud && prices.length >= 3) { const m = median(prices); if (Math.abs(b.precio_ud - m) > m * 0.3) b.reasons.push("Precio raro"); }
     const { reasons, ...cells } = b;
+    // A gift: its usual price (what it would have cost) with a 100 % discount, so nothing reads as missing.
+    if (normalized.get(l.id)?.estado === "regalo")
+      Object.assign(cells, { precio_unitario: prices.length ? round(median(prices), 5) : null, dto_pct: 100, precio_ud: 0, precio_envase: 0 });
     out.set(l.id, { ...cells, revisar: reasons.length ? reasons.join(" · ") : null });
   }
   return out;

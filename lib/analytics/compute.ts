@@ -341,6 +341,8 @@ export type Column = { key: string; label: string; kind?: "money" | "number" | "
   multi?: boolean;
   /** What the column holds exactly, shown when hovering its header. */
   hint?: string;
+  /** Short text (units, types, codes) centred like the figures; long names stay on the left. */
+  align?: "center";
   /** Out of sight unless the person shows it in «Ajustes» (columns still under review). */
   defaultHidden?: boolean;
   /** A number shown with the unit of its row («30 L»): the row key holding the unit. */
@@ -505,7 +507,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       // What the person checks, in order; the rest is out of sight until it proves useful (shown from «Ajustes»).
       columns: [{ key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
         { key: "cantidad_total", label: "Cantidad", kind: "number", width: 100, hint: "Cuánto se compró en total: envases × tamaño del envase." },
-        { key: "ud_total", label: "Ud.", width: 70, hint: "Unidad de la cantidad: L, kg o ud." },
+        { key: "ud_total", label: "Ud.", align: "center", width: 70, hint: "Unidad de la cantidad: L, kg o ud." },
         { key: "envases", label: "Nº de envases", kind: "number", width: 110, hint: "Cuántos envases (botellas, cajas, sacos…) se compraron." },
         { key: "precio_unitario", label: "Precio unitario", kind: "money", width: 130, hint: "Precio de un litro, kilo o unidad, sin IVA y antes del descuento." },
         { key: "dto_pct", label: "Descuento", kind: "number", width: 100, hint: "Descuento en %." },
@@ -516,15 +518,15 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         { key: "proveedor", label: "Proveedor", filter: true, width: 200 },
         ...([
           { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
-          { key: "envase", label: "Tamaño del envase", width: 130, hint: "Lo que trae cada envase (del catálogo o del nombre del producto)." },
+          { key: "envase", label: "Tamaño del envase", align: "center", width: 130, hint: "Lo que trae cada envase (del catálogo o del nombre del producto)." },
           { key: "precio_envase", label: "Precio por envase", kind: "money", width: 130, hint: "Lo que costó cada envase: importe sin IVA ÷ envases." },
           { key: "alias", label: "Alias", hint: "Nombre común del producto, del catálogo." },
-          { key: "referencia", label: "Ref.", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." },
+          { key: "referencia", label: "Ref.", align: "center", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." },
           { key: "documento", label: "Documento", kind: "document", hint: "Abre la factura." },
           { key: "cantidad", label: "Cantidad en factura", kind: "number", edit: { field: "quantity", type: "number" }, hint: "El número de la columna «Cantidad» de la factura, tal cual." },
-          { key: "unidad", label: "Ud. en factura", width: 110, edit: { field: "unit", type: "text" }, hint: "En qué va esa cantidad: envase, kg, L o ud. Si la factura no lo dice, se deduce de cantidad × precio = importe." },
+          { key: "unidad", label: "Ud. en factura", align: "center", width: 110, edit: { field: "unit", type: "text" }, hint: "En qué va esa cantidad: envase, kg, L o ud. Si la factura no lo dice, se deduce de cantidad × precio = importe." },
           { key: "precio", label: "Precio en factura", kind: "money", edit: { field: "unit_price", type: "number" }, hint: "El precio impreso en la factura, sin IVA y antes del descuento." },
-          { key: "precio_por", label: "Precio de factura por", width: 100, hint: "A qué va el precio impreso: kg, L, envase o ud." },
+          { key: "precio_por", label: "Precio de factura por", align: "center", width: 100, hint: "A qué va el precio impreso: kg, L, envase o ud." },
           { key: "descuento", label: "Dto. €", kind: "money", edit: { field: "discount_amount", type: "number" }, hint: "Descuento en euros, si la factura lo da así." },
           { key: "precio_pagado", label: "Importe ÷ cantidad en factura", kind: "money", hint: "Importe sin IVA ÷ cantidad de la factura." },
           { key: "iva", label: "IVA %", kind: "number", width: 80 }, pc("tipo"), pc("ahorro"), pc("no_cuadra"), pc("detalle"),
@@ -545,7 +547,9 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           fecha: str(l.values.source_ticket_date) ?? (inv ? str(inv.values.issue_date) : null), producto: str(l.values.description),
           alias: catalogRow ? aliasOf.get(catalogRow) ?? null : null,
           proveedor: inv ? companyName(ix.byId.get(ix.issuerOf.get(inv.id) ?? "")) : null, cantidad: q,
-          precio: num(l.values.unit_price) ?? num(l.values.unit_price_with_tax), importe: sinIva, importe_iva: conIva,
+          precio: num(l.values.unit_price) ?? num(l.values.unit_price_with_tax),
+          // A gift costs nothing: 0 €, not an empty amount that reads like a misread line.
+          importe: n?.estado === "regalo" ? 0 : sinIva, importe_iva: n?.estado === "regalo" ? 0 : conIva, ...(n?.estado === "regalo" ? { _note: "Regalo del proveedor" } : {}),
           // What the quantity and the price measure: as read, or deduced from how the line adds up.
           ...lineUnits(str(l.values.unit), pl, n), iva,
           envase: pl?.envase && pl.unidadEnvase ? `${String(pl.envase).replace(".", ",")} ${pl.unidadEnvase}` : null, descuento: num(l.values.discount_amount), referencia: str(l.values.product_reference),
@@ -580,7 +584,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         description: "Cada recibo de luz, gas, agua y teléfono e internet: de las facturas y, si no se suben, de los cargos del banco (sin contar dos veces el mismo recibo). «Coste por día» compara recibos de periodos distintos.",
         columns: [{ key: "numero", label: "Nº factura / concepto", width: 190, edit: { field: "invoice_number", type: "text" }, hint: "Número de la factura; si el recibo sale del banco, el concepto del cargo." },
           { key: "proveedor", label: "Empresa", filter: true, width: 200, hint: "Compañía que factura el suministro." },
-          { key: "tipo", label: "Tipo", filter: true, width: 150, edit: { field: "expense_subcategory", type: "select", options: tipos }, hint: "Luz, gas, agua o teléfono e internet." },
+          { key: "tipo", label: "Tipo", align: "center", filter: true, width: 150, edit: { field: "expense_subcategory", type: "select", options: tipos }, hint: "Luz, gas, agua o teléfono e internet." },
           { key: "emision", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" }, hint: "Fecha en que se emitió la factura." },
           { key: "cobro", label: "Fecha cobro", kind: "date", hint: "Fecha en que el banco cobró el recibo, si está en los movimientos bancarios." },
           { key: "base", label: "Importe s/IVA", kind: "money", edit: { field: "net_amount", type: "number" }, hint: "Base imponible del recibo." },
@@ -590,7 +594,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           { key: "consumo", label: "Consumo luz (kWh)", kind: "number", hint: "kWh del periodo, leídos de la factura." },
           { key: "coste_dia", label: "Coste por día", kind: "money", width: 120, hint: "Total ÷ días de consumo: compara un recibo mensual con uno bimestral." },
           { key: "contrato", label: "Contrato / CUPS / línea", width: 200, hint: "Identificador del suministro: CUPS de la luz, póliza del agua o número de línea." },
-          { key: "origen", label: "Origen", filter: true, width: 100, hint: "«Factura»: leído de la factura. «Banco»: cargo del banco sin factura subida." },
+          { key: "origen", label: "Origen", align: "center", filter: true, width: 100, hint: "«Factura»: leído de la factura. «Banco»: cargo del banco sin factura subida." },
           { key: "documento", label: "Factura", kind: "document", hint: "Abre el documento original." }],
         rows: supplyBills(data).map(b => ({ _id: b.id, _rev: b.origen === "Factura" ? b.revision : null, ...(b.origen === "Factura" ? { _type: "invoice" } : {}),
           numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor,
@@ -600,8 +604,8 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
     default: return { key: "facturas", label: "Facturas", title: "numero", description: "Todas tus facturas guardadas. «Tipo» dice si es un gasto o un ingreso: cámbialo si no es correcto.",
       columns: [{ key: "numero", label: "Nº factura", edit: { field: "invoice_number", type: "text" } }, { key: "fecha", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" } },
         { key: "emisor", label: "Emisor", filter: true, edit: { field: "issuer", type: "party" } }, { key: "receptor", label: "Receptor", filter: true, edit: { field: "customer", type: "party" } },
-        { key: "tipo", label: "Tipo", filter: true, edit: { field: "direction", type: "select", options: [{ value: "recibida", label: "Gasto" }, { value: "emitida", label: "Ingreso" }] } },
-        { key: "categoria", label: "Categoría", filter: true, edit: { field: "expense_category", type: "select", options: CATEGORIES.map(c => ({ value: c.key, label: c.label })) } },
+        { key: "tipo", label: "Tipo", align: "center", filter: true, edit: { field: "direction", type: "select", options: [{ value: "recibida", label: "Gasto" }, { value: "emitida", label: "Ingreso" }] } },
+        { key: "categoria", label: "Categoría", align: "center", filter: true, edit: { field: "expense_category", type: "select", options: CATEGORIES.map(c => ({ value: c.key, label: c.label })) } },
         { key: "base", label: "Base", kind: "money", edit: { field: "net_amount", type: "number" } }, { key: "iva", label: "IVA", kind: "money", edit: { field: "tax_amount", type: "number" } },
         { key: "total", label: "Total", kind: "money", edit: { field: "total_amount", type: "number" } },
         { key: "documento", label: "Documento", kind: "document" }],

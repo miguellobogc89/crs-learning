@@ -25,6 +25,8 @@ type Edit = PendingEdit & { label: string; rowTitle: string; before: CellValue; 
 type Company = { id: string; nombre: string; nif: string | null };
 
 const right = (c: Column) => c.kind === "money" || c.kind === "number";
+/** Figures, units, percentages, dates, ticks and links are centred (header and cells); long names stay on the left. */
+const center = (c: Column) => right(c) || c.kind === "date" || c.kind === "boolean" || c.kind === "document" || c.align === "center";
 /** A value as the cell editor shows it: "12,5", "31/12/2026". */
 const editText = (v: CellValue, c: Column) => v === null || v === undefined ? "" : c.edit?.type === "date" && typeof v === "string" ? fmtDate(v)
   : typeof v === "number" ? String(v).replace(".", ",") : String(v);
@@ -215,7 +217,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
             const missing = !p && c.completar && (r[c.key] === null || r[c.key] === undefined || r[c.key] === "");
             const staged = p ? <span className="font-medium text-slate-900">{p.text || <span className="italic text-slate-400">vacío</span>}</span> : undefined;
             return <td key={c.key} title={p ? (p.error ?? `Antes: ${editText(p.before, c) || "vacío"} · sin guardar`) : typeof r[c.key] === "string" && !c.edit ? r[c.key] as string : undefined}
-              className={cn("overflow-hidden px-2.5 py-1.5 text-slate-700", right(c) ? "whitespace-nowrap text-right tabular-nums" : c.kind === "date" ? "whitespace-nowrap"
+              className={cn("overflow-hidden px-2.5 py-1.5 text-slate-700", center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap"
                 : !c.edit && typeof r[c.key] === "string" && "truncate", missing && "bg-amber-50/70",
                 p && (p.error ? "bg-rose-100/70" : "bg-amber-100/80"))}>
               {c.kind === "document" ? (typeof r[c.key] === "string"
@@ -254,7 +256,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
     const id = typeof r._id === "string" ? r._id : null;
     const purchases = id && purchaseHistory ? purchaseHistory[id] ?? [] : null;
     const expanded = !!id && openRows.has(id);
-    return [<tr key={key} title={typeof r._attention === "string" ? r._attention : undefined}
+    return [<tr key={key} title={typeof r._attention === "string" ? r._attention : typeof r._note === "string" ? r._note : undefined}
     className={cn("border-t border-slate-100", typeof r._attention === "string" ? "bg-amber-50/60 hover:bg-amber-50" : "hover:bg-slate-50/60", expanded && "bg-[#0A58FF]/[0.03]")}>
     {purchaseHistory && <td className="w-8 py-1.5 pl-2 pr-0">{purchases && purchases.length > 0
       ? <button type="button" onClick={() => toggleRow(id!)} aria-expanded={expanded} aria-label={`${expanded ? "Ocultar" : "Ver"} compras de ${titleOf(r)}`}
@@ -321,9 +323,9 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500"><tr>
           {purchaseHistory && <th className="w-8 bg-slate-50 py-2.5 pl-2 pr-0" aria-label="Compras" />}
           {columns.map(c => <th key={c.key} title={c.hint ? `${c.label}: ${c.hint}` : c.label}
-            className={cn("relative overflow-hidden whitespace-nowrap bg-slate-50 px-2.5 py-2.5 font-semibold", right(c) && "text-right")}
+            className={cn("relative overflow-hidden whitespace-nowrap bg-slate-50 px-2.5 py-2.5 font-semibold", center(c) && "text-center")}
             aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
-            {c.kind === "document" ? <span className="block truncate">{c.label}</span> : <ColumnMenu column={c} rows={table.rows} sort={sort} filter={columnFilters[c.key]} alignRight={right(c)}
+            {c.kind === "document" ? <span className="block truncate">{c.label}</span> : <ColumnMenu column={c} rows={table.rows} sort={sort} filter={columnFilters[c.key]} alignRight={false}
               onSort={dir => setSort(c.key, dir)} onFilter={f => setFilter(c.key, f)}
               onHide={columns.length > 1 ? () => update(toggleColumn(view, table.columns, c.key)) : undefined} />}
             {/* Drag the edge to change the width; double click goes back to the default one. */}
@@ -350,7 +352,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
           };
           return [<tr key={`g:${g.key}`} className="border-t border-slate-200 bg-slate-50/70 hover:bg-slate-100/70">
             {purchaseHistory && <td />}
-            {columns.map((c, ci) => <td key={c.key} className={cn("overflow-hidden px-2.5 py-2 text-slate-700", right(c) ? "whitespace-nowrap text-right tabular-nums" : c.kind === "date" ? "whitespace-nowrap" : "truncate")}>
+            {columns.map((c, ci) => <td key={c.key} className={cn("overflow-hidden px-2.5 py-2 text-slate-700", ci > 0 && center(c) && "text-center", right(c) ? "whitespace-nowrap tabular-nums" : c.kind === "date" ? "whitespace-nowrap" : "truncate")}>
               {ci === 0 ? <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={expanded} className="flex w-full items-center gap-2 text-left">
                 <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", !expanded && "-rotate-90")} />
                 <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 ring-1 ring-slate-200" title="Filas en el grupo">{g.rows.length.toLocaleString("es-ES")}</span>
@@ -461,18 +463,18 @@ function PurchaseHistory({ rows }: { rows: PurchaseHistoryRow[] }) {
     <table className="w-full min-w-[720px] border-collapse text-left text-xs">
       <thead className="text-slate-500"><tr>
         {["Fecha", "Cantidad", "Ud.", "Precio ud.", "Dto. %", "Precio ud. con dto.", "Importe s/IVA", "Importe c/IVA", "Tipo", "Factura", ""].map((h, i) =>
-          <th key={i} className={cn("whitespace-nowrap px-2.5 py-1.5 font-semibold", i >= 3 && i <= 7 && "text-right", i === 1 && "text-right")}>{h}</th>)}
+          <th key={i} className={cn("whitespace-nowrap px-2.5 py-1.5 font-semibold", i >= 1 && i <= 7 && "text-center")}>{h}</th>)}
       </tr></thead>
       <tbody>{rows.map(h => <tr key={h.id} className={cn("border-t border-slate-100", h.tipo === "Regalo" ? "bg-emerald-50/60" : h.tipo === "No cuadra" ? "bg-rose-50/60" : h.cambio && "bg-amber-50/70")}>
         <td className="whitespace-nowrap px-2.5 py-1">{h.fecha ? fmtDate(h.fecha) : "—"}</td>
-        <td className="px-2.5 py-1 text-right tabular-nums">{h.cantidad !== null ? fmtNumber(h.cantidad) : "—"}</td>
+        <td className="px-2.5 py-1 text-center tabular-nums">{h.cantidad !== null ? fmtNumber(h.cantidad) : "—"}</td>
         <td className="px-2.5 py-1">{h.unidad ?? "—"}</td>
-        <td className="whitespace-nowrap px-2.5 py-1 text-right tabular-nums">{h.precio !== null ? fmtPrice(h.precio) : "—"}</td>
-        <td className="px-2.5 py-1 text-right tabular-nums">{h.dto_pct ? `${fmtNumber(h.dto_pct)} %` : "—"}</td>
-        <td className="whitespace-nowrap px-2.5 py-1 text-right font-medium tabular-nums text-slate-900">{h.precio_ud !== null ? fmtPrice(h.precio_ud) : "—"}
+        <td className="whitespace-nowrap px-2.5 py-1 text-center tabular-nums">{h.precio !== null ? fmtPrice(h.precio) : "—"}</td>
+        <td className="px-2.5 py-1 text-center tabular-nums">{h.dto_pct ? `${fmtNumber(h.dto_pct)} %` : "—"}</td>
+        <td className="whitespace-nowrap px-2.5 py-1 text-center font-medium tabular-nums text-slate-900">{h.precio_ud !== null ? fmtPrice(h.precio_ud) : "—"}
           {h.cambio && <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800" title="Precio distinto al de la compra anterior">cambio</span>}</td>
-        <td className="whitespace-nowrap px-2.5 py-1 text-right tabular-nums">{h.importe !== null ? fmtMoney(h.importe) : "—"}</td>
-        <td className="whitespace-nowrap px-2.5 py-1 text-right tabular-nums">{h.importe_iva !== null ? fmtMoney(h.importe_iva) : "—"}</td>
+        <td className="whitespace-nowrap px-2.5 py-1 text-center tabular-nums">{h.importe !== null ? fmtMoney(h.importe) : "—"}</td>
+        <td className="whitespace-nowrap px-2.5 py-1 text-center tabular-nums">{h.importe_iva !== null ? fmtMoney(h.importe_iva) : "—"}</td>
         <td className={cn("px-2.5 py-1", h.tipo === "Regalo" ? "font-medium text-emerald-700" : h.tipo === "No cuadra" && "font-medium text-rose-700")}>{h.tipo}</td>
         <td className="whitespace-nowrap px-2.5 py-1">{h.factura ?? "—"}</td>
         <td className="px-2.5 py-1">{h.documento
