@@ -15,13 +15,11 @@ import { DataTable } from "@/components/analytics/data-table";
 import { DuplicateLinesReview } from "@/components/analytics/duplicate-lines-review";
 import { UnsupportedTypeView } from "@/components/knowledge/templates/unsupported-type-view";
 import { TemplateTableStatus } from "@/components/knowledge/templates/template-table-status";
-import { TablesOverview } from "@/components/analytics/tables-overview";
 import { TableViewProvider } from "@/components/analytics/table-view-context";
 import { TableSettingsButton } from "@/components/analytics/table-settings";
 import { reviewPurchases } from "@/lib/purchases/agent";
 import { purchaseCatalog } from "@/lib/purchases/analytics";
 import { CorrectionAgent } from "@/components/purchases/correction-agent";
-import { tableCards, tablesReview } from "@/lib/analytics/tables-overview";
 import { normalizeView } from "@/lib/analytics/table-view";
 import { loadTableView } from "@/lib/analytics/table-view.service";
 import { templateOverview } from "@/lib/knowledge/intake/templates/service";
@@ -141,9 +139,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         invoices={table.key === "compras" ? invoiceOptions(data) : []}
         initialFilters={params.pendiente && table.columns.some(c => c.key === params.pendiente) ? { [params.pendiente]: "__empty" } : {}} /></div>;
   } else if (view === "tablas") {
-    const all = [...TABLE_KEYS, ...templateTables.map(t => t.key)].map(key => buildTable(data, key));
-    content = <>{notice && <div className="pt-4">{notice}</div>}<TablesOverview tables={tableCards(all)}
-      review={tablesReview({ invoices: all[0], duplicatedLines: duplicatedLineIssues(data).length, groups, tables: all })} /></>;
+    // No overview of tables any more: «Tablas» opens the most used one.
+    redirect("/analytics?view=tablas&table=compras");
   } else {
     const tab: Tab = TABS.some(t => t.key === params.tab) ? params.tab as Tab : "general";
     const years = availableYears(data);
