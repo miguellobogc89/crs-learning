@@ -22,13 +22,14 @@ import { normalizePurchases, purchaseCatalog } from "./analytics";
  * The catalog shows these even when the table has no field for them (they are not stored: see LIVE_CATALOG_LABELS).
  * `history`: every purchase of each product, newest first, to open under its row.
  */
-export const LIVE_CATALOG_FIELDS = ["compras", "no_cuadran", "notas", "estado", "precio_envase", "precio_unidad", "precio_tarifa", "desde", "dto_pct", "ultima_factura", "aviso"] as const;
+export const LIVE_CATALOG_FIELDS = ["compras", "no_cuadran", "notas", "estado", "precio_envase", "precio_unidad", "precio_tarifa", "desde", "dto_pct", "ultima_factura", "aviso", "precio_unitario"] as const;
 /** How the live columns are titled when the catalog table has no field of its own for them. */
 export const LIVE_CATALOG_LABELS: Record<(typeof LIVE_CATALOG_FIELDS)[number], { label: string; kind?: "money" | "number" | "document" }> = {
   compras: { label: "Compras", kind: "number" }, no_cuadran: { label: "No cuadran", kind: "number" }, notas: { label: "Notas" }, estado: { label: "Estado" },
   precio_envase: { label: "Precio envase", kind: "money" }, precio_unidad: { label: "Precio Kg/L/ud", kind: "money" },
   precio_tarifa: { label: "Precio sin dto.", kind: "money" }, desde: { label: "Desde" },
   dto_pct: { label: "Dto. %", kind: "number" }, ultima_factura: { label: "Factura", kind: "document" }, aviso: { label: "Aviso" },
+  precio_unitario: { label: "Precio unitario", kind: "money" },
 };
 /** The kinds of warning of the «aviso» column, in the order they are listed. */
 export const CATALOG_WARNINGS = ["Subida de tarifa", "No cuadra", "Sin precio", "Por completar", "Solo regalo", "Solo 1 compra", "Sin compras"] as const;
@@ -98,6 +99,11 @@ export function liveCatalog(data: AnalyticsData): LiveCatalog | null {
     const gifts = own.length > 0 && own.every(l => n(l.id)?.estado === "regalo");
     let revisar = !last && !gifts && own.length > 0;
     if (last) {
+      // The price of the catalog: per L, kg or ud of the last purchase, gifts aside. With its discount only when the
+      // discount is habitual (the last 3 purchases, or all if fewer, had one); a one-off offer does not lower it.
+      const recent = paid.slice(-3);
+      const habitual = recent.every(p => (n(p.id)?.descuento_pct ?? 0) > 0);
+      out.precio_unitario = r(habitual ? last.unit : last.tarifa, 5);
       out.precio_unidad = envase ? r(last.unit, 5) : null;
       out.precio_envase = r(envase ? last.unit * envase : last.unit, 5);
       const tarifa = envase ? last.tarifa * envase : last.tarifa;

@@ -301,3 +301,21 @@ test('productos comprados: total quantity with its unit first, packs and size af
  assert.deepEqual(['precio_unitario','dto_pct','precio_ud','revisar'].map(k=>p.get('regalo')[k]),[3.74,100,0,null],'a gift: usual price, 100 % off');
  assert.equal(p.get('n3').revisar,'Precio raro');assert.equal(p.get('n1').revisar,null);
 });
+
+test('catálogo: lista de precios (producto, envase, precio unitario…); el descuento solo cuenta si es habitual', () => {
+  const row=(id,values)=>({id,values});
+  const line=(id,price,dto)=>row(id,{description:'AZUCAR S/25 KGS.',quantity:'1',unit_price:String(price),discount_percent:dto,line_total:String(Math.round(price*25*(1-(dto||0)/100)*100)/100),package_count:1,package_content:25,package_unit:'kg'});
+  const base=(lines)=>({companies:[row('s',{legal_name:'Proveedor S.L.'})],invoices:lines.map((l,i)=>row('f'+i,{issue_date:`2026-0${i+3}-01`})),lines,
+    supplies:[],consumption:[],telecom:[],relations:{invoice_lines:lines.map((l,i)=>['f'+i,l.id]),invoice_issuer:lines.map((l,i)=>['s','f'+i]),invoice_customer:[],invoice_supply_point:[],invoice_energy_consumption:[],supply_point_holder:[]},
+    custom:[{typeId:'t',typeKey:'catalogo',nombre:'Catálogo',descripcion:'',titulo:'producto',
+      campos:[{key:'producto',label:'Producto',type:'text'},{key:'envase',label:'Contenido del envase',type:'decimal'},{key:'unidad',label:'Unidad (L, Kg)',type:'text'},{key:'compras',label:'Compras',type:'integer'}],
+      rows:[row('p',{producto:'AZUCAR S/25 KGS.',envase:25,unidad:'Kg'})]}],
+    links:[{from:'compras',columna:'cat',nombre:'Producto',to:'tabla:catalogo',relationId:'r',relationKey:'r',completar:false,pairs:lines.map(l=>[l.id,'p'])}]});
+  const always=a.buildTable(base([line('a',1.93,20),line('b',1.93,20),line('c',1.93,20)]),'tabla:catalogo');
+  assert.equal(always.rows[0].precio_unitario,1.544,'habitual discount: the real price');
+  assert.deepEqual(always.columns.filter(c=>!c.defaultHidden).map(c=>c.label).slice(0,4),['Producto','Envase','Precio unitario','Fecha']);
+  assert.equal(always.columns.find(c=>c.key==='compras').defaultHidden,true,'quantities are not in the price list');
+  assert.equal(always.rows[0]._ud_envase,'kg');
+  const once=a.buildTable(base([line('a',1.93,0),line('b',1.93,0),line('c',1.93,20)]),'tabla:catalogo');
+  assert.equal(once.rows[0].precio_unitario,1.93,'a one-off offer does not lower the catalog price');
+});
