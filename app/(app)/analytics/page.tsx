@@ -110,8 +110,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const pending = missing.map(g => ({ key: typeKey(g), label: g.label, count: g.documentos.filter(d => d.estado !== "ignorado").length }));
   const unsupported = view === "tablas" && params.sintabla ? missing.find(g => typeKey(g) === params.sintabla) : undefined;
   // Tables beyond the base ones: made from documents (templates) and created with the assistant.
-  const templateTables = [...(data.templates ?? []).map(t => ({ key: `plantilla:${t.id}`, label: t.nombre })),
-    ...(data.custom ?? []).map(t => ({ key: `tabla:${t.typeKey}`, label: t.nombre }))];
+  const templateTables = [...(data.templates ?? []).map(t => ({ key: `plantilla:${t.id}`, label: t.nombre, categoria: t.analitica.categoria })),
+    ...(data.custom ?? []).map(t => ({ key: `tabla:${t.typeKey}`, label: t.nombre, categoria: null as string | null }))];
   // No (valid) table chosen: the overview of all tables.
   const tableKey = params.table === "proveedores" ? "empresas" : TABLE_KEYS.includes(params.table as (typeof TABLE_KEYS)[number]) || templateTables.some(t => t.key === params.table) ? params.table! : null;
   const table = view === "tablas" && !unsupported && tableKey ? buildTable(data, tableKey) : null;
