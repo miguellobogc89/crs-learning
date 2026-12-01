@@ -276,3 +276,25 @@ test('suministros: one row per bill from invoices, and from bank charges only wh
  assert.deepEqual(['emision','cobro'].map(k=>t.rows.find(r=>r._id==='i2')[k]),['2026-01-20','2026-02-05'],'issued and charged');
  assert.deepEqual(['numero','emision','cobro'].map(k=>t.rows.find(r=>r._id==='m2')[k]),['ADEUDO RECIBO EMASESA 0045',null,'2026-02-10'],'a bank charge: its concept, no issue date');
 });
+
+test('productos comprados: total quantity with its unit first, packs and size after, and why a line needs a look',()=>{
+ const rules=load('lib/purchases/rules.ts');
+ const line=(id,o)=>({id,grupo:o.grupo??id,factura:'f',fecha:null,proveedor:null,producto:id,documento:null,descuentoPct:null,envaseLeido:true,descuento:null,iva:10,unidad:null,importeConIva:null,importeSinIvaLeido:null,importeIvaLeido:null,...o});
+ const lines=[
+  line('leche',{cantidad:3,precio:1.02,importe:30.6,envase:10,unidadEnvase:'L'}),                   // 3 boxes of 10 L at 1,02 €/L
+  line('saco',{cantidad:1,precio:1.93,importe:38.6,descuentoPct:20,envase:25,unidadEnvase:'Kg'}),    // 1 sack of 25 kg
+  line('kilos',{cantidad:12.5,precio:49.8,importe:249,envase:2.5,unidadEnvase:'Kg'}),                // 12,5 kg at 49,80 €/tub
+  line('suelto',{cantidad:2,precio:3,importe:6,envase:null,unidadEnvase:null}),                       // size unknown
+  line('n1',{grupo:'nata',cantidad:6,precio:3.74,importe:22.44,envase:1,unidadEnvase:'L'}),
+  line('n2',{grupo:'nata',cantidad:6,precio:3.74,importe:22.44,envase:1,unidadEnvase:'L'}),
+  line('n3',{grupo:'nata',cantidad:6,precio:7.5,importe:45,envase:1,unidadEnvase:'L'}),              // twice the usual price
+ ];
+ const n=rules.normalizeLines(lines);
+ const p=pa.packCells(lines,n,id=>lines.find(l=>l.id===id).importe);
+ const v=id=>{const x=p.get(id);return [x.cantidad,x.ud,x.envases,x.tamano,x.precio_envase,x.precio_ud,x.revisar];};
+ assert.deepEqual(v('leche'),[30,'L',3,'10 L',10.2,1.02,null]);
+ assert.deepEqual(v('saco'),[25,'kg',1,'25 kg',38.6,1.544,null]);
+ assert.deepEqual(v('kilos'),[12.5,'kg',5,'2,5 kg',49.8,19.92,null]);
+ assert.deepEqual(v('suelto'),[2,null,2,null,3,null,null],'no size: counted in units, not flagged');
+ assert.equal(p.get('n3').revisar,'Precio raro');assert.equal(p.get('n1').revisar,null);
+});

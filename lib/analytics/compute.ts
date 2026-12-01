@@ -1,7 +1,7 @@
 import { supplyBills } from "./supplies";
 import type { AnalyticsData, CustomTable, Row } from "./data";
 import { extraCopies } from "@/lib/knowledge/intake/writer/duplicates";
-import { normalizePurchases, PURCHASE_COLUMNS, purchaseCatalog, purchaseCells } from "@/lib/purchases/analytics";
+import { normalizePurchases, packCells, PURCHASE_COLUMNS, purchaseCatalog, purchaseCells } from "@/lib/purchases/analytics";
 import { LIVE_CATALOG_FIELDS, LIVE_CATALOG_LABELS, liveCatalog, type LiveCatalog, type PurchaseHistoryRow } from "@/lib/purchases/catalog";
 
 /**
@@ -341,6 +341,8 @@ export type Column = { key: string; label: string; kind?: "money" | "number" | "
   multi?: boolean;
   /** What the column holds exactly, shown when hovering its header. */
   hint?: string;
+  /** A number shown with the unit of its row («30 L»): the row key holding the unit. */
+  unitKey?: string;
   /** Default width in pixels (the person can drag it; theirs is remembered in their view). */
   width?: number;
   edit?: { field: string; type: "text" | "number" | "date" | "select" | "boolean" | "party" | "link"; options?: { value: string; label: string }[] } };
@@ -490,25 +492,38 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       const linked = purchaseCatalog(data);
       const aliasOf = new Map((linked?.catalog.rows ?? []).map(r => [r.id, str(r.values.alias)]));
       const pc = (k: string) => PURCHASE_COLUMNS.find(c => c.key === k)!;
-      return { key, label: "Productos comprados", description: "Cada línea de compra con su fecha real (la del ticket cuando la factura agrupa varios) y lo que se pagó de verdad por unidad (descuentos y ofertas incluidos). Importes sin IVA salvo «Importe c/IVA».", title: "producto",
-      // Grouped by meaning: who and what · what the invoice says · what it cost · what was really bought · checks.
+      // Amount without VAT of a line: as read, corrected, or from the amount with VAT.
+      const lineById = new Map(data.lines.map(l => [l.id, l]));
+      const amountOf = (id: string) => { const l = lineById.get(id), n = purchases.get(id), pl = lineOf.get(id); if (!l) return null;
+        const iva = pl ? pl.iva : num(l.values.tax_rate), conIva = num(l.values.line_total_with_tax);
+        return num(l.values.line_total) ?? n?.importe_corregido ?? (conIva !== null && iva !== null ? Math.round(conIva / (1 + iva / 100) * 100) / 100 : null); };
+      const packs = packCells(purchaseLineList, purchases, amountOf);
+      return { key, label: "Productos comprados", description: "Cada compra: cuánto se compró en total («30 L», «25 kg»), a qué precio por L, kg o ud. y lo pagado. «Revisar» dice qué compras hay que mirar. Importes sin IVA salvo «Importe I/I».", title: "producto",
+      // First what was bought and what it cost; then the packs; then the invoice as read and the checks.
       columns: [{ key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
         { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
         { key: "proveedor", label: "Proveedor", filter: true },
+        { key: "cantidad_total", label: "Cantidad", kind: "number", unitKey: "ud_total", width: 110, hint: "Cuánto se compró en total, en litros, kilos o unidades: envases × tamaño del envase." },
+        { key: "precio_ud", label: "Precio por L/kg/ud", kind: "money", width: 140, hint: "Lo que costó cada litro, kilo o unidad: sin IVA y con el descuento. Es el que se usa en las recetas." },
+        pc("descuento_pct"),
+        { key: "importe", label: "Importe S/I", kind: "money", edit: { field: "line_total", type: "number" }, hint: "Importe de la compra sin IVA, con el descuento aplicado." },
+        { key: "importe_iva", label: "Importe I/I", kind: "money", edit: { field: "line_total_with_tax", type: "number" }, hint: "Importe de la compra con IVA." },
+        { key: "envases", label: "Envases", kind: "number", width: 90, hint: "Cuántos envases (botellas, cajas, sacos…) se compraron." },
+        { key: "envase", label: "Tamaño del envase", width: 130, hint: "Lo que trae cada envase (del catálogo o del nombre del producto)." },
+        { key: "precio_envase", label: "Precio por envase", kind: "money", width: 130, hint: "Lo que costó cada envase: importe sin IVA ÷ envases." },
+        { key: "revisar", label: "Revisar", filter: true, multi: true, width: 180, hint: "Por qué conviene mirar esta compra: no cuadra, envases con decimales (cantidad o tamaño mal leídos) o un precio por L/kg/ud muy distinto del habitual de ese producto." },
         { key: "alias", label: "Alias", hint: "Nombre común del producto, del catálogo." },
-        { key: "referencia", label: "Ref.", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." }, pc("tipo"),
-        { key: "cantidad", label: "Cantidad facturada", kind: "number", edit: { field: "quantity", type: "number" }, hint: "La «Cantidad» de la factura. En qué va (envases, Kg, L o unidades) lo dice «Ud. cantidad»." },
-        { key: "unidad", label: "Ud. cantidad", width: 110, edit: { field: "unit", type: "text" }, hint: "En qué viene la cantidad facturada: envase, Kg, L o ud. Si la factura no lo dice, se deduce de cantidad × precio = importe." },
-        { key: "envase", label: "Contenido envase", width: 130, hint: "Lo que trae cada envase (del catálogo o del nombre del producto)." },
-        { key: "precio", label: "Precio tarifa s/IVA", kind: "money", edit: { field: "unit_price", type: "number" }, hint: "Precio de la factura, sin IVA y antes del descuento. Lo que mide lo dice «Precio por»." },
-        { key: "precio_por", label: "Precio por", width: 100, hint: "A qué va el precio de tarifa: Kg, L, envase o ud." },
-        pc("descuento_pct"), { key: "descuento", label: "Dto. €", kind: "money", edit: { field: "discount_amount", type: "number" }, hint: "Descuento en euros, si la factura lo da así." },
-        { key: "precio_pagado", label: "Importe ÷ cantidad", kind: "money", hint: "Importe sin IVA ÷ cantidad facturada: lo pagado por cada envase, Kg o ud. facturado (según «Ud. cantidad»)." },
-        { key: "importe", label: "Importe s/IVA", kind: "money", edit: { field: "line_total", type: "number" }, hint: "Importe de la línea sin IVA, con el descuento aplicado." },
-        { key: "iva", label: "IVA %", kind: "number", width: 80 },
-        { key: "importe_iva", label: "Importe c/IVA", kind: "money", edit: { field: "line_total_with_tax", type: "number" } },
-        pc("cantidad_real"), pc("unidad_real"), pc("precio_final"), pc("ahorro"), pc("no_cuadra"), pc("detalle"),
-        { key: "factura", label: "Factura", width: 110 }, { key: "documento", label: "Documento", kind: "document" }],
+        { key: "referencia", label: "Ref.", width: 90, edit: { field: "product_reference", type: "text" }, hint: "Código del producto del proveedor." },
+        { key: "documento", label: "Documento", kind: "document", hint: "Abre la factura." },
+        // As the invoice prints it (to check a line against the document) and the details of the checks.
+        { key: "cantidad", label: "Cantidad en factura", kind: "number", edit: { field: "quantity", type: "number" }, hint: "El número de la columna «Cantidad» de la factura, tal cual." },
+        { key: "unidad", label: "Ud. en factura", width: 110, edit: { field: "unit", type: "text" }, hint: "En qué va esa cantidad: envase, kg, L o ud. Si la factura no lo dice, se deduce de cantidad × precio = importe." },
+        { key: "precio", label: "Precio en factura", kind: "money", edit: { field: "unit_price", type: "number" }, hint: "El precio impreso en la factura, sin IVA y antes del descuento." },
+        { key: "precio_por", label: "Precio de factura por", width: 100, hint: "A qué va el precio impreso: kg, L, envase o ud." },
+        { key: "descuento", label: "Dto. €", kind: "money", edit: { field: "discount_amount", type: "number" }, hint: "Descuento en euros, si la factura lo da así." },
+        { key: "precio_pagado", label: "Importe ÷ cantidad en factura", kind: "money", hint: "Importe sin IVA ÷ cantidad de la factura." },
+        { key: "iva", label: "IVA %", kind: "number", width: 80 }, pc("tipo"), pc("ahorro"), pc("no_cuadra"), pc("detalle"),
+        { key: "factura", label: "Nº factura", width: 110 }],
       rows: data.lines.map(l => {
         const inv = ix.byId.get(ix.invoiceOfLine.get(l.id) ?? "");
         const n = purchases.get(l.id);
@@ -531,6 +546,8 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           // What was really paid per unit, without VAT (after discounts and offers): amount ÷ quantity.
           precio_pagado: q && sinIva !== null ? Math.round((sinIva / q) * 1e5) / 1e5 : null,
           factura: inv ? str(inv.values.invoice_number) : null, documento: doc(inv?.id), ...purchaseCells(n),
+          ...(() => { const p = packs.get(l.id); return p ? { cantidad_total: p.cantidad, ud_total: p.ud, envases: p.envases, precio_envase: p.precio_envase, precio_ud: p.precio_ud, revisar: p.revisar,
+            ...(p.revisar ? { _attention: p.revisar } : {}) } : {}; })(),
           _skip: inv ? category(inv) === "suministros" || isIncome(inv, ix) : false };
       }).filter(r => !r._skip).map(({ _skip, ...r }) => r).sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? ""))) }; }
     case "proveedores":

@@ -97,3 +97,42 @@ export function purchaseCells(n: Normalized | undefined): Record<string, CellVal
     precio_final: n.precio_final, ahorro: n.ahorro, no_cuadra: n.estado === "no_cuadra" ? "Sí" : null, detalle: n.nota || null,
     _attention: n.estado === "no_cuadra" ? n.nota : null };
 }
+
+/**
+ * What a purchase line bought, the way the person reads it: the total quantity in its unit («30 L», «25 kg»), the
+ * packs and their size, the price per pack and per L/kg/ud, and why the line deserves a look («revisar»). Pure: the
+ * normalized lines in, one entry per line out. A price is unusual when it is more than 30 % away from the median of
+ * the same product from the same supplier (with at least 3 purchases). A line with no pack size (a uniform, a
+ * repair, a parking ticket) is not flagged: it is simply counted in units.
+ */
+export type PackCells = { cantidad: number | null; ud: string | null; envases: number | null; tamano: string | null;
+  precio_envase: number | null; precio_ud: number | null; revisar: string | null };
+export function packCells(lines: Line[], normalized: Map<string, Normalized>, importeOf: (id: string) => number | null): Map<string, PackCells> {
+  const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
+  const base = new Map<string, Omit<PackCells, "revisar"> & { reasons: string[] }>();
+  for (const l of lines) {
+    const n = normalized.get(l.id);
+    const size = l.envase && l.unidadEnvase ? { e: l.envase, u: l.unidadEnvase } : null;
+    const total = n?.cantidad_real ?? null;
+    const envases = size && total !== null ? round(total / size.e, 3) : n?.unidades ?? l.cantidad;
+    const importe = importeOf(l.id);
+    const reasons: string[] = [];
+    if (n?.estado === "no_cuadra") reasons.push("No cuadra");
+    if (size && envases !== null && size.u !== "ud" && Math.abs(envases - Math.round(envases)) > 0.01) reasons.push("Envases con decimales");
+    base.set(l.id, { cantidad: size ? total : l.cantidad, ud: size ? (size.u === "Kg" ? "kg" : size.u) : null, envases, tamano: size ? `${String(size.e).replace(".", ",")} ${size.u === "Kg" ? "kg" : size.u}` : null,
+      precio_envase: importe !== null && envases ? round(importe / envases, 4) : null, precio_ud: size ? n?.precio_final ?? null : null, reasons });
+  }
+  // Unusual prices: against the other purchases of the same product (gifts aside).
+  const byGroup = new Map<string, number[]>();
+  for (const l of lines) { const p = base.get(l.id)!.precio_ud; if (p && normalized.get(l.id)?.estado !== "regalo") byGroup.set(l.grupo, [...(byGroup.get(l.grupo) ?? []), p]); }
+  const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+  const out = new Map<string, PackCells>();
+  for (const l of lines) {
+    const b = base.get(l.id)!;
+    const prices = byGroup.get(l.grupo) ?? [];
+    if (b.precio_ud && prices.length >= 3) { const m = median(prices); if (Math.abs(b.precio_ud - m) > m * 0.3) b.reasons.push("Precio raro"); }
+    const { reasons, ...cells } = b;
+    out.set(l.id, { ...cells, revisar: reasons.length ? reasons.join(" · ") : null });
+  }
+  return out;
+}

@@ -245,6 +245,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
                 : editable && c.edit!.type === "text" ? <EditableText value={p ? p.text : String(r[c.key] ?? "")} allowEmpty={!!c.completar || table.key.startsWith("tabla:") || table.key.startsWith("plantilla:")}
                     display={staged ?? (missing ? <span className="font-medium text-amber-700">Por completar</span> : undefined)} busy={false} onSave={v => save(r, c, v)} />
                 : missing ? <span className="font-medium text-amber-700">Por completar</span>
+                : c.unitKey && typeof r[c.unitKey] === "string" && typeof r[c.key] === "number" ? <>{show(r[c.key] ?? null, c.kind)} {r[c.unitKey] as string}</>
                 : show(r[c.key] ?? null, c.kind, isPriceColumn(c))}
             </td>;
           });
