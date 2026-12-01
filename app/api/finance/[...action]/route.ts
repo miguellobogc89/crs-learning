@@ -213,8 +213,16 @@ export async function POST(req: Request, route: RouteContext) {
         const own = await prisma.finance_forecast_items.findFirst({ where: { id: pid, user_id: uid, source: "previsto" }, select: { id: true } });
         if (!own) return fail("Previsto no encontrado", 404);
       }
-      const r = await prisma.finance_transactions.updateMany({ where: { id: str("id"), user_id: uid }, data: { planned_id: pid, updated_at: new Date() } });
-      if (!r.count) return fail("Movimiento no encontrado", 404);
+      const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true, kind: true } });
+      if (!tx) return fail("Movimiento no encontrado", 404);
+      // Dinero que entra incluido en un evento (el Bizum de un amigo por su parte): es una devolución, no un ingreso.
+      let extra: { kind?: string; category?: string; category_source?: string } = {};
+      if (pid && Number(tx.amount) > 0 && (tx.kind === "ingreso" || tx.kind === "regalo")) {
+        const p = await prisma.finance_forecast_items.findFirst({ where: { id: pid }, select: { category: true } });
+        const cat = p?.category && isCategory(p.category) && !isEventCategory(p.category) ? p.category : "otros_gastos";
+        extra = { kind: "devolucion", category: cat, category_source: "usuario" };
+      }
+      await prisma.finance_transactions.update({ where: { id: tx.id }, data: { planned_id: pid, ...extra, updated_at: new Date() } });
       return ok({ ok: true });
     }
     if (action === "transaction/imputed") {

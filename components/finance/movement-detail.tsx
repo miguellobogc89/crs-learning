@@ -163,9 +163,13 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // Préstamos temporales abiertos (lo que debes a cada persona), para reconocer una devolución.
-  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[] }>("plan").data;
+  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number }[] }>("plan").data;
   const loans = planData?.loans ?? [];
-  const previstos = planData?.planned ?? [];
+  // Previstos con algo pendiente y eventos ya gastados del todo (la comida de empresa): se puede incluir en cualquiera.
+  const previstos = [
+    ...(planData?.planned ?? []),
+    ...(planData?.events ?? []).filter((e) => !(planData?.planned ?? []).some((p) => p.id === e.id)).map((e) => ({ id: e.id, title: e.title, amount: 0, date: e.date, category: e.category, total: e.total, used: e.used })),
+  ];
   const [lender, setLender] = useState("");
   const id = item?.id;
 
@@ -519,7 +523,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                   </label>
                 </li>
               )}
-              {spend && item.amount < 0 && (() => {
+              {((spend && item.amount < 0) || (item.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(v.kind) && v.category !== "nomina")) && (() => {
                 const pid = linked === undefined ? item.plannedId ?? null : linked;
                 const p = pid ? previstos.find((x) => x.id === pid) : null;
                 return (
@@ -527,7 +531,9 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] text-slate-800">{pid ? `Incluido en «${p?.title ?? "un previsto ya cumplido"}»` : "Incluir en…"}</span>
                       <span className="block text-xs text-slate-400">
-                        {pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "En un gasto que ya tenías previsto (la comida de empresa, las compras de Navidad…): se descuenta de ahí."}
+                        {item.amount > 0
+                          ? (pid ? "Resta de lo gastado en el evento." : "Si te lo devuelven por un evento (tu parte de la cena), resta de lo gastado en él.")
+                          : pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "En un gasto que ya tenías previsto (la comida de empresa, las compras de Navidad…): se descuenta de ahí."}
                       </span>
                     </span>
                   </Row>
@@ -617,7 +623,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             subtitle="Se descuenta de lo previsto. El gasto sigue en su categoría."
             current={(linked === undefined ? item.plannedId ?? null : linked) ?? "__none"}
             options={[
-              ...previstos.map((x) => ({ key: x.id, label: x.title, hint: `${x.used > 0 ? `Quedan ${eur(x.amount, 0)} de ${eur(x.total, 0)}` : eur(x.total, 0)} · ${longDay(x.date)}` })),
+              ...previstos.map((x) => ({ key: x.id, label: x.title, hint: `${x.used > 0 ? (x.amount > 0 ? `Quedan ${eur(x.amount, 0)} de ${eur(x.total, 0)}` : `${eur(x.used, 0)} gastados`) : x.total > 0 ? eur(x.total, 0) : "Sin presupuesto"} · ${longDay(x.date)}` })),
               ...((linked === undefined ? item.plannedId : linked) ? [{ key: "__none", label: "No incluirlo en ninguno" }] : []),
             ]}
             onPick={(k) => void linkPlanned(k === "__none" ? null : k)}
@@ -683,7 +689,8 @@ export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean;
   const chosen = sel ?? saved;
   const near = (d: string) => Math.abs(new Date(`${d}T00:00:00Z`).getTime() - new Date(`${planned.date}T00:00:00Z`).getTime()) / 86_400_000;
   const rows = items
-    .filter((t) => !t.excluded && !t.declined && t.amount < 0 && t.kind === "gasto")
+    // Gastos y, para restar, lo que te devuelven (Bizums de amigos; no la nómina).
+    .filter((t) => !t.excluded && !t.declined && ((t.amount < 0 && t.kind === "gasto") || (t.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(t.kind) && t.category !== "nomina")))
     .filter((t) => !q.trim() || fold(`${t.alias ?? ""} ${t.counterparty ?? ""} ${t.description} ${Math.abs(t.amount).toFixed(2).replace(".", ",")}`).includes(fold(q.trim())))
     .sort((a, b) => (near(a.date) <= 30 ? 0 : 1) - (near(b.date) <= 30 ? 0 : 1) || b.date.localeCompare(a.date))
     .slice(0, 300);
@@ -725,7 +732,7 @@ export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean;
                   <span className="block truncate text-[15px] text-slate-900">{t.alias || t.counterparty || t.description}</span>
                   <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}{elsewhere && <span className="text-blue-700"> · en «{t.plannedTitle ?? "otro previsto"}»</span>}</span>
                 </span>
-                <span className="amount shrink-0 text-sm font-semibold tabular-nums text-slate-900">{eur(-t.amount, 2)}</span>
+                <span className={`amount shrink-0 text-sm font-semibold tabular-nums ${t.amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>{t.amount > 0 ? `+${eur(t.amount, 2)}` : eur(-t.amount, 2)}</span>
               </label>
             </li>
           );
@@ -871,7 +878,7 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
                         <span className="block truncate text-[15px] text-slate-900">{t.title}</span>
                         <span className="block truncate text-xs text-slate-500">{longDay(t.date)} · {categoryOf(t.category).label}</span>
                       </span>
-                      <span className="amount shrink-0 text-sm font-semibold tabular-nums text-slate-900">{eur(t.amount, 2)}</span>
+                      <span className={`amount shrink-0 text-sm font-semibold tabular-nums ${t.amount < 0 ? "text-emerald-700" : "text-slate-900"}`}>{t.amount < 0 ? `−${eur(-t.amount, 2)}` : eur(t.amount, 2)}</span>
                     </li>
                   ))}
                 </ul>

@@ -810,7 +810,8 @@ export async function planView(userId: string) {
     // Eventos: cada previsto con gastos incluidos (aunque ya se haya gastado entero) y sus gastos, para agruparlos en
     // Inicio por mes y abrir su detalle.
     events: ctx.forecastItems.filter((i) => i.source === "previsto" && i.kind === "gasto").flatMap((i) => {
-      const txs = ctx.txs.filter((t) => t.plannedId === i.id && isPackageCharge(t));
+      // Sus gastos y lo que te devolvieron por ellos (el Bizum de un amigo por su parte), que resta.
+      const txs = ctx.txs.filter((t) => t.plannedId === i.id && (isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0)));
       if (!txs.length) return [];
       const used = round2(txs.reduce((x, t) => x - t.amount, 0));
       return [{ id: i.id, title: i.title, date: i.startDate, category: (i.category as string) ?? "otros_gastos", total: i.amount, used, left: round2(Math.max(0, i.amount - used)),
@@ -864,6 +865,8 @@ export async function planView(userId: string) {
           if (t.date < c.start || t.date > c.end) continue;
           if (t.kind === "ingreso" && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
           if (isPackageCharge(t)) { if (fixedKeys.has(merchantKey(t.description, t.counterparty))) fixed -= t.amount; else spent -= t.amount; }
+          // Lo que te devuelven por un evento (incluido en él) resta de lo gastado.
+          else if (t.kind === "devolucion" && t.amount > 0 && t.plannedId) spent -= t.amount;
         }
         // Lo que tenías al empezar: la foto del saldo del día anterior al ciclo si la hay (de cada cuenta); si no,
         // el saldo de hoy menos lo movido desde entonces (frágil: depende de que hoy esté todo listado).
