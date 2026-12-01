@@ -77,3 +77,16 @@ test('proposal: from the documents\' text, strict schema, validated; a proposal 
  await assert.rejects(p.proposeTemplate({familia:'t',tipo:'x',subtipo:null,samples:[]},{client,model:()=>'m'}),/ejemplo/);
  assert.equal(p.partText([{numero:1,bloques:[{tipo:'texto',texto:'hola'}]},{numero:2,bloques:[{tipo:'texto',texto:'no'}]}],[1]),'[página 1]\nhola');
 });
+
+test('a template can also cover other document types (the same form classified differently): one table, not two', () => {
+  const def = { nombre: 'Seguros sociales', descripcion: '', appliesTo: { familia: 'transaccion', tipo: 'declaracion_impuestos', subtipo: null },
+    alsoAppliesTo: [{ familia: 'transaccion', tipo: 'otro' }, { familia: '', tipo: 'x' }], varios: false,
+    campos: [{ key: 'numero_liquidacion', label: 'Nº liquidación', type: 'text' }], analitica: { sumar: false, categoria: 'personal' } };
+  const v = c.validateTemplate(def);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.template.alsoAppliesTo, [{ familia: 'transaccion', tipo: 'otro', subtipo: null }], 'kept, invalid ones dropped');
+  assert.equal(c.matches(v.template, { familia: 'transaccion', tipo: 'otro', subtipo: null }), true);
+  assert.equal(c.matches(v.template, { familia: 'transaccion', tipo: 'declaracion_impuestos', subtipo: null }), true);
+  assert.equal(c.matches(v.template, { familia: 'transaccion', tipo: 'factura', subtipo: null }), false);
+  assert.equal('alsoAppliesTo' in c.validateTemplate({ ...def, alsoAppliesTo: undefined }).template, false);
+});

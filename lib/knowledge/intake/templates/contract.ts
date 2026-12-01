@@ -17,6 +17,9 @@ export type TemplateField = { key: string; label: string; type: TemplateFieldTyp
 export type TemplateDefinition = {
   nombre: string; descripcion: string;
   appliesTo: { familia: string; tipo: string; subtipo: string | null };
+  /** Other document types that are the same document (e.g. a form that changed layout and is classified differently):
+   * they go to this same table instead of a second one. */
+  alsoAppliesTo?: { familia: string; tipo: string; subtipo: string | null }[];
   /** Several records in one part (e.g. one row per employee in a payroll summary). */
   varios: boolean;
   campos: TemplateField[];
@@ -58,8 +61,10 @@ export function validateTemplate(input: unknown): { ok: true; template: Template
     importe: field(an.importe, ["decimal"]), fecha: field(an.fecha, ["date"]), tercero: field(an.tercero, ["text", "long_text"]),
   };
   if (analitica.sumar && (!analitica.importe || !analitica.fecha)) return { ok: false, error: "Para sumarla como gasto elige la columna del importe y la de la fecha" };
+  const also = (Array.isArray(t.alsoAppliesTo) ? t.alsoAppliesTo : []).filter(x => x && typeof x.familia === "string" && typeof x.tipo === "string" && x.familia && x.tipo)
+    .map(x => ({ familia: x.familia, tipo: x.tipo, subtipo: x.subtipo ?? null })).slice(0, 10);
   return { ok: true, template: { nombre, descripcion: String(t.descripcion ?? "").trim().slice(0, 300), appliesTo: { familia: a.familia, tipo: a.tipo, subtipo: a.subtipo ?? null },
-    varios: t.varios === true, campos, analitica } };
+    ...(also.length ? { alsoAppliesTo: also } : {}), varios: t.varios === true, campos, analitica } };
 }
 
 /** The template as an entity of the extraction (always a list: a part may hold one record or several). */
@@ -70,7 +75,7 @@ export function templateEntity(t: TemplateDefinition): EntityDef {
 }
 
 export const matches = (t: TemplateDefinition, p: Pick<Part, "familia" | "tipo" | "subtipo">) =>
-  p.familia === t.appliesTo.familia && p.tipo === t.appliesTo.tipo && (p.subtipo ?? null) === t.appliesTo.subtipo;
+  [t.appliesTo, ...(t.alsoAppliesTo ?? [])].some(a => p.familia === a.familia && p.tipo === a.tipo && (p.subtipo ?? null) === a.subtipo);
 
 /** Extraction plans for the parts of a file this template applies to. */
 export function templatePlans(t: TemplateDefinition, templateId: string, partes: Part[]): PartPlan[] {
