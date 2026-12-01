@@ -2,7 +2,8 @@
 // Laboratorio · Aro (01/12/2026): bocetos estáticos del aro de Inicio con un solo color (el gris de Comprometido)
 // para dar con un estilo más moderno, tipo burbuja. Nada de datos: solo forma y acabado.
 import type { ReactNode } from "react";
-import { CreditCard, Euro, Home, PiggyBank, type LucideIcon } from "lucide-react";
+import { CreditCard, Euro, Home, PiggyBank } from "lucide-react";
+import { StatRing } from "./stat-ring";
 
 const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 9;
 const pt = (r: number, f: number) => { const a = Math.PI * (1 - f); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
@@ -89,40 +90,12 @@ function RefFrame({ title, note, children }: { title: string; note: string; chil
   );
 }
 
-/** Círculo de la fila de resumen (referencia de la captura): aro con un brillo leve de su color, pista muy clara y
- * un círculo interior del mismo tono claro, separado del aro por un hueco blanco; dentro, el icono. Debajo, la
- * cantidad en una pastilla del tono del círculo interior y la etiqueta en gris. */
-function Ring({ id, color, soft, ink, pct, Icon, amount, label }: { id: string; color: string; soft: string; ink: string; pct: number; Icon: LucideIcon; amount: string; label: string }) {
-  const S = 100, c = S / 2, r = 40, w = 9, len = 2 * Math.PI * r;
-  return (
-    <div className="flex flex-col items-center">
-      <div className="relative w-full">
-        <svg viewBox="-10 -10 120 120" className="block h-auto w-full overflow-visible" aria-hidden>
-          <defs>
-            <filter id={`${id}-glow`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2" /></filter>
-            <linearGradient id={`${id}-g`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity="0.55" />
-              <stop offset="1" stopColor={color} />
-            </linearGradient>
-          </defs>
-          <circle cx={c} cy={c} r={r} fill="none" stroke={soft} strokeWidth={w} />
-          <circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} opacity={0.35} filter={`url(#${id}-glow)`} />
-          <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id}-g)`} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} transform={`rotate(-90 ${c} ${c})`} />
-          <circle cx={c} cy={c} r={r - w / 2 - 7} fill={soft} />
-        </svg>
-        <Icon className="absolute left-1/2 top-1/2 h-[26%] w-[26%] -translate-x-1/2 -translate-y-1/2" style={{ color }} strokeWidth={1.8} />
-      </div>
-      <span className="mt-2 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums" style={{ background: soft, color: ink }}>{amount}</span>
-      <span className="mt-1 text-xs text-slate-500">{label}</span>
-    </div>
-  );
-}
 const RINGS = [
-  { id: "r-a", color: "#2f7bf6", soft: "#e3edfd", ink: "#1d4fb8", pct: 0.75, Icon: PiggyBank, amount: "+2.300 €", label: "Ahorro" },
-  { id: "r-c", color: "#4b5a80", soft: "#e6e9f0", ink: "#334063", pct: 0.6, Icon: Home, amount: "1.430 €", label: "Comprometido" },
-  { id: "r-g", color: "#f2684f", soft: "#fde6e1", ink: "#b8381f", pct: 0.45, Icon: CreditCard, amount: "856 €", label: "Gastado" },
-  { id: "r-d", color: "#2fc463", soft: "#e0f6e8", ink: "#1a7f3f", pct: 0.3, Icon: Euro, amount: "612 €", label: "Disponible" },
-];
+  { id: "r-a", tone: "blue", pct: 0.75, Icon: PiggyBank, amount: "+2.300 €", label: "Ahorro" },
+  { id: "r-c", tone: "gray", pct: 0.6, Icon: Home, amount: "1.430 €", label: "Comprometido" },
+  { id: "r-g", tone: "orange", pct: 0.45, Icon: CreditCard, amount: "856 €", label: "Gastado" },
+  { id: "r-d", tone: "green", pct: 0.3, Icon: Euro, amount: "612 €", label: "Disponible" },
+] as const;
 
 export function LabArc() {
   const full = arc(R, 0, 1);
@@ -130,7 +103,7 @@ export function LabArc() {
     <div className="space-y-3 pb-8">
       <section className="px-1 pb-2">
         <p className="mb-2 text-sm font-semibold text-slate-900">Círculos (solo los aros)</p>
-        <div className="grid grid-cols-4 gap-2">{RINGS.map((x) => <Ring key={x.id} {...x} />)}</div>
+        <div className="grid grid-cols-4 gap-2">{RINGS.map((x) => <StatRing key={x.id} {...x} />)}</div>
       </section>
       <RefFrame title="E · Referencia (Lovable)" note="Su aro tal cual, con los cuatro colores de la maqueta y sus cifras.">
         <RefArc id="e-glow" segs={[{ key: "c", v: 1430, c: LV.committed }, { key: "g", v: 856, c: LV.spent }, { key: "a", v: 2300, c: LV.saving }, { key: "d", v: 612, c: LV.available }]} />

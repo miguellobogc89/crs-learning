@@ -6,7 +6,8 @@
 // «Comprometido» ya no se adivina: son los grupos y categorías que tú metes en él (lo que se paga cada mes); se
 // guarda de verdad (la marca de los grupos y las categorías de ajustes). Se desliza entre ciclos con imán.
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, CreditCard, Euro, Loader2, Pencil, PiggyBank, CalendarClock, ChevronRight } from "lucide-react";
+import { ChevronDown, CreditCard, Euro, Home, Loader2, Pencil, PiggyBank, CalendarClock, ChevronRight } from "lucide-react";
+import { StatRing } from "./stat-ring";
 import { createPortal } from "react-dom";
 import { DM_Sans } from "next/font/google";
 import type { planView } from "@/lib/finance/service";
@@ -27,7 +28,8 @@ import { MerchantLogo, useResolveLogos } from "./merchant-logo";
 type Plan = Awaited<ReturnType<typeof planView>>;
 type Kind = "prev" | "cur" | "next";
 type Debt = { id: string; title: string; amount: number; category: string; paidOn: string; consumedOn: string; paidCycle: string; consumedCycle: string };
-type Tab = "i" | "g" | "a";
+// Círculos de debajo del aro: «a» ahorro, «c» comprometido, «g» gastado, «i» disponible (muestra lo que entra).
+type Tab = "a" | "c" | "g" | "i";
 type Ev = { id: string; title: string; category: string; amount: number; count: number; left: number; total: number };
 type Cycle = { events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
@@ -212,7 +214,7 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const total = Math.max(1, s.income);
   // Bloque abierto (uno a la vez): el aro pasa a mostrar solo ese bloque, repartido por sus grupos.
   // Con la pestaña Gastado, el bloque abierto (uno a la vez) muestra solo lo suyo en el aro; las otras no lo tocan.
-  const focus = x.tab !== "g" ? null : (["c", "g"] as const).find((b) => x.blocks[`${kind}:${b}`]) ?? null;
+  const focus = (x.tab === "c" || x.tab === "g") && x.blocks[`${kind}:${x.tab}`] ? x.tab : null;
   const groupsOn = x.plan.groups.filter((g) => x.groupsOn.has(g.id));
   const loneCats = [...x.catsOn].filter((c) => !groupsOn.some((g) => g.categories.includes(c)));
   const pendingOf = (cats: string[]) => sum(m.pending, cats);
@@ -292,20 +294,19 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
           </>}
         </g>
       </svg>
-      {/* Resumen del mes: lo que entra, lo que sale y lo que queda (+) o lo que has sacado de lo que tenías (−). */}
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      {/* Resumen del mes en cuatro círculos (pulsables): cada uno abre su detalle debajo. */}
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
         {([
-          { tab: "i", icon: Euro, label: kind === "next" ? "Ingreso estimado" : "Ingreso", v: eur(s.income, 0), bg: "#e7f6ee", fg: "#15803d", col: "text-slate-900" },
-          { tab: "g", icon: CreditCard, label: kind === "next" ? "Comprometido" : "Gastado", v: eur(m.fixed + m.spent, 0), bg: "#fdece8", fg: "#c2410c", col: "text-slate-900" },
-          { tab: "a", icon: PiggyBank, label: shownSaving >= 0 ? "Ahorro" : "De reservas", v: `${shownSaving >= 0 ? "+" : "−"}${eur(Math.abs(shownSaving), 0)}`, bg: shownSaving >= 0 ? "#e8f0fe" : "#fde8e8", fg: shownSaving >= 0 ? "#3478f6" : "#b91c1c", col: shownSaving >= 0 ? "text-[#3478f6]" : "text-rose-700" },
-        ] as const).map(({ tab, icon: Icon, label, v, bg, fg, col }) => {
+          { tab: "a", Icon: PiggyBank, tone: shownSaving >= 0 ? "blue" : "red", label: shownSaving >= 0 ? "Ahorro" : "De reservas", v: `${shownSaving >= 0 ? "+" : "−"}${eur(Math.abs(shownSaving), 0)}`, pct: Math.abs(shownSaving) / total },
+          { tab: "c", Icon: Home, tone: "gray", label: "Comprometido", v: eur(m.fixed, 0), pct: m.fixed / total },
+          { tab: "g", Icon: CreditCard, tone: "orange", label: "Gastado", v: eur(m.spent, 0), pct: m.spent / total },
+          { tab: "i", Icon: Euro, tone: s.left >= 0 ? "green" : "red", label: "Disponible", v: `${s.left < 0 ? "−" : ""}${eur(Math.abs(s.left), 0)}`, pct: Math.abs(s.left) / total },
+        ] as const).map(({ tab, Icon, tone, label, v, pct }) => {
           const on = x.tab === tab;
           return (
-            <button key={tab} type="button" onClick={() => x.setTab(tab)} aria-pressed={on}
-              className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${on ? "bg-slate-100" : "active:bg-slate-50"}`}>
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full transition-shadow ${on ? "ring-2 ring-offset-1" : ""}`} style={{ background: bg, ["--tw-ring-color" as string]: fg }} aria-hidden="true"><Icon className="h-4 w-4" style={{ color: fg }} /></span>
-              <span className={`text-xs ${on ? "font-semibold text-slate-700" : "text-slate-500"}`}>{label}</span>
-              <b className={`amount text-[15px] font-semibold tabular-nums ${col}`}>{v}</b>
+            <button key={tab} type="button" onClick={() => x.setTab(tab)} aria-pressed={on} aria-label={`${label} ${v}`}
+              className={`rounded-2xl px-0.5 py-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${on ? "bg-slate-100" : "active:bg-slate-50"}`}>
+              <StatRing id={`ring-${kind}-${tab}`} tone={tone} pct={pct} Icon={Icon} amount={v} label={label} active={on} />
             </button>
           );
         })}
@@ -353,7 +354,7 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
           </div>
         </div>
       )}
-      {x.tab === "g" && <ul className="divide-y divide-slate-100 border-t border-slate-100">
+      {x.tab === "c" && <ul className="divide-y divide-slate-100 border-t border-slate-100">
         <Block color={C.fixed} title="Comprometido" amount={m.fixed} open={focus === "c"} onToggle={(el) => x.toggleBlock(`${kind}:c`, el)}>
           {!groupsOn.length && !loneCats.length && !m.debts?.length && <p className="py-1 text-sm text-slate-500">Todavía no hay gastos asignados. Añade los que se pagan cada mes: hipoteca, recibos, préstamos, suscripciones…</p>}
           {(groupsOn.length > 0 || loneCats.length > 0) && (
@@ -372,6 +373,8 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
           </button>
           {editing && <CommittedPicker x={x} />}
         </Block>
+      </ul>}
+      {x.tab === "g" && <ul className="divide-y divide-slate-100 border-t border-slate-100">
         <Block color={C.spent} title={kind === "cur" ? "Gastado y previsto" : "Gastado"} amount={m.spent} open={focus === "g"} onToggle={(el) => x.toggleBlock(`${kind}:g`, el)}>
           <GroupsList plan={x.plan as never} mode={kind === "next" ? "next" : kind === "prev" ? "prev" : "now"} {...x.list} section={{ kind: "spent", groupIds: x.groupsOn, cats: x.committed }} />
           {m.spent <= 0 && kind !== "next" && <p className="py-1 text-sm text-slate-500">Nada todavía.</p>}
@@ -485,7 +488,7 @@ export function LeftToSpend() {
     const p = Math.min(2, Math.max(0, Number(store.get(KEY.page) ?? 1)));
     swipe.jumpTo(p);
     const tb = store.get(KEY.tab);
-    if (tb === "i" || tb === "g" || tb === "a") { setTab(tb); setTabShown(tb); }
+    if (tb === "i" || tb === "c" || tb === "g" || tb === "a") { setTab(tb); setTabShown(tb); }
     setOpenId(store.get(KEY.open));
     try { setBlocks(JSON.parse(store.get(KEY.blocks) ?? "{}")); } catch { /* ignorar */ }
     setRestored(true);
