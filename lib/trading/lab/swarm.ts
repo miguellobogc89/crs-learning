@@ -32,6 +32,12 @@ export type SwarmVariant = {
   kraken?: boolean;
   /** Apalancamiento de los cortos (margen aislado: si llega a liquidación se pierde solo el margen de esa posición). */
   leverage?: number;
+  /** Cortos de ENJAMBRE: como mucho tantas entradas nuevas por hora (las monedas se mueven juntas). */
+  maxPerHour?: number;
+  /** Cortos de ENJAMBRE: tras `stops` cierres seguidos en pérdida, no abre nada durante `hours` horas. */
+  streakPause?: { stops: number; hours: number };
+  /** Cortos de ENJAMBRE: solo abre si Bitcoin también está en el tercio bajo de su rango de 24 h. */
+  btcConfirm?: boolean;
 };
 type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number };
@@ -69,6 +75,9 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const exitFee = kraken ? 0.0005 : TAKER;
   const entryFee = kraken ? 0.0002 : 0;
   let fundingTotal = 0;
+  // Freno por racha: cierres seguidos en pérdida y hasta cuándo no abre nada.
+  let lossStreak = 0;
+  let pausedUntil = 0;
   const lev = short ? Math.max(1, variant.leverage ?? 1) : 1;
   let liquidations = 0;
   const breakout = variant.side === "breakout";
@@ -90,6 +99,13 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     const got = p.short ? Math.max(0, p.cost + p.qty * (p.entry - price) - p.qty * price * fee) : p.qty * price * (1 - fee);
     cash += got;
     if (crash || rebound) lastExit.set(p.base, at);
+    if (variant.streakPause) {
+      if (got > p.cost) lossStreak = 0;
+      else if (++lossStreak >= variant.streakPause.stops) {
+        pausedUntil = at + variant.streakPause.hours * HOUR;
+        lossStreak = 0;
+      }
+    }
     trades.push({ base: p.base, pct: (got / p.cost - 1) * 100, exit, at, phase: attack?.get(new Date(p.openedAt).toISOString().slice(0, 10)) ? "ataque" : "defensa" });
   };
   const barAt = (b: string, t: number) => {
@@ -187,9 +203,17 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const on = attack.get(new Date(t).toISOString().slice(0, 10));
       if (on === undefined || (variant.regime === "ataque") !== on) continue;
     }
+    if (t < pausedUntil) continue;
+    if (variant.btcConfirm) {
+      const win = btc.slice(bi - 23, bi + 1);
+      const lo = Math.min(...win.map((x) => x.l)), hi = Math.max(...win.map((x) => x.h));
+      if (!(hi > lo) || (btc[bi].c - lo) / (hi - lo) > 1 / 3) continue;
+    }
+    let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
     for (const b of coins) {
       if (pos.length + orders.length >= SLOTS) break;
+      if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
       const i = idx.get(b)?.get(t);
       if (i === undefined || i < 24) continue;
@@ -247,6 +271,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         const w = (r.target - r.invalidation) / 1.1; // ancho del rango (objetivo − stop = 1,1 rangos)
         const lo = r.invalidation + 0.3 * w;
         cash -= budget;
+        openedNow++;
         orders.push({ base: b, entry: price, stop: lo + 0.5 * w, target: 0.5 * w, until: t + 2 * HOUR, budget });
         continue;
       }

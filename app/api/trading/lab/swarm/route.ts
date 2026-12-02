@@ -88,7 +88,23 @@ export async function GET(req: Request) {
   // «regla=caidas»: AVALANCHA (cortos en caídas bruscas, en cualquier fase) en vez de ENJAMBRE.
   const crash = q.get("regla") === "caidas";
   const reb = (name: string, o: Partial<SwarmVariant>): SwarmVariant => ({ key: name, name, side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, ...o });
-  const variants: SwarmVariant[] = rebotes
+  // «regla=filtros»: ENJAMBRE x5 con frenos para los rebotes (entradas por hora, racha de stops, confirmación de Bitcoin).
+  const filtros = q.get("regla") === "filtros";
+  const ej = (name: string, o: Partial<SwarmVariant>): SwarmVariant => ({ key: name, name, side: "short", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 5, ...o });
+  const variants: SwarmVariant[] = filtros
+    ? [
+        ej("ENJAMBRE 5x (tal cual)", {}),
+        ej("5x · máx. 3 por hora", { maxPerHour: 3 }),
+        ej("5x · máx. 2 por hora", { maxPerHour: 2 }),
+        ej("5x · pausa 24 h tras 3 stops", { streakPause: { stops: 3, hours: 24 } }),
+        ej("5x · pausa 48 h tras 3 stops", { streakPause: { stops: 3, hours: 48 } }),
+        ej("5x · solo si BTC está abajo", { btcConfirm: true }),
+        ej("5x · máx. 3 por hora + pausa 24 h", { maxPerHour: 3, streakPause: { stops: 3, hours: 24 } }),
+        ej("5x · los tres frenos", { maxPerHour: 3, streakPause: { stops: 3, hours: 24 }, btcConfirm: true }),
+        ej("ENJAMBRE 1x (tal cual)", { leverage: 1 }),
+        ej("1x · los tres frenos", { leverage: 1, maxPerHour: 3, streakPause: { stops: 3, hours: 24 }, btcConfirm: true }),
+      ]
+    : rebotes
     ? [
         reb("REBOTE 1x (rebote 5-10 %, mitad al mínimo)", { split: true }),
         reb("REBOTE 1x (rebote 5-10 %, todo con stop que baja)", { split: false }),
@@ -132,6 +148,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla") })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla") })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

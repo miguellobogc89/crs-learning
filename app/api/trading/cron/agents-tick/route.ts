@@ -1,5 +1,5 @@
 import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { applyAiSettings } from "@/lib/ai/usage";
 import { maybeRunAgents } from "@/lib/trading/agents/service";
 import { refreshLive } from "@/lib/trading/live";
@@ -24,28 +24,38 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   if (!isOfficialDeployment()) return notOfficial();
-  try {
-    const live = await refreshLive(10_000, true);
-    const kamikazes = await kamikazeTick();
-    // Las copias van justo detrás de los kamikazes (entran y salen en el mismo minuto que ellos) y
-    // antes de las reuniones de los agentes clásicos, que pueden tardar.
-    const mirrors = await runMirrors().catch((e) => ({ mirrors: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
-    // Mis operaciones: stop y objetivo de lo que compraste tú.
-    const manual = await runManual().catch((e) => ({ open: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
-    // Agentes de dos modos: una decisión al día, con la vela de ayer cerrada (antes de las copias del exchange).
-    const chips = await chipTick().catch((e) => [{ agent: "chip", skipped: e instanceof Error ? e.message : "error", actions: [] }]);
-    const agents = await maybeRunAgents();
-    // Avisos: qué se ha roto (o arreglado) desde la última revisión.
-    // Avisos de Mi cartera: compras, ventas y movimientos del stop de lo que tienes con dinero real.
-    const trades = await syncTradeEvents().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
-    const firsts = await syncAgentFirsts().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
-    const health = await syncHealth().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
-    // Notificaciones push: lo nuevo de la campana, al móvil.
-    const push = await deliverPending().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
-    if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 5) await pruneNotifications().catch(() => undefined);
-    return NextResponse.json({ live, kamikazes, chips, mirrors, manual, agents, trades, firsts, health, push });
-  } catch (e) {
-    console.error("[trading] cron agents-tick", e);
-    return NextResponse.json({ error: "Falló la revisión" }, { status: 500 });
-  }
+  // Contesta al momento y hace la revisión en segundo plano (hasta maxDuration): cron-job.org corta a los
+  // 30 s y, si cada llamada le cuenta como fallo, acaba desactivando el job.
+  const started = Date.now();
+  after(async () => {
+    try {
+      const summary = await runTick();
+      console.log(`[trading] agents-tick ok en ${Date.now() - started} ms`, JSON.stringify(summary).slice(0, 2000));
+    } catch (e) {
+      console.error(`[trading] cron agents-tick (tras ${Date.now() - started} ms)`, e);
+    }
+  });
+  return NextResponse.json({ ok: true, queued: true });
+}
+
+async function runTick() {
+  const live = await refreshLive(10_000, true);
+  const kamikazes = await kamikazeTick();
+  // Las copias van justo detrás de los kamikazes (entran y salen en el mismo minuto que ellos) y
+  // antes de las reuniones de los agentes clásicos, que pueden tardar.
+  const mirrors = await runMirrors().catch((e) => ({ mirrors: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
+  // Mis operaciones: stop y objetivo de lo que compraste tú.
+  const manual = await runManual().catch((e) => ({ open: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
+  // Agentes de dos modos: una decisión al día, con la vela de ayer cerrada (antes de las copias del exchange).
+  const chips = await chipTick().catch((e) => [{ agent: "chip", skipped: e instanceof Error ? e.message : "error", actions: [] }]);
+  const agents = await maybeRunAgents();
+  // Avisos: qué se ha roto (o arreglado) desde la última revisión.
+  // Avisos de Mi cartera: compras, ventas y movimientos del stop de lo que tienes con dinero real.
+  const trades = await syncTradeEvents().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
+  const firsts = await syncAgentFirsts().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
+  const health = await syncHealth().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
+  // Notificaciones push: lo nuevo de la campana, al móvil.
+  const push = await deliverPending().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
+  if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 5) await pruneNotifications().catch(() => undefined);
+  return { live, kamikazes, chips, mirrors, manual, agents, trades, firsts, health, push };
 }
