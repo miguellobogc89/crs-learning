@@ -33,17 +33,16 @@ const ICONS: Record<string, Icon> = {
 export const categoryIconOf = (key: string): Icon => ICONS[key] ?? Tag;
 
 /**
- * Icono de una categoría. «outline» (los grupos padre de Inicio): al revés que el normal, fondo sin color, borde con
- * un degradado de su color y el dibujo en su color con relleno suave, para distinguirlo de las líneas de dentro.
+ * Icono de una categoría. «outline» (los grupos padre de Inicio): sin fondo ni borde, solo el dibujo en
+ * dos tonos de su color, para distinguirlo de las líneas de dentro.
  */
 export function CategoryIcon({ category, size = "md", outline = false }: { category: string; size?: "md" | "lg"; outline?: boolean }) {
   const Icon = categoryIconOf(category);
   const hex = categoryHex(category);
   const box = size === "lg" ? "h-11 w-11 rounded-[13px]" : "h-9 w-9 rounded-[11px]";
   if (outline) return (
-    <span className={`flex shrink-0 items-center justify-center border-[1.5px] border-transparent ${box}`}
-      style={{ background: `linear-gradient(#fff, #fff) padding-box, linear-gradient(150deg, ${hex}, ${hex}66 55%, ${hex}) border-box`, boxShadow: `0 2px 6px -2px ${hex}55, inset 0 -3px 6px -3px ${hex}40` }} aria-hidden="true">
-      <Icon size={size === "lg" ? 24 : 20} color={hex} weight="duotone" />
+    <span className={`flex shrink-0 items-center justify-center ${box}`} aria-hidden="true">
+      <Icon size={size === "lg" ? 26 : 24} color={hex} weight="duotone" />
     </span>
   );
   return (
