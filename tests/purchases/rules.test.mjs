@@ -70,3 +70,10 @@ test('importe de una sola unidad: solo si el importe con IVA lo confirma', () =>
   assert.match(a.nota,/Se leyó 4,95 €; son 9,90 €/);
   assert.equal(n.get('b').estado,'no_cuadra');
 });
+
+test('regalo leído en kilos («1,25» de un cubo de 1,25 kg): es 1 envase, no 1,25', () => {
+  const cubo={grupo:'cubo',producto:'LIMON 500 FAST B/1,25 KG.',envase:1.25,unidadEnvase:'Kg'};
+  const n=r.normalizeLines([L('p',{...cubo,cantidad:5,precio:13.35,importe:66.75}),L('g',{...cubo,cantidad:1.25,precio:0}),L('h',{...cubo,cantidad:2,precio:0})]);
+  assert.equal(n.get('g').estado,'regalo'); assert.equal(n.get('g').unidades,1); assert.equal(n.get('g').cantidad_real,1.25);
+  assert.equal(n.get('h').unidades,2); assert.equal(n.get('h').cantidad_real,2.5);
+});

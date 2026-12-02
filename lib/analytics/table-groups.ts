@@ -3,10 +3,10 @@
  * key, name and (for tables made from documents) its analytics category in, its section out. Works for any business:
  * the base tables have a fixed place; the rest go by their category and name, else to «Otras».
  */
-export const TABLE_GROUPS = ["Compras", "Personal", "Suministros y local", "Banco", "Producción", "Otras"] as const;
+export const TABLE_GROUPS = ["Compras", "Ventas", "Personal", "Suministros y local", "Banco", "Producción", "Otras"] as const;
 export type TableGroup = (typeof TABLE_GROUPS)[number];
 
-const BASE: Record<string, TableGroup> = { facturas: "Compras", compras: "Compras", empresas: "Compras", suministros: "Suministros y local" };
+const BASE: Record<string, TableGroup> = { facturas: "Compras", compras: "Compras", empresas: "Compras", suministros: "Suministros y local", ventas: "Ventas" };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function tableGroup(key: string, label: string, categoria?: string | null): TableGroup {

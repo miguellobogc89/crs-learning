@@ -45,8 +45,8 @@ export function ColumnMenu({ column, rows, sort, filter, onSort, onFilter, onHid
           alignRight && "flex-row-reverse", (sorted || filtered) && "text-slate-900")}>
         <span className="min-w-0 truncate">{column.label}</span>
         {sorted === "asc" ? <ArrowUp className="size-3" /> : sorted === "desc" ? <ArrowDown className="size-3" /> : null}
-        {/* Only an active filter shows its icon: an idle one would just take room from the title. */}
-        {filtered && <Filter className="size-3.5 shrink-0 fill-[#0A58FF] text-[#0A58FF]" />}
+        {/* A small grey funnel says the title opens the filter; blue and filled when a filter is on. */}
+        <Filter className={cn("size-3 shrink-0", filtered ? "size-3.5 fill-[#0A58FF] text-[#0A58FF]" : "text-slate-300 group-hover/col:text-slate-500")} />
       </button>
     </Popover.Trigger>
     <Popover.Portal>

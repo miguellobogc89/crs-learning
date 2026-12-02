@@ -361,7 +361,7 @@ const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice
 
 /** The base tables. No table of monthly totals (the old «Consumo eléctrico»): tables hold one record per document, and
  * Suministros carries the kWh of each bill; the Panel keeps the kWh chart. */
-export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros"] as const;
+export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros", "ventas"] as const;
 /** Edits allowed from Analítica (record type → fields). Anything else is changed in Tablas of the engine. */
 export const EDITABLE: Record<string, Record<string, "text" | "boolean" | "direction" | "category">> = {
   company: { legal_name: "text", is_own_company: "boolean" },
@@ -379,20 +379,21 @@ export function allTableKeys(data: AnalyticsData): string[] {
 }
 
 /** A table with its link columns (each row shows the name of the row it points to; `_link_<col>` keeps its id). */
-export function buildTable(data: AnalyticsData, key: string): Table {
+export function buildTable(data: AnalyticsData, key: string, options: { screen?: boolean } = {}): Table {
   const table = withLinks(data, buildBaseTable(data, key));
-  if (key === "compras") return applyLayout(table, PURCHASES_LAYOUT);
+  // On screen «Productos comprados» has only the business's columns; the assistant still reads them all.
+  if (key === "compras") return applyLayout(table, PURCHASES_LAYOUT, undefined, options.screen);
   return key === `tabla:${purchaseCatalog(data)?.catalog.typeKey}` ? catalogLayout(table) : table;
 }
 
 /** A table's visible columns, in order and with the names the business uses; the rest stay, out of sight. */
 type LayoutColumn = { key: string; label: string; hint?: string; width?: number; align?: "center"; kind?: Column["kind"]; suffix?: string };
-function applyLayout(table: Table, layout: LayoutColumn[], virtual: (key: string) => Column | undefined = () => undefined): Table {
+function applyLayout(table: Table, layout: LayoutColumn[], virtual: (key: string) => Column | undefined = () => undefined, only = false): Table {
   const at = (k: string) => table.columns.find(c => c.key === k) ?? virtual(k);
   const first = layout.flatMap(l => { const c = at(l.key); return c ? [{ ...c, label: l.label, ...(l.hint ? { hint: l.hint } : {}), ...(l.width ? { width: l.width } : {}),
     ...(l.align ? { align: l.align } : {}), ...(l.kind ? { kind: l.kind } : {}), ...(l.suffix ? { suffix: l.suffix } : {}), defaultHidden: false }] : []; });
   const rest = table.columns.filter(c => !layout.some(l => l.key === c.key)).map(c => ({ ...c, defaultHidden: true }));
-  return { ...table, columns: [...first, ...rest] };
+  return { ...table, columns: only ? first : [...first, ...rest] };
 }
 
 /** «Productos comprados»: one row per purchase, with the columns the business asked for. */
@@ -400,7 +401,7 @@ const PURCHASES_LAYOUT: LayoutColumn[] = [
   { key: "producto", label: "Producto", width: 280 },
   { key: "fecha", label: "Fecha" },
   { key: "proveedor", label: "Proveedor", width: 200 },
-  { key: "envases", label: "Envases", width: 90 },
+  { key: "envases", label: "Envases", width: 90, hint: "Cuántos envases se compraron. Si está mal, corrígelo aquí." },
   { key: "contenido", label: "Cantidad (contenido del envase)", width: 150, hint: "Lo que trae cada envase." },
   { key: "cantidad_total", label: "Cantidad total", width: 120, hint: "Total comprado: envases × contenido del envase." },
   { key: "ud_total", label: "Ud.", width: 70 },
@@ -410,7 +411,6 @@ const PURCHASES_LAYOUT: LayoutColumn[] = [
   { key: "importe", label: "Importe S/I", width: 120, hint: "Precio total sin IVA." },
   { key: "importe_iva", label: "Importe I/I", width: 120, hint: "Precio total con IVA." },
   { key: "alias", label: "Alias" },
-  { key: "materia_prima", label: "Materia prima" },
   { key: "producto_catalogo", label: "Producto del catálogo", width: 220 },
   { key: "documento", label: "Documento", hint: "Abre la factura." },
   { key: "revisar", label: "Revisar", width: 180 },
@@ -433,7 +433,6 @@ const CATALOG_LAYOUT: LayoutColumn[] = [
   { key: "precio_ud_final", label: "Precio Ud. final (con dto. y sin IVA)", width: 210, hint: "Lo que costó de verdad un kg, L o ud. en la última compra: con el descuento y sin IVA." },
   { key: "referencia", label: "Ref.", width: 90, align: "center", hint: "Código del producto del proveedor." },
   { key: "alias", label: "Alias", hint: "Nombre común del producto (el que se usa en las recetas)." },
-  { key: "materia_prima", label: "Materia prima", hint: "La materia prima de la que es este producto." },
   { key: "ultima_factura", label: "Documento", hint: "Abre la factura de la última compra." },
   { key: "aviso", label: "Revisar", width: 170, hint: "Qué hay que mirar: por completar, subida de tarifa, no cuadra, sin precio… Se puede filtrar." },
 ];
@@ -574,7 +573,8 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
       columns: [{ key: "producto", label: "Producto", width: 280, edit: { field: "description", type: "text" }, hint: "Descripción tal como viene en la factura." },
         { key: "cantidad_total", label: "Cantidad", kind: "number", width: 100, hint: "Cuánto se compró en total: envases × tamaño del envase." },
         { key: "ud_total", label: "Ud.", align: "center", width: 70, hint: "Unidad de la cantidad: L, kg o ud." },
-        { key: "envases", label: "Nº de envases", kind: "number", width: 110, hint: "Cuántos envases (botellas, cajas, sacos…) se compraron." },
+        // Correcting the packs writes the invoice's quantity as packs: the line then adds up as packs × content × price.
+        { key: "envases", label: "Nº de envases", kind: "number", width: 110, edit: { field: "quantity", type: "number" }, hint: "Cuántos envases (botellas, cajas, sacos…) se compraron." },
         { key: "precio_unitario", label: "Precio unitario", kind: "money", width: 130, hint: "Precio de un litro, kilo o unidad, sin IVA y antes del descuento." },
         { key: "dto_pct", label: "Descuento", kind: "number", suffix: "%", width: 100, hint: "Descuento sobre el precio unitario (0 % si no hay)." },
         { key: "precio_ud", label: "Precio unitario con dto.", kind: "money", width: 160, hint: "Lo que costó de verdad un litro, kilo o unidad: sin IVA y con el descuento. Es el que se usa en las recetas." },
@@ -668,6 +668,15 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
           numero: b.concepto, emision: b.fecha, cobro: b.pagado, tipo: b.tipo, proveedor: b.proveedor,
           periodo: b.desde || b.hasta ? `${b.desde ? dmy(b.desde) : "?"} – ${b.hasta ? dmy(b.hasta) : "?"}` : null, dias: b.dias, consumo: b.consumo,
           base: b.base, total: b.total, coste_dia: b.coste_dia, contrato: b.contrato, origen: b.origen, documento: data.documents?.[b.id]?.fileId ?? null })) };
+    }
+    case "ventas": {
+      // The invoices the business issued (to a restaurant, a shop…): the same records as «Facturas», only the sales.
+      const all = buildBaseTable(data, "facturas");
+      const pick = (k: string, over: Partial<Column> = {}) => ({ ...all.columns.find(c => c.key === k)!, ...over });
+      return { key, label: "Ventas", title: "numero", description: "Las facturas que emite el negocio: a quién, cuándo y por cuánto. Importes sin IVA salvo «Total».",
+        columns: [pick("numero"), pick("fecha"), pick("receptor", { label: "Cliente" }), pick("base", { label: "Base imponible" }), pick("iva", { label: "IVA (€)" }),
+          pick("total"), pick("documento")],
+        rows: all.rows.filter(r => r.tipo === "Ingreso") };
     }
     default: return { key: "facturas", label: "Facturas", title: "numero", description: "Todas tus facturas guardadas. «Tipo» dice si es un gasto o un ingreso: cámbialo si no es correcto.",
       columns: [{ key: "numero", label: "Nº factura", edit: { field: "invoice_number", type: "text" } }, { key: "fecha", label: "Fecha emisión", kind: "date", edit: { field: "issue_date", type: "date" } },

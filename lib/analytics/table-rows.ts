@@ -19,15 +19,16 @@ export function rowCapabilities(tableKey: string) {
  */
 export type ExtraField = { field: string; label: string; type: "text" | "company" | "invoice"; required?: boolean; hint?: string };
 export function addExtras(tableKey: string): ExtraField[] {
-  if (tableKey === "facturas") return [
+  if (tableKey === "facturas" || tableKey === "ventas") return [
     { field: "issuer", label: "Emisor", type: "company", hint: "Si la empresa no existe, créala antes en Empresas." },
     { field: "customer", label: "Receptor", type: "company" }];
   if (tableKey === "empresas") return [{ field: "tax_identifier", label: "NIF/CIF", type: "text", hint: "Opcional. Si lo pones, debe ser válido." }];
   if (tableKey === "compras") return [{ field: "invoice", label: "Factura", type: "invoice", hint: "La factura de la que es esta línea (su proveedor y fecha)." }];
   return [];
 }
-/** Form defaults: a new invoice is an expense unless said otherwise. */
-export const addDefaults = (tableKey: string): Record<string, string | boolean> => tableKey === "facturas" ? { direction: "recibida" } : {};
+/** Form defaults: a new invoice is an expense unless said otherwise; one added in «Ventas» is a sale. */
+export const addDefaults = (tableKey: string): Record<string, string | boolean> =>
+  tableKey === "facturas" ? { direction: "recibida" } : tableKey === "ventas" ? { direction: "emitida" } : {};
 
 export type FieldDef = { key: string; name?: string | null; field_type: string; is_required?: boolean };
 

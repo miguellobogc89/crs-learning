@@ -114,7 +114,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     ...(data.custom ?? []).map(t => ({ key: `tabla:${t.typeKey}`, label: t.nombre, categoria: null as string | null }))];
   // No (valid) table chosen: the overview of all tables.
   const tableKey = params.table === "proveedores" ? "empresas" : TABLE_KEYS.includes(params.table as (typeof TABLE_KEYS)[number]) || templateTables.some(t => t.key === params.table) ? params.table! : null;
-  const table = view === "tablas" && !unsupported && tableKey ? buildTable(data, tableKey) : null;
+  const table = view === "tablas" && !unsupported && tableKey ? buildTable(data, tableKey, { screen: true }) : null;
   const tableView = table ? normalizeView(await loadTableView(session.user.id, activeWorkspace.id, table.key).catch(error => {
     console.warn("[analytics] vista de tabla:", error instanceof Error ? error.message : error); return null; }), table.columns) : null;
 
@@ -137,7 +137,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {duplicated.length > 0 && <DuplicateLinesReview issues={duplicated} canEdit={canEdit} />}
         {proposals.length > 0 && <CorrectionAgent proposals={proposals} canEdit={canEdit} />}
       </div>}
-      <DataTable key={`${table.key}|${params.pendiente ?? ""}`} table={table} canEdit canManage={canEdit} companies={table.key === "facturas" ? companyOptions(data) : []}
+      <DataTable key={`${table.key}|${params.pendiente ?? ""}`} table={table} canEdit canManage={canEdit} companies={table.key === "facturas" || table.key === "ventas" ? companyOptions(data) : []}
         invoices={table.key === "compras" ? invoiceOptions(data) : []}
         initialFilters={params.pendiente && table.columns.some(c => c.key === params.pendiente) ? { [params.pendiente]: "__empty" } : {}} /></div>;
   } else if (view === "tablas") {

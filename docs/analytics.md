@@ -27,7 +27,7 @@ Las facturas sin fecha o importe no se inventan: se cuentan y se avisa debajo de
 
 Es el único sitio de tablas de la app (el antiguo apartado «Tablas» del motor, `/engine/tables`, se quitó del menú y
 redirige aquí). Solo tablas de utilidad, con nombres legibles y los nombres de las relaciones ya resueltos: Facturas,
-Productos comprados, Empresas, Suministros, más las creadas desde tus documentos (plantillas). No se muestran tablas de
+Productos comprados, Empresas, Suministros, Ventas, más las creadas desde tus documentos (plantillas). No se muestran tablas de
 relaciones ni de impuestos.
 
 **Reglas de toda tabla** (el objetivo es poder analizar el negocio en el tiempo):
@@ -36,6 +36,14 @@ relaciones ni de impuestos.
    sumas por mes no es una tabla (por eso ya no existe la tabla «Consumo eléctrico»: los kWh van en cada recibo de Suministros).
 3. **Fechas del registro**: emisión y cobro/pago cuando existan.
 4. **Enlace al documento original** de cada registro.
+
+**Ventas**: las facturas que emite el negocio (las de «Facturas» con Tipo «Ingreso»), con Cliente, Base imponible,
+IVA (€), Total y documento. Va en su propio grupo del menú; una fila añadida aquí nace como factura emitida.
+
+**Productos comprados** en pantalla muestra solo las columnas que pidió el negocio (`buildTable(..., { screen: true })`);
+el asistente sigue leyendo todas. «Envases» se puede corregir: se guarda como la cantidad de la factura (en envases) y
+la línea vuelve a cuadrar como envases × contenido × precio. Un regalo leído en kilos o litros («1,25» de un cubo de
+1,25 kg) cuenta como envases enteros. Cifras: 2 decimales; solo por debajo de 0,10 se ven hasta 5 (servilletas).
 
 **Suministros** (`lib/analytics/supplies.ts`): un recibo por fila de luz, gas, agua y teléfono e internet. Sale de las
 facturas de categoría «suministros» (o enlazadas a un punto de suministro) y, si el negocio no las sube, de los cargos de

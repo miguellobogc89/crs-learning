@@ -166,9 +166,12 @@ function one(l: Line, hit: Hit | null, perMeasure: boolean, ref: number | null):
   const content = l.envase && l.unidadEnvase ? { e: l.envase, u: l.unidadEnvase } : null;
   // Free units: a quantity and nothing charged.
   if (l.cantidad && l.cantidad > 0 && (l.importe === 0 || (l.importe === null && !l.precio))) {
-    const ahorro = ref !== null ? round(l.cantidad * ref, 2) : null;
-    return { ...blank, estado: "regalo", unidades: l.cantidad, cantidad_real: content ? round(l.cantidad * content.e) : null, unidad_real: content?.u ?? null, ahorro,
-      nota: ahorro !== null ? `Regalo: ${qty(l.cantidad)} sin cobrar, valorado en ${money(ahorro)} €.` : "Regalo: sin cobrar." };
+    // The quantity read is kilos or litres, not packs («1,25» of a «B/1,25 KG» bucket): a whole number of packs of it.
+    const packs = content && content.u !== "ud" && Math.abs(l.cantidad - Math.round(l.cantidad)) > 1e-6 && l.cantidad >= content.e
+      && Math.abs(l.cantidad / content.e - Math.round(l.cantidad / content.e)) < 1e-6 ? Math.round(l.cantidad / content.e) : l.cantidad;
+    const ahorro = ref !== null ? round(packs * ref, 2) : null;
+    return { ...blank, estado: "regalo", unidades: packs, cantidad_real: content ? round(packs * content.e) : null, unidad_real: content?.u ?? null, ahorro,
+      nota: ahorro !== null ? `Regalo: ${qty(packs)} sin cobrar, valorado en ${money(ahorro)} €.` : "Regalo: sin cobrar." };
   }
   // Missing figures that follow from the others are filled in; with two missing, the line is flagged.
   let { cantidad: q, precio: p, importe: t } = l;

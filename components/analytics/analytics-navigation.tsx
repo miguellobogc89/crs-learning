@@ -5,7 +5,7 @@ import { NavGroup } from "./nav-group";
 
 const TABLES = [
   { key: "facturas", label: "Facturas" }, { key: "compras", label: "Productos comprados" }, { key: "empresas", label: "Empresas" },
-  { key: "suministros", label: "Suministros" },
+  { key: "suministros", label: "Suministros" }, { key: "ventas", label: "Ventas" },
 ];
 
 export type PendingType = { key: string; label: string; count: number };

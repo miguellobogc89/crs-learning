@@ -356,7 +356,8 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
             if (cell.type === "same") return show(cell.value, c.kind, isPriceColumn(c));
             if (cell.type === "sum") return <span className="font-semibold text-slate-900">{c.kind === "money" ? fmtMoney(cell.value) : fmtNumber(cell.value)}</span>;
             if (cell.type === "range") { const f = c.kind === "money" ? (isPriceColumn(c) ? fmtPrice : fmtMoney) : isPriceColumn(c) ? fmtPriceNumber : fmtNumber;
-              return <span>{`${f(cell.min)} – ${f(cell.max)}`}</span>; }
+              // Prices that only differ beyond the decimals shown read as one price, not «10,68 € – 10,68 €».
+              return <span>{f(cell.min) === f(cell.max) ? f(cell.min) : `${f(cell.min)} – ${f(cell.max)}`}</span>; }
             return <span className="text-xs italic text-slate-400">{cell.count} distintos</span>;
           };
           return [<tr key={`g:${g.key}`} className="border-t border-slate-200 bg-slate-50/70 hover:bg-slate-100/70">
@@ -464,7 +465,7 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
  * and with VAT, gifts, and its invoice. A purchase whose price per unit differs from the one before it is marked.
  */
 function PurchaseHistory({ rows }: { rows: PurchaseHistoryRow[] }) {
-  const prices = new Set(rows.filter(r => r.tipo === "Compra" && r.precio_ud !== null).map(r => r.precio_ud!.toFixed(5)));
+  const prices = new Set(rows.filter(r => r.tipo === "Compra" && r.precio_ud !== null).map(r => fmtPrice(r.precio_ud!)));
   return <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
     <p className="border-b border-slate-100 px-3 py-1.5 text-xs text-slate-500">
       {rows.length} {rows.length === 1 ? "compra" : "compras"} · {prices.size} {prices.size === 1 ? "precio" : "precios distintos"}

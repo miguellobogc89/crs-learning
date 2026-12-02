@@ -68,7 +68,7 @@ test('electricity: a printed total wins over its periods, by the month the perio
 });
 
 test('useful tables: readable columns, joined names, no relation tables, document links and editable cells',()=>{
- assert.deepEqual([...a.TABLE_KEYS],['facturas','compras','empresas','suministros'],'consumos (monthly totals) is not listed');
+ assert.deepEqual([...a.TABLE_KEYS],['facturas','compras','empresas','suministros','ventas'],'consumos (monthly totals) is not listed');
  const docs={...data,documents:{i1:{fileId:'FILE-1',fileName:'f1.pdf'}}};
  const f=a.buildTable(docs,'facturas');
  assert.equal(f.rows[0].numero,'F7','newest first');
@@ -77,6 +77,13 @@ test('useful tables: readable columns, joined names, no relation tables, documen
  assert.equal(f1.documento,'FILE-1');assert.equal(f1._id,'i1');assert.equal(f1._type,'invoice');
  assert.equal(f.rows.find(r=>r.numero==='V1').tipo,'Ingreso');
  assert.equal(f.columns.find(c=>c.key==='tipo').edit.field,'direction');
+ const v=a.buildTable(docs,'ventas');
+ assert.deepEqual(v.rows.map(r=>r.numero),['V1'],'Ventas: only the invoices the business issued');
+ assert.deepEqual(v.columns.map(c=>c.label),['Nº factura','Fecha emisión','Cliente','Base imponible','IVA (€)','Total','Documento']);
+ const screen=a.buildTable(docs,'compras',{screen:true}), full=a.buildTable(docs,'compras');
+ assert.ok(screen.columns.every(c=>!c.defaultHidden)&&screen.columns.length<full.columns.length,'on screen only the business columns');
+ assert.ok(!screen.columns.some(c=>c.key==='materia_prima'));
+ assert.equal(full.columns.find(c=>c.key==='envases').edit.field,'quantity','Envases can be corrected');
  const c=a.buildTable(docs,'compras');
  assert.ok(!c.rows.some(r=>r.producto==='Término de energía'));
  assert.equal(c.rows.find(r=>r.producto==='LECHE  ENTERA').fecha,'2026-03-01');assert.equal(c.rows.find(r=>r.producto==='Leche entera').documento,'FILE-1');

@@ -171,7 +171,9 @@ function purchaseHistory(own: ReturnType<typeof normalizePurchases>["lines"], no
   let prev: number | null = null;
   for (const h of rows) {
     if (h.tipo !== "Compra" || h.precio_ud === null) continue;
-    if (prev !== null && Math.abs(h.precio_ud - prev) > Math.max(0.005, prev * 0.005)) h.cambio = true;
+    // A change the person can see: prices compared with the decimals shown (2; 5 below 10 céntimos).
+    const shown = (n: number) => Math.abs(n) < 0.1 ? Math.round(n * 1e5) : Math.round(n * 100);
+    if (prev !== null && shown(h.precio_ud) !== shown(prev)) h.cambio = true;
     prev = h.precio_ud;
   }
   return rows.reverse();
