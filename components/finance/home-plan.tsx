@@ -167,7 +167,7 @@ function linesOf(plan: Plan, cats: string[], mode: Mode, split = true): Line[] {
 
 /** Debajo de cada línea, sin comparar con otros meses: un cargo, su fecha; varios, cuántos. */
 const statText = (l: Line) => !l.stat ? "" : l.stat.n === 1
-  ? `Cobrado el ${new Date(`${l.stat.last}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}`
+  ? (() => { const d = new Date(`${l.stat!.last}T12:00:00Z`); const m = d.toLocaleDateString("es-ES", { month: "long", timeZone: "UTC" }); return `${d.getUTCDate()} ${m.charAt(0).toUpperCase()}${m.slice(1)}`; })()
   : `${l.stat.n} movimientos`;
 const countText = (n: number) => (n ? `${n} ${n === 1 ? "gasto comprometido" : "gastos comprometidos"}` : "Nada comprometido todavía");
 const goneText = (gone: Cancel[]) => `${gone.length === 1 ? "1 cancelado" : `${gone.length} cancelados`}, −${eur(gone.reduce((t, c) => t + c.amount, 0), 2)}`;

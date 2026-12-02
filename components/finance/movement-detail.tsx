@@ -13,6 +13,7 @@ import { eur } from "@/components/trading/format";
 import { errorText, fapi, longDay, refreshFinance, useFinance } from "./api";
 import { normalize, personKey, personName, personTokens, samePerson } from "@/lib/finance/logic";
 import { BankLogo } from "./bank-logo";
+import { MerchantLogo } from "./merchant-logo";
 import { CategoryIcon } from "./category-icon";
 import { CategoryPicker } from "./category-picker";
 import { SOURCE_LABEL, categoriesFor, type Item, type List } from "./movement-edit";
@@ -408,12 +409,10 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-20">
+            {/* Arriba manda el comercio (su logo o el icono de su categoría); la cuenta va abajo, junto a la fecha. */}
             <div className="flex items-center gap-3">
-              <BankLogo bank={item.bank} className="h-11 w-11" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-slate-800">{item.account}</span>
-                {item.accountLast4 && <span className="block text-xs tabular-nums text-slate-400">···· {item.accountLast4}</span>}
-              </span>
+              {v.kind === "interna" ? <CategoryIcon category="transferencia_interna" size="lg" /> : <MerchantLogo domain={item.logo} category={v.category} size="lg" variant="glossy" />}
+              <span className="min-w-0 flex-1" />
               {(() => {
                 const back = item.amount < 0 ? (item.refunds ?? []).reduce((x, r) => x + r.amount, 0) : 0;
                 // Con devoluciones, en grande tu parte; el cargo del banco y lo devuelto, debajo.
@@ -448,7 +447,11 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                 <Pencil className="h-4 w-4 shrink-0 text-slate-300 group-active:text-blue-600" />
               </button>
             )}
-            <SheetDescription className="mt-1 text-sm text-slate-500">{longDay(item.date)}</SheetDescription>
+            <div className="mt-2 flex items-center gap-2">
+              <BankLogo bank={item.bank} className="h-5 w-5" />
+              <span className="min-w-0 flex-1 truncate text-sm text-slate-600">{item.account}{item.accountLast4 && <span className="tabular-nums text-slate-400"> ···· {item.accountLast4}</span>}</span>
+              <SheetDescription className="shrink-0 text-sm text-slate-500">{longDay(item.date)}</SheetDescription>
+            </div>
             {item.pending && <p className="mt-1 text-xs text-amber-700">Retenido: el banco aún no lo ha contabilizado. Ya cuenta como gastado; cuando se contabilice se actualiza solo.</p>}
             {shownName !== item.description && (
               <p className="mt-1 break-words text-xs text-slate-400">
