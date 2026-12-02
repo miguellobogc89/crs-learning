@@ -20,7 +20,7 @@ export async function domainsFor(keys: string[]): Promise<Map<string, string>> {
 export const txMerchant = (t: Pick<Tx, "description" | "counterparty">) => merchantKey(t.description, t.counterparty);
 
 /** Comercios revisados antes de esta fecha se vuelven a mirar (cambio de método: búsqueda de Brandfetch, 02/12/2026). */
-const RECHECK_BEFORE = new Date("2026-12-02T09:30:00Z");
+const RECHECK_BEFORE = new Date("2026-12-02T08:30:00Z");
 const BRANDFETCH = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID;
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 type Hit = { name?: string | null; domain?: string | null };
@@ -58,7 +58,16 @@ function pickDomain(name: string, hits: Hit[], aiDomain: string | null): string 
  * comercio (nombre limpio, o nada si es una persona, un cajero, un traspaso…) y su web si la sabe; la búsqueda de
  * Brandfetch confirma la web de verdad. Se guarda para todos.
  */
-export async function resolveLogos(userId: string, limit = 60) {
+export async function resolveLogos(userId: string, limit = 25) {
+  try { return await resolveBatch(userId, limit); } catch (e) {
+    // Provisional (02/12/2026): deja el último error a la vista para poder diagnosticarlo.
+    const msg = String((e as Error)?.stack ?? e).slice(0, 900);
+    await prisma.finance_merchant_logos.upsert({ where: { merchant_key: "__error__" }, create: { merchant_key: "__error__", domain: msg }, update: { domain: msg, checked_at: new Date() } }).catch(() => null);
+    throw e;
+  }
+}
+
+async function resolveBatch(userId: string, limit: number) {
   if (!aiAvailable()) return { resolved: 0, pending: 0 };
   const txs = await loadTxs(userId);
   const seen = new Map<string, { n: number; sample: string; category: string }>();
