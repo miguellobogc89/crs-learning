@@ -17,6 +17,8 @@ import { useFinance } from "./api";
 import { MerchantLogo } from "./merchant-logo";
 import { CategoryIcon, ICON_STYLE } from "./category-icon";
 import { AddExpenseSheet, type Planned } from "./planned";
+import { MovementDetailSheet } from "./movement-detail";
+import { label as txLabel, type Item, type List } from "./movement-edit";
 
 type Plan = {
   hasData: boolean;
@@ -216,7 +218,9 @@ function LineRow({ l, mode, onOpen, logo }: { l: Line; mode: Mode; onOpen: () =>
 const OTHER_CATS = ["otros_gastos", "sin_clasificar"];
 
 /** Una categoría fuera de tus grupos: su gasto (o lo comprometido) y, al tocarla, su hoja en ese mes. */
-function LooseRow({ l, mode, onOpen, muted = false, dot, logo, top = false }: { l: Line; mode: Mode; onOpen: () => void; muted?: boolean; dot?: string; logo?: string; top?: boolean }) {
+function LooseRow({ l, mode, onOpen, muted = false, dot, logo, top = false, isOpen, onToggle, range }: { l: Line; mode: Mode; onOpen: () => void; muted?: boolean; dot?: string; logo?: string; top?: boolean; isOpen?: boolean; onToggle?: (el: HTMLElement) => void; range?: { start: string; end: string } | null }) {
+  // En el primer nivel de Inicio se despliega como un grupo: sus movimientos de ese mes (cada uno abre su detalle).
+  const expandable = !!onToggle && !!range && mode !== "next";
   const blue = mode === "now" && l.now <= 0 && l.pending > 0;
   const amount = mode === "next" ? l.committed : blue ? l.pending : l.now;
   const sub = mode === "next" ? countText(l.count)
@@ -225,7 +229,7 @@ function LooseRow({ l, mode, onOpen, muted = false, dot, logo, top = false }: { 
     : statText(l);
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
+      <button type="button" onClick={(ev) => (expandable ? onToggle!(ev.currentTarget) : onOpen())} aria-expanded={expandable ? !!isOpen : undefined} className="flex w-full items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
         <span className={muted ? "opacity-60 grayscale" : ""}><MerchantLogo domain={muted ? null : logo} category={l.cat} variant={top ? ICON_STYLE.parent : ICON_STYLE.child} /></span>
         <span className="min-w-0 flex-1">
           <span className={`flex items-center gap-2 truncate text-[15px] font-semibold ${muted ? "text-slate-500" : "text-slate-900"}`}>{dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}{l.label}</span>
@@ -234,9 +238,51 @@ function LooseRow({ l, mode, onOpen, muted = false, dot, logo, top = false }: { 
           </span>
         </span>
         <b className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${blue && !dot ? "text-blue-700" : muted ? "text-slate-500" : "text-slate-900"}`}>{eur(amount, 0)}</b>
-        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+        {expandable ? <ChevronDown className={`h-4 w-4 shrink-0 text-slate-300 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />}
       </button>
+      {expandable && <LooseMovements cat={l.cat} range={range!} open={!!isOpen} onAll={onOpen} />}
     </li>
+  );
+}
+
+/** Movimientos de una categoría suelta en un mes, desplegados bajo su fila (como las líneas de un grupo). */
+function LooseMovements({ cat, range, open, onAll }: { cat: string; range: { start: string; end: string }; open: boolean; onAll: () => void }) {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => { if (open) setSeen(true); }, [open]);
+  const list = useFinance<List>(seen ? "transactions?all=1" : null);
+  const [detail, setDetail] = useState<Item | null>(null);
+  const items = (list.data?.items ?? [])
+    .filter((t) => t.category === cat && t.kind !== "interna" && Math.abs(t.amount) >= 0.005 && ((t.imputedCycle ?? t.cycleStart) === range.start || (!t.cycleStart && t.date >= range.start && t.date <= range.end)))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <div className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+      <div className="overflow-hidden" inert={!open}>
+        <div className="mb-3 pl-3">
+          {!list.data && seen ? <p className="py-2.5 text-sm text-slate-400">Cargando…</p> : (
+            <ul>
+              {items.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => setDetail(t)} className="flex w-full items-center gap-3 py-2.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <MerchantLogo domain={t.logo} category={t.category} variant={ICON_STYLE.child} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] text-slate-800">{txLabel(t)}</span>
+                      <span className="block truncate text-xs text-slate-500">{dayMonth(t.date)}</span>
+                    </span>
+                    <span className="amount shrink-0 text-[13.5px] font-semibold tabular-nums text-slate-900">{eur(-t.amount, 2)}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                  </button>
+                </li>
+              ))}
+              {!items.length && <li className="py-2.5 text-sm text-slate-500">Sin movimientos este mes.</li>}
+            </ul>
+          )}
+          <button type="button" onClick={onAll} className="mt-1 inline-flex items-center gap-0.5 py-1.5 text-sm font-medium text-blue-700 hover:underline">
+            Ver todos los movimientos<ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      {detail && <MovementDetailSheet item={detail} items={items} onClose={() => setDetail(null)} />}
+    </div>
   );
 }
 
@@ -384,7 +430,8 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
           );
         })}
         {/* En Inicio, las categorías sin grupo van en la misma lista que los grupos, sin título aparte. */}
-        {section && loose.map((l) => <LooseRow key={l.key} l={l} mode={mode} onOpen={() => toCategory(l.cat)} logo={plan.lineLogo?.[l.key]} top />)}
+        {section && loose.map((l) => <LooseRow key={l.key} l={l} mode={mode} onOpen={() => toCategory(l.cat)} logo={plan.lineLogo?.[l.key]} top
+          isOpen={open === `cat:${l.cat}`} onToggle={(el) => toggle(`cat:${l.cat}`, el)} range={mode === "prev" ? plan.money?.prev ?? null : plan.money?.cur ?? plan.cycle} />)}
         {/* Eventos cuyos gastos no están en ningún grupo (ni en lo comprometido, si es esa sección). */}
         {section && eventsIn(plan, mode, (c) => !inGroups.has(c) && (section.kind === "committed") === section.cats.has(c)).map((e) => <EventRow key={e.id} e={e} big onOpen={openEvent ? () => openEvent(e.id) : undefined} />)}
       </ul>
@@ -399,7 +446,8 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
       )}
       {(others.length > 0 || extrasNow > 0) && (
         <ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
-          {others.map((l) => <LooseRow key={l.key} l={l} mode={mode} onOpen={() => toCategory(l.cat)} muted top={!!section} />)}
+          {others.map((l) => <LooseRow key={l.key} l={l} mode={mode} onOpen={() => toCategory(l.cat)} muted top={!!section}
+            isOpen={open === `cat:${l.cat}`} onToggle={section ? (el) => toggle(`cat:${l.cat}`, el) : undefined} range={mode === "prev" ? plan.money?.prev ?? null : plan.money?.cur ?? plan.cycle} />)}
           {extrasNow > 0 && (
             <li>
               <Link href="/finanzas/extraordinarios" className="flex w-full items-center gap-3 py-3.5 text-left">
