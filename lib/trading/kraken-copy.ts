@@ -288,7 +288,11 @@ async function copyTurn(): Promise<{ agent: string; text: string }[]> {
       const base = p.symbol.replace(/-EUR$/, "");
       const pair = perp(base);
       const entry = p.entryPrice ?? p.plannedEntry;
-      let margin = m.budget * ((def?.sizeOfEquityPct ?? 10) / 100);
+      // Como en la simulación: un % de lo que el agente tiene de verdad (lo que le diste + lo que lleva ganado o
+      // perdido en este modo), no de lo que le diste. Si pierde, apuesta menos; si gana, más (interés compuesto).
+      const realized = legs.filter((l) => l.mode === m.mode && l.status === "cerrada").reduce((a, l) => a + (l.result ?? 0), 0);
+      const equity = Math.max(0, m.budget + realized);
+      let margin = equity * ((def?.sizeOfEquityPct ?? 10) / 100);
       if (real) {
         if (freeMargin === null) {
           // Sin lectura del margen no se abre; se reintenta en la siguiente revisión mientras el corto sea reciente.
