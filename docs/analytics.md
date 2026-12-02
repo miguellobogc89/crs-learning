@@ -40,6 +40,10 @@ relaciones ni de impuestos.
 **Ventas**: las facturas que emite el negocio (las de «Facturas» con Tipo «Ingreso»), con Cliente, Base imponible,
 IVA (€), Total y documento. Va en su propio grupo del menú; una fila añadida aquí nace como factura emitida.
 
+**Descargar Excel** (todas las tablas, `components/analytics/export-excel.ts`): baja las filas tal como se ven (búsqueda,
+filtros y orden, todas las páginas) con las columnas visibles y sus títulos; números y fechas como tales, autofiltro en
+la cabecera y «Ver» enlazado a cada documento. Sustituye a copiar y pegar (la cabecera y la primera columna fija no se copian).
+
 **Productos comprados** en pantalla muestra solo las columnas que pidió el negocio (`buildTable(..., { screen: true })`);
 el asistente sigue leyendo todas. «Envases» se puede corregir: se guarda como la cantidad de la factura (en envases) y
 la línea vuelve a cuadrar como envases × contenido × precio. Un regalo leído en kilos o litros («1,25» de un cubo de

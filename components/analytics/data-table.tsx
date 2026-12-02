@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, GitMerge, History, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, GitMerge, History, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import type { CellValue, Column, Table } from "@/lib/analytics/compute";
 import type { PurchaseHistoryRow } from "@/lib/purchases/catalog";
 import { activeColumnFilter, queryRows, type ColumnFilter } from "@/lib/analytics/table-query";
@@ -17,6 +17,7 @@ import { RecordHistory } from "./record-history";
 import { Combobox } from "@/components/ui/combobox";
 import { SearchInput } from "@/components/ui/search-input";
 import { cn } from "@/lib/utils";
+import { downloadTableExcel } from "./export-excel";
 import { fmtDate, fmtMoney, fmtNumber, fmtPrice, fmtPriceNumber, isPriceColumn } from "./format";
 
 type Row = Record<string, CellValue>;
@@ -303,6 +304,10 @@ export function DataTable({ table, canEdit = false, canManage = false, companies
         <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-slate-500">{pending && <Loader2 className="size-3.5 animate-spin" />}
           {groupColumn && <span className="rounded-full bg-[#0A58FF]/10 px-2 py-0.5 font-medium text-[#0A58FF]">Agrupado por {groupColumn.label.toLowerCase()}</span>}
           {result.total === table.rows.length ? `${table.rows.length.toLocaleString("es-ES")} filas` : `${result.total.toLocaleString("es-ES")} de ${table.rows.length.toLocaleString("es-ES")} filas`}</span>
+        {/* The table as it is seen (search, filters, order, visible columns), every page, as an Excel file. */}
+        <button type="button" disabled={!result.total} title="Descarga las filas que ves (con tus filtros y orden) y las columnas visibles"
+          onClick={() => void downloadTableExcel(table.label, columns, queryRows(table.rows, table.columns, { search, filters: {}, columnFilters, sort, page: 1, pageSize: Number.MAX_SAFE_INTEGER }).rows)}
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="size-4" />Descargar Excel</button>
         {canEdit && caps.add && <button type="button" onClick={() => setForm({ title: "Añadir registro", initial: addDefaults(table.key) })}
           className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0A58FF] px-3.5 text-sm font-medium text-white hover:bg-[#0848d6]"><Plus className="size-4" />Añadir</button>}
       </div>
