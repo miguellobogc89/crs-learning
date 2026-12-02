@@ -103,7 +103,8 @@ export function purchaseCells(n: Normalized | undefined): Record<string, CellVal
  * packs and their size, the price per pack and per L/kg/ud, and why the line deserves a look («revisar»). Pure: the
  * normalized lines in, one entry per line out. A price is unusual when it is more than 30 % away from the median of
  * the same product from the same supplier (with at least 3 purchases). A line with no pack size (a uniform, a
- * repair, a parking ticket) is not flagged: it is simply counted in units.
+ * repair, a parking ticket) is not flagged: it is simply counted in units. A discount printed on the invoice that the
+ * amount does not take off is flagged too («Dto. no aplicado»).
  */
 export type PackCells = { cantidad: number | null; ud: string | null; envases: number | null; tamano: string | null;
   /** Price of one L, kg or unit before the discount, and after it (both without VAT). */
@@ -119,6 +120,8 @@ export function packCells(lines: Line[], normalized: Map<string, Normalized>, im
     const importe = importeOf(l.id);
     const reasons: string[] = [];
     if (n?.estado === "no_cuadra") reasons.push("No cuadra");
+    // The invoice prints a discount but the amount charged does not take it off: worth asking the supplier.
+    if (n && n.estado !== "regalo" && n.estado !== "no_cuadra" && l.descuentoPct && l.descuentoPct > 0 && !n.descuento_pct) reasons.push("Dto. no aplicado");
     if (size && envases !== null && size.u !== "ud" && Math.abs(envases - Math.round(envases)) > 0.01) reasons.push("Envases con decimales");
     const cantidad = size ? total : l.cantidad;
     // Price per L, kg or unit (per unit bought when the pack size is unknown): with the discount, then without it.

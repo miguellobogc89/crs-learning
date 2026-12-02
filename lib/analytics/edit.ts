@@ -15,6 +15,12 @@ export function editedValues(typeKey: string, current: Record<string, unknown>, 
     if (!text) return { ok: false, error: "El nombre no puede quedar vacío" };
     if (text.length > 200) return { ok: false, error: "Máximo 200 caracteres" };
     next = text;
+  } else if (kind === "alias") {
+    // An alias is optional: left empty, the company reads by its legal name again.
+    const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+    if (text.length > 200) return { ok: false, error: "Máximo 200 caracteres" };
+    if (!text) { const { [field]: _removed, ...rest } = current; return { ok: true, values: rest }; }
+    next = text;
   } else if (kind === "boolean") {
     if (typeof value !== "boolean") return { ok: false, error: "Valor no válido" };
     next = value;

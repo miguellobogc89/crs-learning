@@ -56,7 +56,8 @@ function indexes(data: AnalyticsData) {
 }
 type Ix = ReturnType<typeof indexes>;
 
-const companyName = (r: Row | undefined) => r ? str(r.values.legal_name) ?? str(r.values.trade_name) ?? str(r.values.tax_identifier) ?? "Sin nombre" : null;
+/** How a company reads everywhere: its alias (trade name, «La Oveja Negra») when it has one, else its legal name. */
+const companyName = (r: Row | undefined) => r ? str(r.values.trade_name) ?? str(r.values.legal_name) ?? str(r.values.tax_identifier) ?? "Sin nombre" : null;
 const invoiceAmount = (inv: Row) => num(inv.values.total_amount) ?? num(inv.values.net_amount);
 const category = (inv: Row): CategoryKey => {
   const c = str(inv.values.expense_category);
@@ -363,8 +364,8 @@ const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice
  * Suministros carries the kWh of each bill; the Panel keeps the kWh chart. */
 export const TABLE_KEYS = ["facturas", "compras", "empresas", "suministros", "ventas"] as const;
 /** Edits allowed from Analítica (record type → fields). Anything else is changed in Tablas of the engine. */
-export const EDITABLE: Record<string, Record<string, "text" | "boolean" | "direction" | "category">> = {
-  company: { legal_name: "text", is_own_company: "boolean" },
+export const EDITABLE: Record<string, Record<string, "text" | "alias" | "boolean" | "direction" | "category">> = {
+  company: { legal_name: "text", trade_name: "alias", is_own_company: "boolean" },
   invoice: { direction: "direction", expense_category: "category" },
 };
 /** Plain fields of base records that can be corrected from Analítica (validated by the field's own type). */
@@ -580,7 +581,7 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         { key: "precio_ud", label: "Precio unitario con dto.", kind: "money", width: 160, hint: "Lo que costó de verdad un litro, kilo o unidad: sin IVA y con el descuento. Es el que se usa en las recetas." },
         { key: "importe", label: "Precio total S/I", kind: "money", width: 130, edit: { field: "line_total", type: "number" }, hint: "Lo pagado por esta compra, sin IVA y con el descuento." },
         { key: "importe_iva", label: "Precio total I/I", kind: "money", width: 130, edit: { field: "line_total_with_tax", type: "number" }, hint: "Lo pagado por esta compra, con IVA." },
-        { key: "revisar", label: "Revisar", filter: true, multi: true, width: 180, hint: "Por qué conviene mirar esta compra: no cuadra, envases con decimales (cantidad o tamaño mal leídos) o un precio por L/kg/ud muy distinto del habitual de ese producto." },
+        { key: "revisar", label: "Revisar", filter: true, multi: true, width: 180, hint: "Por qué conviene mirar esta compra: no cuadra, envases con decimales (cantidad o tamaño mal leídos), un precio por L/kg/ud muy distinto del habitual o un descuento de la factura que no se ha descontado del importe." },
         { key: "proveedor", label: "Proveedor", filter: true, width: 200 },
         ...([
           { key: "fecha", label: "Fecha", kind: "date", edit: { field: "source_ticket_date", type: "date" }, hint: "Fecha del ticket (o de la factura si no lo indica)." },
@@ -634,13 +635,15 @@ function buildBaseTable(data: AnalyticsData, key: string): Table {
         const issued = data.relations.invoice_issuer.filter(([company]) => company === c.id).map(([, inv]) => ix.byId.get(inv)).filter((x): x is Row => !!x);
         const received = data.relations.invoice_customer.filter(([company]) => company === c.id).map(([, inv]) => ix.byId.get(inv)).filter((x): x is Row => !!x);
         const gasto = issued.filter(i => !isIncome(i, ix)), venta = received.filter(i => isIncome(i, ix));
-        return { _id: c.id, _rev: c.revision ?? null, _type: "company", empresa: companyName(c), nif: str(c.values.tax_identifier), mia: truthy(c.values.is_own_company),
+        return { _id: c.id, _rev: c.revision ?? null, _type: "company", empresa: str(c.values.legal_name) ?? companyName(c), alias: str(c.values.trade_name), nif: str(c.values.tax_identifier), mia: truthy(c.values.is_own_company),
           facturas: issued.length + received.length, gasto: round(gasto.reduce((a, i) => a + (invoiceAmount(i) ?? 0), 0)),
           ingreso: round(venta.reduce((a, i) => a + (invoiceAmount(i) ?? 0), 0)),
           ultima: [...issued, ...received].map(i => str(i.values.issue_date)).filter(Boolean).sort().at(-1) ?? null };
       }).sort((a, b) => Number(b.mia) - Number(a.mia) || (b.gasto + b.ingreso) - (a.gasto + a.ingreso));
-      return { key: "empresas", label: "Empresas", title: "empresa", description: "Proveedores, clientes y tu propia empresa. Marca «Mi empresa» en la tuya: lo que facture contará como ingreso. El nombre se puede corregir.",
-        columns: [{ key: "empresa", label: "Empresa", edit: { field: "legal_name", type: "text" } }, { key: "nif", label: "NIF/CIF" },
+      return { key: "empresas", label: "Empresas", title: "empresa", description: "Proveedores, clientes y tu propia empresa. Marca «Mi empresa» en la tuya: lo que facture contará como ingreso. El nombre se puede corregir y darle un alias.",
+        columns: [{ key: "empresa", label: "Empresa", edit: { field: "legal_name", type: "text" } },
+          { key: "alias", label: "Alias (nombre comercial)", edit: { field: "trade_name", type: "text" }, hint: "El nombre con el que conocéis a la empresa («La Oveja Negra»). Si lo pones, es el que sale en el resto de tablas." },
+          { key: "nif", label: "NIF/CIF" },
           { key: "mia", label: "Mi empresa", kind: "boolean", filter: true, edit: { field: "is_own_company", type: "boolean" } },
           { key: "facturas", label: "Facturas", kind: "number" }, { key: "gasto", label: "Le has comprado", kind: "money" },
           { key: "ingreso", label: "Le has vendido", kind: "money" }, { key: "ultima", label: "Última factura", kind: "date" }], rows };

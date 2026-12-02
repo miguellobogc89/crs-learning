@@ -77,6 +77,9 @@ test('useful tables: readable columns, joined names, no relation tables, documen
  assert.equal(f1.documento,'FILE-1');assert.equal(f1._id,'i1');assert.equal(f1._type,'invoice');
  assert.equal(f.rows.find(r=>r.numero==='V1').tipo,'Ingreso');
  assert.equal(f.columns.find(c=>c.key==='tipo').edit.field,'direction');
+ const alias={...docs,companies:docs.companies.map(c=>c.values.legal_name==='Lácteos Norte SL'?{...c,values:{...c.values,trade_name:'Lácteos'}}:c)};
+ assert.equal(a.buildTable(alias,'facturas').rows.find(r=>r.numero==='F1').emisor,'Lácteos','the alias is the name shown');
+ assert.equal(a.buildTable(alias,'empresas').rows.find(r=>r.alias==='Lácteos').empresa,'Lácteos Norte SL','Empresas keeps the legal name');
  const v=a.buildTable(docs,'ventas');
  assert.deepEqual(v.rows.map(r=>r.numero),['V1'],'Ventas: only the invoices the business issued');
  assert.deepEqual(v.columns.map(c=>c.label),['Nº factura','Fecha emisión','Cliente','Base imponible','IVA (€)','Total','Documento']);
@@ -152,6 +155,8 @@ test('edits from Analítica: only a few fields, validated',()=>{
  assert.deepEqual(e.editedValues('company',{legal_name:'D?PLOCIA',tax_identifier:'B1'},'legal_name','  D’PLOCIA   HELADOS SL '),{ok:true,values:{legal_name:'D’PLOCIA HELADOS SL',tax_identifier:'B1'}});
  assert.equal(e.editedValues('company',{},'legal_name','  ').ok,false);
  assert.deepEqual(e.editedValues('company',{},'is_own_company',true).values,{is_own_company:true});
+ assert.deepEqual(e.editedValues('company',{legal_name:'CÁDIZ DESARROLLO PATRIMONIAL SL'},'trade_name',' La Oveja  Negra ').values,{legal_name:'CÁDIZ DESARROLLO PATRIMONIAL SL',trade_name:'La Oveja Negra'});
+ assert.deepEqual(e.editedValues('company',{legal_name:'X',trade_name:'Y'},'trade_name','').values,{legal_name:'X'},'an empty alias is removed');
  assert.equal(e.editedValues('company',{},'is_own_company','yes').ok,false);
  assert.equal(e.editedValues('invoice',{},'direction','emitida').values.direction,'emitida');
  assert.equal(e.editedValues('invoice',{},'direction','otra').ok,false);
@@ -296,6 +301,7 @@ test('productos comprados: total quantity with its unit first, packs and size af
   line('n2',{grupo:'nata',cantidad:6,precio:3.74,importe:22.44,envase:1,unidadEnvase:'L'}),
   line('n3',{grupo:'nata',cantidad:6,precio:7.5,importe:45,envase:1,unidadEnvase:'L'}),              // twice the usual price
   line('regalo',{grupo:'nata',cantidad:1,precio:0,importe:0,envase:1,unidadEnvase:'L'}),             // a free bottle
+  line('limon',{grupo:'limon',cantidad:5,precio:13.35,importe:66.75,descuentoPct:20,envase:1.25,unidadEnvase:'Kg'}), // 20 % printed, not taken off
  ];
  const n=rules.normalizeLines(lines);
  const p=pa.packCells(lines,n,id=>lines.find(l=>l.id===id).importe);
@@ -307,6 +313,7 @@ test('productos comprados: total quantity with its unit first, packs and size af
  assert.deepEqual(v('suelto'),[2,'ud',2,null,3,3,null],'no size: counted in units, not flagged');
  assert.deepEqual(['precio_unitario','dto_pct','precio_ud','revisar'].map(k=>p.get('regalo')[k]),[3.74,100,0,null],'a gift: usual price, 100 % off');
  assert.equal(p.get('n3').revisar,'Precio raro');assert.equal(p.get('n1').revisar,null);
+ assert.equal(p.get('limon').revisar,'Dto. no aplicado');assert.equal(p.get('saco').revisar,null,'a discount taken off is not flagged');
 });
 
 test('catálogo: lista de precios (producto, envase, precio unitario…); el descuento solo cuenta si es habitual', () => {
