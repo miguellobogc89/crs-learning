@@ -38,6 +38,8 @@ export type SwarmVariant = {
   streakPause?: { stops: number; hours: number };
   /** Cortos de ENJAMBRE: solo abre si Bitcoin también está en el tercio bajo de su rango de 24 h. */
   btcConfirm?: boolean;
+  /** Como mucho tantas posiciones abiertas (o pendientes) a la vez, en vez de 10. */
+  maxOpen?: number;
 };
 type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number };
@@ -212,7 +214,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
     for (const b of coins) {
-      if (pos.length + orders.length >= SLOTS) break;
+      if (pos.length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
       const i = idx.get(b)?.get(t);

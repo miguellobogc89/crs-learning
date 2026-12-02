@@ -101,6 +101,9 @@ export async function GET(req: Request) {
         ej("5x · solo si BTC está abajo", { btcConfirm: true }),
         ej("5x · máx. 3 por hora + pausa 24 h", { maxPerHour: 3, streakPause: { stops: 3, hours: 24 } }),
         ej("5x · los tres frenos", { maxPerHour: 3, streakPause: { stops: 3, hours: 24 }, btcConfirm: true }),
+        ej("5x · máx. 3 abiertos a la vez", { maxOpen: 3 }),
+        ej("5x · máx. 2 abiertos a la vez", { maxOpen: 2 }),
+        ej("3x · máx. 3 abiertos a la vez", { leverage: 3, maxOpen: 3 }),
         ej("ENJAMBRE 1x (tal cual)", { leverage: 1 }),
         ej("1x · los tres frenos", { leverage: 1, maxPerHour: 3, streakPause: { stops: 3, hours: 24 }, btcConfirm: true }),
       ]
