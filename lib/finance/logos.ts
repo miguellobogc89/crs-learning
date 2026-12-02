@@ -20,10 +20,10 @@ export async function domainsFor(keys: string[]): Promise<Map<string, string>> {
 export const txMerchant = (t: Pick<Tx, "description" | "counterparty">) => merchantKey(t.description, t.counterparty);
 
 /** Comercios revisados antes de esta fecha se vuelven a mirar (cambio de método: búsqueda de Brandfetch, 02/12/2026). */
-const RECHECK_BEFORE = new Date("2026-12-02T08:30:00Z");
+const RECHECK_BEFORE = new Date("2026-12-02T08:56:00Z");
 const BRANDFETCH = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID;
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-type Hit = { name?: string | null; domain?: string | null };
+type Hit = { name?: string | null; domain?: string | null; qualityScore?: number | null };
 
 /** Busca la marca en Brandfetch (por nombre). Lista vacía si no hay clave o falla. */
 async function brandSearch(name: string): Promise<Hit[]> {
@@ -36,18 +36,26 @@ async function brandSearch(name: string): Promise<Hit[]> {
   } catch { return []; }
 }
 
+// Palabras que no cambian la marca («Tripo AI» es Tripo; «Mercadona Online», Mercadona).
+const GENERIC = new Set(["ai", "app", "online", "shop", "store", "tienda", "sl", "sa", "slu", "es", "spain", "espana"]);
+const core = (s: string) => plain(s).split(" ").filter((w) => !GENERIC.has(w)).join("");
+// Dominios que valen sin más: genéricos y los de España. Uno de otro país (.mx, .se…) solo si la IA lo dijo.
+const OK_TLD = /\.(es|com|net|org|eu|io|ai|app|co)$/;
+const label = (d: string) => d.split(".")[0];
+
 /**
- * Elige la web de una marca entre los resultados de Brandfetch: la que dijo la IA si aparece; si no, la primera cuyo
- * nombre casa con el buscado (igual, o uno empieza por el otro), mejor si es .es. Si nada casa, la de la IA si estaba
- * segura; si no, ninguna.
+ * Elige la web de una marca entre los resultados de Brandfetch. Por orden: la que dijo la IA si aparece o es la misma
+ * marca (mercadona.es frente a mercadona.com: se queda la de la IA); si no, un resultado con el mismo nombre exacto
+ * (sin palabras genéricas), con datos fiables y dominio español o genérico, mejor .es; si no, la de la IA si estaba
+ * segura; si no, ninguna. Mejor sin logo que con el de otra empresa.
  */
 function pickDomain(name: string, hits: Hit[], aiDomain: string | null): string | null {
-  const q = plain(name);
+  const q = core(name);
   const clean = (d?: string | null) => (d ?? "").trim().toLowerCase().replace(/^www\./, "");
-  if (aiDomain && hits.some((h) => clean(h.domain) === aiDomain)) return aiDomain;
+  if (aiDomain && hits.some((h) => clean(h.domain) === aiDomain || label(clean(h.domain)) === label(aiDomain))) return aiDomain;
   const fits = hits.filter((h) => {
-    const n = plain(h.name ?? "");
-    return n.length >= 3 && DOMAIN.test(clean(h.domain)) && (n === q || q.startsWith(`${n} `) || n.startsWith(`${q} `) || q.replace(/ /g, "") === n.replace(/ /g, ""));
+    const d = clean(h.domain);
+    return q.length >= 3 && core(h.name ?? "") === q && DOMAIN.test(d) && OK_TLD.test(d) && (h.qualityScore ?? 0) >= 0.5;
   });
   const best = fits.find((h) => clean(h.domain).endsWith(".es")) ?? fits[0];
   return best ? clean(best.domain) : aiDomain;
@@ -79,6 +87,9 @@ async function resolveBatch(userId: string, limit: number) {
     const x = seen.get(k) ?? { n: 0, sample: `${t.description}${t.counterparty ? ` | ${t.counterparty}` : ""}`, category: t.category };
     x.n += 1;
     seen.set(k, x);
+    // Tu subcategoría también puede ser una marca («Cash Fresh» para cargos que el banco llama «Tomares»).
+    const sk = t.subcategory ? merchantKey(t.subcategory, null) : "";
+    if (sk.length >= 3) { const y = seen.get(sk) ?? { n: 0, sample: t.subcategory!, category: t.category }; y.n += 1; seen.set(sk, y); }
   }
   const done = new Set((await prisma.finance_merchant_logos.findMany({ where: { merchant_key: { in: [...seen.keys()] }, checked_at: { gte: RECHECK_BEFORE } }, select: { merchant_key: true } })).map((r) => r.merchant_key));
   const todo = [...seen.entries()].filter(([k]) => !done.has(k)).sort((a, b) => b[1].n - a[1].n);

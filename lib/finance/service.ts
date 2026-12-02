@@ -288,7 +288,8 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
   // Logo de cada comercio conocido (su web), si ya se ha resuelto.
   // Un pago rechazado (0 €) trae como contraparte al propio titular: su comercio sale del concepto.
   const merchantOf = (t: (typeof rows)[number]) => (Math.abs(t.amount) < 0.005 ? merchantKey(t.description, null) : merchantKey(t.description, t.counterparty));
-  const logos = await domainsFor(rows.map(merchantOf));
+  const subOf = (t: (typeof rows)[number]) => (t.subcategory ? merchantKey(t.subcategory, null) : "");
+  const logos = await domainsFor([...rows.map(merchantOf), ...rows.map(subOf)]);
   const plannedTitles = new Map(ctx.forecastItems.map((i) => [i.id, i.title]));
   // Devoluciones ligadas a un gasto: en el gasto, lo que te devolvieron; en la devolución, de qué gasto es.
   const label = (t: Tx) => t.alias?.trim() || t.counterparty || t.description;
@@ -334,7 +335,8 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
         refunds: refundsOf.get(t.id) ?? [],
         refundOfTitle: t.refundOf ? (byId.get(t.refundOf) ? label(byId.get(t.refundOf) as Tx) : "un gasto") : null,
-        logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logos.get(merchantOf(t)) ?? null,
+        // Si el concepto no dice la marca, la de tu subcategoría («Cash Fresh»).
+        logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logos.get(merchantOf(t)) ?? logos.get(subOf(t)) ?? null,
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,
       };
     }),
@@ -808,12 +810,18 @@ export async function planView(userId: string) {
   const repeatDomains = await domainsFor([...pend.items, ...nxt.items, ...pend.cancelled, ...nxt.cancelled].map(keyOf));
   const withLogo = <T extends object>(i: T) => ({ ...i, logo: repeatDomains.get(keyOf(i)) ?? null });
   const lineLogo: Record<string, string> = {};
+  // Una subcategoría con nombre de marca (la pusiste tú: «Mercadona», «Cash Fresh») manda sobre los textos del banco.
+  const subNames = [...lineMerchants.keys()].map((k) => k.split("/").slice(1).join("/")).filter((x) => x && x !== "*");
+  const subDomains = await domainsFor(subNames.map((x) => merchantKey(x, null)));
   // Por marca, no por texto del cargo: «Mercadona Parque Airesur» y «Mercadona Online» son la misma web. Logo si todos
   // los comercios conocidos de la línea son la misma marca y los desconocidos no son mayoría; si hay mezcla, icono.
   for (const [k, s] of lineMerchants) {
     const doms = [...s].map((m) => lineDomains.get(m));
     const known = doms.filter((d): d is string => !!d);
     if (new Set(known).size === 1 && known.length >= doms.length - known.length) lineLogo[k] = known[0];
+    const sub = k.split("/").slice(1).join("/");
+    const own = sub && sub !== "*" ? subDomains.get(merchantKey(sub, null)) : undefined;
+    if (own) lineLogo[k] = own;
   }
   return {
     lineLogo,
