@@ -1,0 +1,64 @@
+// lib/app/daily-jobs.ts
+// Tareas diarias (las de vercel.json) lanzadas desde el aviso de cada 5 minutos de GitHub, sin depender de los
+// crons de Vercel. Cada una se lanza una vez al día a partir de su hora (UTC, igual que en vercel.json); si falla,
+// se reintenta en los siguientes avisos (hasta 3 veces). Se llaman a sí mismas en producción con CRON_SECRET.
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+type Job = { name: string; path: string; at: string; weekdays?: boolean };
+export const DAILY_JOBS: Job[] = [
+  { name: "finanzas", path: "/api/finance/cron", at: "05:37" },
+  { name: "licitaciones", path: "/api/tenders/cron", at: "06:17" },
+  { name: "enjambres-lab", path: "/api/trading/lab/swarm?desde=2026-11-18", at: "06:23" },
+  { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
+  { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
+];
+
+let ensured = false;
+async function ensure() {
+  if (ensured) return;
+  await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS app_job_runs (name text PRIMARY KEY, last_day date, attempts int NOT NULL DEFAULT 0, last_status text, last_at timestamptz)`;
+  ensured = true;
+}
+
+function due(job: Job, now: Date) {
+  const day = now.getUTCDay();
+  if (job.weekdays && (day === 0 || day === 6)) return false;
+  const [h, m] = job.at.split(":").map(Number);
+  return now.getUTCHours() * 60 + now.getUTCMinutes() >= h * 60 + m;
+}
+
+/** Lanza las tareas que tocan hoy y no se han hecho. Devuelve cuáles ha lanzado y cómo han ido. */
+export async function runDueDailyJobs(): Promise<{ name: string; status: string }[]> {
+  const secret = process.env.CRON_SECRET;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (!secret || !host) return [];
+  await ensure();
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const out: { name: string; status: string }[] = [];
+  await Promise.all(
+    DAILY_JOBS.filter((j) => due(j, now)).map(async (job) => {
+      // Reserva: solo un aviso la lanza (hoy aún no hecha, o falló y quedan intentos).
+      const claimed = await prisma.$queryRaw<{ name: string }[]>`
+        INSERT INTO app_job_runs (name, last_day, attempts, last_status, last_at) VALUES (${job.name}, ${today}::date, 1, 'lanzada', now())
+        ON CONFLICT (name) DO UPDATE SET
+          attempts = CASE WHEN app_job_runs.last_day = ${today}::date THEN app_job_runs.attempts + 1 ELSE 1 END,
+          last_day = ${today}::date, last_status = 'lanzada', last_at = now()
+        WHERE app_job_runs.last_day IS NULL OR app_job_runs.last_day < ${today}::date
+           OR (app_job_runs.last_status LIKE 'error%' AND app_job_runs.attempts < 3 AND app_job_runs.last_at < now() - interval '4 minutes')
+        RETURNING name`;
+      if (!claimed.length) return;
+      let status: string;
+      try {
+        const res = await fetch(`https://${host}${job.path}`, { headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(270_000) });
+        status = res.ok ? `ok ${res.status}` : `error ${res.status}`;
+      } catch (e) {
+        status = `error ${e instanceof Error ? e.message.slice(0, 120) : "fallo"}`;
+      }
+      await prisma.$executeRaw`UPDATE app_job_runs SET last_status = ${status}, last_at = now() WHERE name = ${job.name}`;
+      out.push({ name: job.name, status });
+    }),
+  );
+  return out;
+}

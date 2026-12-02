@@ -1,3 +1,4 @@
+import { runDueDailyJobs } from "@/lib/app/daily-jobs";
 import { after, NextResponse } from "next/server";
 import { isOfficialDeployment } from "@/lib/app/official";
 import { kamikazeTick } from "@/lib/trading/kamikaze/engine";
@@ -22,6 +23,8 @@ export async function GET() {
   if (official) {
     after(() => kamikazeTick().then(() => undefined).catch((e) => console.error("[trading] kamikazes (vigilante)", e)));
     after(() => maybeRunAgents().then(() => undefined).catch((e) => console.error("[trading] agentes (vigilante)", e)));
+    // Y las tareas diarias (Finanzas, simulación de enjambres, cierre de Trading…) que tocan y no se han hecho.
+    after(() => runDueDailyJobs().then((r) => r.length && console.log("[tareas diarias]", r)).catch((e) => console.error("[tareas diarias]", e)));
   }
   try {
     const { problems } = await syncHealth();
