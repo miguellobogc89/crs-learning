@@ -330,7 +330,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
             <li key={g.id}>
               <button type="button" onClick={(e) => toggle(g.id, e.currentTarget)} aria-expanded={isOpen}
                 className="flex w-full scroll-mt-16 items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
-                <CategoryIcon category={g.categories[0]} />
+                <CategoryIcon category={g.categories[0]} outline />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 truncate text-[15px] font-semibold text-slate-900">{dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}{g.name}</span>
                   <span className="block truncate text-xs text-slate-500">
