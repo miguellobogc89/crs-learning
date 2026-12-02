@@ -298,6 +298,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
   const extrasNow = mode === "now" && section?.kind !== "committed" ? Object.values(plan.totals?.extrasNow ?? {}).reduce((t, x) => t + x, 0) : 0;
   // Los hijos, un poco a la derecha del padre (en Inicio) para que se vea que cuelgan de él.
   const ind = section ? "pl-3" : "ml-12";
+  const committedSec = section?.kind === "committed";
 
   return (
     <div className="pb-2">
@@ -335,16 +336,18 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
                   <span className="block truncate text-xs text-slate-500">
                     {mode === "prev" ? "Ciclo cerrado" : mode === "next" ? countText(count)
                       : onlyPending ? <span className="text-blue-700">Pendiente de cobrar</span>
+                      // Comprometido (domiciliado): sin ritmos. Cerrado, nada; con algo por cobrar, lo pendiente.
+                      : committedSec ? (pendingSum > 0 ? <span className="amount text-blue-700">Pendiente {eur(pendingSum, 0)}</span> : null)
                       : <>{text}{pendingSum > 0 && <span className="text-blue-700"> · {eur(pendingSum, 0)} previsto</span>}</>}
                     {gone.length > 0 && <span className="amount text-emerald-700"> · {goneText(gone)}</span>}
                   </span>
                 </span>
                 {/* Este mes la cifra hace de semáforo: rojo si te has pasado, ámbar si vas rápido, neutro si vas bien. */}
                 <span className="shrink-0 text-right">
-                  <b className={`amount block text-[15px] font-semibold tabular-nums ${mode !== "now" || dot ? "text-slate-900" : onlyPending ? "text-blue-700" : pace === "pasado" ? "text-rose-700" : pace === "alto" ? "text-amber-700" : "text-slate-900"}`}>
+                  <b className={`amount block text-[15px] font-semibold tabular-nums ${mode !== "now" || dot || (committedSec && !onlyPending) ? "text-slate-900" : onlyPending ? "text-blue-700" : pace === "pasado" ? "text-rose-700" : pace === "alto" ? "text-amber-700" : "text-slate-900"}`}>
                     {eur(mode === "next" ? committed : mode === "prev" ? spentPrev : onlyPending && !evSum ? pendingSum : s.now + evSum, 0)}
                   </b>
-                  <span className="amount block text-[11px] tabular-nums text-slate-500">{g.goal !== null ? `de ${eur(g.goal, 0)}` : mode === "now" && avgMonth > 0 ? `~${eur(avgMonth, 0)} al mes` : ""}</span>
+                  <span className="amount block text-[11px] tabular-nums text-slate-500">{committedSec ? "" : g.goal !== null ? `de ${eur(g.goal, 0)}` : mode === "now" && avgMonth > 0 ? `~${eur(avgMonth, 0)} al mes` : ""}</span>
                 </span>
                 {section && <ChevronDown className={`h-4 w-4 shrink-0 text-slate-300 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />}
               </button>
