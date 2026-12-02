@@ -15,7 +15,7 @@ import { ErrorNote } from "@/components/trading/ui";
 import { SkeletonList } from "@/components/trading/skeletons";
 import { useFinance } from "./api";
 import { MerchantLogo } from "./merchant-logo";
-import { CategoryIcon } from "./category-icon";
+import { CategoryIcon, ICON_STYLE } from "./category-icon";
 import { AddExpenseSheet, type Planned } from "./planned";
 
 type Plan = {
@@ -75,7 +75,7 @@ function EventRow({ e, onOpen, big = false }: { e: EventLine; onOpen?: () => voi
     <li>
       <button type="button" onClick={onOpen} className={`flex w-full items-center gap-3 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500 ${big ? "py-3.5" : "py-2.5"}`}>
         <span className="relative">
-          <CategoryIcon category={e.category} />
+          <CategoryIcon category={e.category} variant={ICON_STYLE.child} />
           <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>
         </span>
         <span className="min-w-0 flex-1">
@@ -177,7 +177,7 @@ function LineRow({ l, mode, onOpen, logo }: { l: Line; mode: Mode; onOpen: () =>
     <li>
       {active && (
         <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-2.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
-          <MerchantLogo domain={logo} category={l.cat} />
+          <MerchantLogo domain={logo} category={l.cat} variant={ICON_STYLE.child} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-slate-800">{l.label}</span>
             {mode === "next" ? <span className="block truncate text-xs text-slate-500">{countText(l.count)}</span>
@@ -227,7 +227,7 @@ function LooseRow({ l, mode, onOpen, muted = false, dot, logo }: { l: Line; mode
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
-        <span className={muted ? "opacity-60 grayscale" : ""}><MerchantLogo domain={muted ? null : logo} category={l.cat} /></span>
+        <span className={muted ? "opacity-60 grayscale" : ""}><MerchantLogo domain={muted ? null : logo} category={l.cat} variant={ICON_STYLE.child} /></span>
         <span className="min-w-0 flex-1">
           <span className={`flex items-center gap-2 truncate text-[15px] font-semibold ${muted ? "text-slate-500" : "text-slate-900"}`}>{dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}{l.label}</span>
           <span className={`block truncate text-xs ${l.pending > 0 && mode === "now" ? "text-blue-700" : "text-slate-500"}`}>
@@ -330,7 +330,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
             <li key={g.id}>
               <button type="button" onClick={(e) => toggle(g.id, e.currentTarget)} aria-expanded={isOpen}
                 className="flex w-full scroll-mt-16 items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">
-                <CategoryIcon category={g.categories[0]} outline />
+                <CategoryIcon category={g.categories[0]} variant={ICON_STYLE.parent} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 truncate text-[15px] font-semibold text-slate-900">{dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}{g.name}</span>
                   <span className="block truncate text-xs text-slate-500">
