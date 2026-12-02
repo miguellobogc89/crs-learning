@@ -3,7 +3,7 @@
 import { CategoryIcon, ICON_STYLE, ICON_STYLES, type IconStyle } from "./category-icon";
 import { categoryLabel } from "@/lib/finance/categories";
 
-const NAMES: Record<IconStyle, string> = { solid: "Macizo", ring: "Borde con degradado", duo: "Dos tonos, sin borde" };
+const NAMES: Record<IconStyle, string> = { solid: "Macizo", ring: "Borde con degradado", duo: "Dos tonos, sin borde", glossy: "Cuadrado con volumen" };
 const SAMPLE = ["alimentacion", "restaurantes", "vivienda", "transporte", "ocio", "suscripciones"];
 
 /** Biblioteca de estilos de icono: cada estilo con varias categorías, y qué usa hoy cada sitio de Inicio. */

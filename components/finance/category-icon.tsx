@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { categoryHex } from "@/lib/finance/categories";
 
-type Icon = ComponentType<{ size?: number | string; color?: string; weight?: "fill" | "duotone"; className?: string; style?: CSSProperties }>;
+type Icon = ComponentType<{ size?: number | string; color?: string; weight?: "fill" | "duotone" | "regular"; className?: string; style?: CSSProperties }>;
 const ICONS: Record<string, Icon> = {
   vivienda: House, comunidad: Buildings, seguro_hogar: ShieldCheck, mantenimiento_hogar: Toolbox, limpieza_hogar: Broom, muebles_decoracion: Armchair,
   luz: Lightbulb, gas: Flame, agua: Drop, internet_fijo: WifiHigh, movil: DeviceMobile, suministros: Plug,
@@ -37,11 +37,13 @@ export const categoryIconOf = (key: string): Icon => ICONS[key] ?? Tag;
  * - «solid»: cuadrado del color de la categoría y dibujo blanco relleno (el de siempre).
  * - «ring»: sin fondo de color, borde fino con degradado de su color, sombra leve y dibujo en dos tonos.
  * - «duo»: sin fondo ni borde, solo el dibujo en dos tonos de su color.
+ * - «glossy»: cuadrado con degradado de su color (más claro arriba), volumen (luz arriba, sombra fuera) y el dibujo
+ *   blanco con una sombra suave debajo; del mismo tamaño y forma que los logos de las tiendas.
  */
-export type IconStyle = "solid" | "ring" | "duo";
-export const ICON_STYLES: IconStyle[] = ["solid", "ring", "duo"];
+export type IconStyle = "solid" | "ring" | "duo" | "glossy";
+export const ICON_STYLES: IconStyle[] = ["solid", "ring", "duo", "glossy"];
 /** Qué estilo usa cada sitio de Inicio. Cambiar aquí para probar otra combinación. */
-export const ICON_STYLE: { parent: IconStyle; child: IconStyle } = { parent: "ring", child: "duo" };
+export const ICON_STYLE: { parent: IconStyle; child: IconStyle } = { parent: "ring", child: "glossy" };
 
 export function CategoryIcon({ category, size = "md", variant = "solid" }: { category: string; size?: "md" | "lg"; variant?: IconStyle }) {
   const Icon = categoryIconOf(category);
@@ -51,6 +53,12 @@ export function CategoryIcon({ category, size = "md", variant = "solid" }: { cat
     <span className={`flex shrink-0 items-center justify-center border-[1.5px] border-transparent ${box}`}
       style={{ background: `linear-gradient(#fff, #fff) padding-box, linear-gradient(150deg, ${hex}, ${hex}66 55%, ${hex}) border-box`, boxShadow: `0 2px 6px -2px ${hex}55, inset 0 -3px 6px -3px ${hex}40` }} aria-hidden="true">
       <Icon size={size === "lg" ? 24 : 20} color={hex} weight="duotone" />
+    </span>
+  );
+  if (variant === "glossy") return (
+    <span className={`flex shrink-0 items-center justify-center ${box}`}
+      style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${hex} 62%, #fff), ${hex})`, boxShadow: `0 3px 8px -3px ${hex}99, inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -2px 4px rgba(0,0,0,0.08)` }} aria-hidden="true">
+      <Icon size={size === "lg" ? 24 : 20} color="#ffffff" weight="regular" style={{ filter: "drop-shadow(0 1.5px 1.5px rgba(0,0,0,0.22))" }} />
     </span>
   );
   if (variant === "duo") return (
