@@ -10,6 +10,30 @@
 import "server-only";
 import { financeContext } from "./service";
 
+/**
+ * Salarios en España, 2024 (INE, «Decil de salarios del empleo principal», EPA): límites de cada decil en bruto
+ * mensual, con las pagas extra prorrateadas (anual / 12): 1.068,9 · 1.392,7 · 1.582,2 · 1.780,1 · 2.001,4 (mediana) ·
+ * 2.265,4 · 2.659,8 · 3.199,8 · 4.056,7. Lo que vemos en el banco es neto, así que se pasan a neto con una retención
+ * aproximada (Seguridad Social + IRPF de una persona sin hijos, más alta cuanto más se cobra). Es una aproximación.
+ */
+const NET_DECILES = [
+  [1068.9, 0.93], [1392.7, 0.9], [1582.2, 0.88], [1780.1, 0.86], [2001.4, 0.84], [2265.4, 0.82], [2659.8, 0.8], [3199.8, 0.77], [4056.7, 0.73],
+].map(([gross, k]) => gross * k);
+/** «Estás entre el X % mejor pagado»: el tramo superior (10, 20, 30… %) en el que cae un neto mensual. */
+const topShare = (net: number) => { const above = NET_DECILES.filter((t) => net > t).length; return 100 - above * 10; };
+
+/**
+ * Sueldo base y extras: la base es lo habitual (la mediana de lo que entra cada mes); un mes con bastante más (+25 %)
+ * lleva extra. El ingreso de referencia es el de un año repartido en 12 (como hace el INE).
+ */
+function incomeShape(incomes: number[]) {
+  const sorted = [...incomes].sort((a, b) => a - b);
+  const base = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0;
+  const extras = incomes.filter((x) => base > 0 && x > base * 1.25).map((x) => x - base);
+  const monthly = incomes.length ? incomes.reduce((t, x) => t + x, 0) / incomes.length : 0;
+  return { base, extraMonths: extras.length, extraAvg: extras.length ? extras.reduce((t, x) => t + x, 0) / extras.length : 0, monthly };
+}
+
 const round = (n: number) => Math.round(n);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 const avg = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : 0);
@@ -34,8 +58,12 @@ export async function diagnose(userId: string) {
   const n = months.length;
   if (!n) return { months: 0, areas: [] as Area[], overall: null, facts: null };
   const catAvg = (key: string) => avg(months.map((m) => m.byCategory.find((c) => c.category === key)?.amount ?? 0));
-  const incomes = months.map((m) => m.income + m.gifts);
-  const income = avg(incomes);
+  // Para el sueldo, el último año (12 meses) si lo hay: así entran todas las pagas extra.
+  const yearMonths = ctx.history.slice(0, 12).filter((h) => h.count > 0);
+  const shape = incomeShape(yearMonths.map((m) => m.income + m.gifts));
+  const top = topShare(shape.monthly);
+  // Ingreso de referencia para los porcentajes: el del año repartido en 12 (con extras), como el INE.
+  const income = shape.monthly;
   const expenses = avg(months.map((m) => m.expenses));
   const fixed = avg(months.map((m) => m.fixedExpenses));
   const variable = avg(months.map((m) => m.variableExpenses));
@@ -48,16 +76,18 @@ export async function diagnose(userId: string) {
   const negative = nets.filter((x) => x < 0).length;
   const saved = avg(months.map((m) => m.savedToInvestments));
   const rate = pct(surplus, income);
-  const sd = Math.sqrt(avg(incomes.map((x) => (x - income) ** 2)));
-  const cv = income > 0 ? sd / income : 1;
   const cushion = ctx.liquidity !== null && expenses > 0 ? ctx.liquidity / expenses : null;
 
   const areas: Area[] = [
     {
+      // No se castiga que varíe: se mira cuánto cobras frente a los salarios de España, y se reconocen base y extras.
       key: "ingresos", title: "Ingresos",
-      score: income <= 0 ? null : grade(cv, [[cv < 0.05, 10], [cv < 0.15, 8], [cv < 0.3, 6], [cv < 0.5, 4]], 2),
-      detail: income <= 0 ? "No vemos ingresos en tus cuentas." : `Cobras de media ${round(income)} € al mes${cv < 0.15 ? ", muy estable" : cv < 0.3 ? ", con algo de variación" : ", con bastante variación de un mes a otro"}.`,
-      reference: "Cuanto más estable, más fácil planificar.",
+      score: shape.monthly <= 0 ? null : grade(top, [[top <= 10, 10], [top <= 20, 9], [top <= 30, 8], [top <= 50, 7], [top <= 70, 5], [top <= 90, 4]], 3),
+      detail: shape.monthly <= 0 ? "No vemos ingresos en tus cuentas."
+        : `${top <= 50 ? `Estás entre el ${top} % mejor pagado de España` : `Cobras menos que el ${100 - top} % de los asalariados en España`}. ${shape.extraMonths
+          ? `Tu base ronda los ${round(shape.base)} € y ${shape.extraMonths} de tus últimos ${yearMonths.length} meses llevaron extra (unos ${round(shape.extraAvg)} € de media); repartido en el año, ${round(shape.monthly)} € al mes.`
+          : `Cobras unos ${round(shape.monthly)} € al mes.`}`,
+      reference: "Comparado con los salarios de España (INE, 2024), pasados a neto de forma aproximada.",
     },
     {
       key: "vivienda", title: "Vivienda",
