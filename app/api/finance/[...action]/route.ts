@@ -203,7 +203,7 @@ export async function POST(req: Request, route: RouteContext) {
       return ok(await undoSimilar(uid, undo));
     }
     if (action === "logos/resolve") {
-      // Logos de comercios: la IA traduce los comercios aún no mirados a la web de su marca (se guarda para todos).
+      // Logos de comercios: la IA dice la marca de los aún no mirados y Brandfetch confirma su web (se guarda para todos).
       return ok(await resolveLogos(uid));
     }
     if (action === "transaction/refund") {

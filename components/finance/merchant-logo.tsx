@@ -32,7 +32,7 @@ export function useResolveLogos() {
     if (asked) return;
     asked = true;
     void (async () => {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 12; i++) {
         const r = await fapi<{ resolved: number; pending: number }>("logos/resolve", {}).catch(() => null);
         if (!r) return;
         if (r.resolved > 0) refreshFinance();
