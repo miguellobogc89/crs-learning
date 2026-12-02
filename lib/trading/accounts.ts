@@ -521,7 +521,12 @@ async function closeWith(
   a.cash += delta;
 }
 
-export async function closePosition(workspaceId: string, positionId: string, agent = "", reason = "manual") {
+/**
+ * Cierra una posición virtual. `at`: precio de una orden que habría estado puesta en el exchange (stop u objetivo).
+ * Sin él, se cierra al último precio conocido. Con él se simula lo que hace un exchange real: el stop salta en su
+ * precio (más el deslizamiento del modelo de costes), no en el precio de la siguiente revisión.
+ */
+export async function closePosition(workspaceId: string, positionId: string, agent = "", reason = "manual", at?: number) {
   if (!/^[0-9a-f-]{36}$/i.test(positionId)) throw new Error("Posición no válida");
   const a = await ensureAccount(workspaceId, agent);
   const p = await prisma.trading_positions.findFirst({ where: { id: positionId, account_id: a.id } });
@@ -534,6 +539,10 @@ export async function closePosition(workspaceId: string, positionId: string, age
     return { status: "cancelada" };
   }
   if (p.status !== "abierta") throw new Error("La posición ya está cerrada");
+  if (at !== undefined && Number.isFinite(at) && at > 0) {
+    await closeWith(a, p, at, new Date(), reason);
+    return { status: "cerrada" };
+  }
   const last = (await latestCloses([p.instrument_id])).get(p.instrument_id);
   if (!last) throw new Error("No hay precio para cerrar");
   await closeWith(a, p, last.close, last.day, reason);

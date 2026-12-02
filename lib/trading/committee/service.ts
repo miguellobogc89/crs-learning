@@ -1,6 +1,7 @@
 // lib/trading/committee/service.ts
 // El coordinador en marcha: reúne los datos, consulta a la IA, aplica las reglas duras,
 // guarda todo (para auditar y medir) y deja ejecutar las propuestas en la cartera virtual.
+import { cryptoAttackNow } from "../crypto-phase";
 import "server-only";
 import type { trading_proposals } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -310,9 +311,13 @@ async function executeAgentRun(workspaceId: string, runId: string, agent: string
   const nowIds = await prisma.market_instruments.findMany({ where: { symbol: { in: list.filter((p) => buyNow.get(p.id)).map((p) => p.symbol) } }, select: { id: true, symbol: true } });
   await ensureFreshLive(nowIds.map((i) => i.id)).catch(() => undefined);
   const prices = await latestCloses(nowIds.map((i) => i.id));
+  // Compras de cripto solo con el mercado cripto en ataque (como CAMALEÓN y los kamikazes).
+  const cryptoAttack = list.some((p) => p.action === "comprar" && p.market === "crypto") ? await cryptoAttackNow().catch(() => null) : true;
   for (const p of list) {
     if (p.action === "vigilar" || (p.action === "mantener" && !p.stop)) continue;
     try {
+      if (p.action === "comprar" && p.market === "crypto" && cryptoAttack !== true)
+        throw new Error(cryptoAttack === false ? "Mercado cripto en defensa: no se compra cripto hasta que pase a ataque" : "Sin datos de la fase del mercado cripto: no se compra");
       let execution: "now" | "next_open" = "next_open";
       if (buyNow.get(p.id)) {
         const id = nowIds.find((i) => i.symbol === p.symbol)?.id;

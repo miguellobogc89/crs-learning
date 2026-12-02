@@ -8,6 +8,7 @@
 // Sin rondas ni metas: una fila de estado por agente (trading_kamikaze_rounds, número 1) guarda la pausa
 // tras una pérdida y la última nota.
 // Opera en su cartera virtual de siempre (accounts.ts): mismas órdenes, mismos costes.
+import { cryptoAttackNow } from "../crypto-phase";
 import "server-only";
 import { Prisma, type trading_kamikaze_rounds } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -158,7 +159,8 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
         if (inst) await setLive(inst.id, price);
         const hit = exitNow({ stop: pos.stop, target: pos.target }, price);
         if (hit) {
-          await closePosition(WS, pos.id, def.key, hit === "stop" ? "stop" : "objetivo");
+          // Como en un exchange con la orden puesta: el stop sale en el stop y el objetivo en el objetivo.
+          await closePosition(WS, pos.id, def.key, hit === "stop" ? "stop" : "objetivo", hit === "stop" ? pos.stop : pos.target);
           const lost = price - (pos.entryPrice ?? price) < 0;
           row = await prisma.trading_kamikaze_rounds.update({
             where: { id: row.id },
@@ -212,6 +214,13 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
       if (force !== def.key && row.cooldown_until && row.cooldown_until.getTime() > Date.now()) {
         const until = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(row.cooldown_until);
         await note(`En pausa tras una pérdida hasta las ${until}`);
+        return;
+      }
+      // Agentes de compra: solo con el mercado en ataque, como CAMALEÓN. En defensa, comprar es remar a contracorriente
+      // (los datos de noviembre lo confirman). Lo abierto se sigue vigilando arriba con su stop y su objetivo.
+      const attack = await cryptoAttackNow();
+      if (attack !== true) {
+        await note(attack === false ? "Mercado en defensa: no compra (espera a que pase a ataque)" : "Sin datos de la fase del mercado: no compra");
         return;
       }
       // Una idea solo se toma una vez, y nunca dos operaciones en la misma moneda.
@@ -276,7 +285,8 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     const inst = await prisma.market_instruments.findUnique({ where: { symbol: pos.symbol }, select: { id: true } });
     if (inst) await setLive(inst.id, price);
     if (price >= pos.stop) {
-      await closePosition(WS, pos.id, def.key, "stop");
+      // La copia real tiene su stop puesto en Kraken: sale en el stop, no en el precio de esta revisión.
+      await closePosition(WS, pos.id, def.key, "stop", pos.stop);
       actions.push(`${pos.symbol}: stop`);
       continue;
     }
