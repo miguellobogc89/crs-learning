@@ -11,12 +11,12 @@ export const logoUrl = (domain: string) => BRANDFETCH
   ? `https://cdn.brandfetch.io/${encodeURIComponent(domain)}/w/128/h/128/icon?c=${BRANDFETCH}`
   : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 
-export function MerchantLogo({ domain, category, variant }: { domain?: string | null; category: string; variant?: IconStyle }) {
+export function MerchantLogo({ domain, category, variant, size = "md" }: { domain?: string | null; category: string; variant?: IconStyle; size?: "sm" | "md" }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [domain]);
-  if (!domain || broken) return <CategoryIcon category={category} variant={variant} />;
+  if (!domain || broken) return <CategoryIcon category={category} variant={variant} size={size} />;
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[11px] bg-white ring-1 ring-slate-200" aria-hidden="true">
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden bg-white ring-1 ring-slate-200 ${size === "sm" ? "h-8 w-8 rounded-[10px]" : "h-9 w-9 rounded-[11px]"}`} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logoUrl(domain)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)}
         className={BRANDFETCH ? "h-full w-full object-cover" : "h-6 w-6 object-contain"} />
