@@ -1081,3 +1081,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .finance-arc-fill, .finance-arc-in { animation: none; stroke-dasharray: none; }
 }
+
+/* «Descubrir mi plan»: cada mensaje entra subiendo, se queda y sale hacia arriba (lo que dura cada uno). */
+@keyframes finance-msg { 0% { opacity: 0; transform: translateY(10px); } 14% { opacity: 1; transform: none; } 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes finance-msg-stay { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.finance-msg { animation: finance-msg 1500ms ease-in-out both; }
+.finance-msg-stay { animation: finance-msg-stay 300ms ease-out both; }
+@keyframes finance-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.finance-rise { animation: finance-rise 400ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .finance-msg, .finance-msg-stay, .finance-rise { animation: none; } }
