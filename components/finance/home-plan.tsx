@@ -119,7 +119,7 @@ const sumCats = (r: Record<string, number> | undefined, cats: string[]) => cats.
 
 type Cancel = { key: string; title: string; amount: number; category: string; subcategory?: string | null };
 /** Una línea del desplegable: una categoría (grupos de varias) o una subcategoría (grupos de una; «Otros» lo que no tiene). */
-type Line = { key: string; cat: string; sub?: string; label: string; now: number; prev: number | null; pending: number; committed: number; count: number; gone: Cancel[] };
+type Line = { key: string; cat: string; sub?: string; label: string; now: number; prev: number | null; pending: number; committed: number; count: number; gone: Cancel[]; stat?: { n: number; last: string } };
 /** En la URL de la hoja, «Otros» (sin subcategoría). */
 export const OTROS_SUB = "__otros";
 const norm = (s?: string | null) => (s ?? "").trim();
@@ -155,7 +155,7 @@ function linesOf(plan: Plan, cats: string[], mode: Mode, split = true): Line[] {
     const now = u.sub === undefined ? val(cur, u.cat) : cur?.subAtDay?.[subKey(u.cat, u.sub)] ?? 0;
     const prev = !last ? null : u.sub === undefined ? val(last, u.cat) : last.subAtDay?.[subKey(u.cat, u.sub)] ?? 0;
     return {
-      key: `${u.cat}/${u.sub ?? "*"}`, cat: u.cat, sub: u.sub,
+      key: `${u.cat}/${u.sub ?? "*"}`, cat: u.cat, sub: u.sub, stat: cur?.lines?.[`${u.cat}/${u.sub ?? "*"}`],
       label: u.sub === undefined ? categoryLabel(u.cat) : u.sub || "Otros",
       now, prev, pending: mode === "now" ? sum : 0, committed: mode === "next" ? sum : 0, count: mine.length, gone: gone.filter(m),
     };
@@ -165,13 +165,16 @@ function linesOf(plan: Plan, cats: string[], mode: Mode, split = true): Line[] {
     .sort((a, b) => (mode === "next" ? b.committed - a.committed : b.now + b.pending - (a.now + a.pending)));
 }
 
+/** Debajo de cada línea, sin comparar con otros meses: un cargo, su fecha; varios, cuántos. */
+const statText = (l: Line) => !l.stat ? "" : l.stat.n === 1
+  ? `Cobrado el ${new Date(`${l.stat.last}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}`
+  : `${l.stat.n} movimientos`;
 const countText = (n: number) => (n ? `${n} ${n === 1 ? "gasto comprometido" : "gastos comprometidos"}` : "Nada comprometido todavía");
 const goneText = (gone: Cancel[]) => `${gone.length === 1 ? "1 cancelado" : `${gone.length} cancelados`}, −${eur(gone.reduce((t, c) => t + c.amount, 0), 2)}`;
 
 /** Una línea del desplegable y, debajo, lo cancelado de esa línea (gris, tachado, el ahorro en verde). */
 function LineRow({ l, mode, onOpen, logo }: { l: Line; mode: Mode; onOpen: () => void; logo?: string }) {
   const active = mode === "next" ? l.count > 0 : l.now > 0 || l.pending > 0;
-  const d = mode !== "next" && l.prev !== null ? deviationOf(l.now, l.prev) : null;
   const blue = mode === "now" && l.now <= 0 && l.pending > 0;
   return (
     <li>
@@ -186,11 +189,7 @@ function LineRow({ l, mode, onOpen, logo }: { l: Line; mode: Mode; onOpen: () =>
                   <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {l.now > 0 ? `${eur(l.pending, 2)} previsto` : "Previsto, sin cobrar"}
                 </span>
-              ) : d && (
-                <span className={`block truncate text-xs ${d.state === "estable" ? "text-slate-500" : d.state === "mejor" ? "text-emerald-700" : "text-amber-700"}`}>
-                  {d.state === "estable" ? "Igual que el mes pasado" : d.state === "mejor" ? "Menos que el mes pasado" : "Más que el mes pasado"}
-                </span>
-              )}
+              ) : <span className="block truncate text-xs text-slate-500">{statText(l)}</span>}
           </span>
           <span className={`amount shrink-0 text-[13.5px] font-semibold tabular-nums ${blue ? "text-blue-700" : "text-slate-900"}`}>
             {eur(mode === "next" ? l.committed : blue ? l.pending : l.now, 2)}
@@ -222,8 +221,7 @@ function LooseRow({ l, mode, onOpen, muted = false, dot, logo }: { l: Line; mode
   const sub = mode === "next" ? countText(l.count)
     : blue ? "Previsto, sin cobrar"
     : l.pending > 0 ? `${eur(l.pending, 0)} previsto`
-    : l.prev !== null ? (() => { const d = deviationOf(l.now, l.prev ?? 0); return d.state === "estable" ? "Igual que el mes pasado" : d.state === "mejor" ? "Menos que el mes pasado" : "Más que el mes pasado"; })()
-    : "";
+    : statText(l);
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-3.5 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500">

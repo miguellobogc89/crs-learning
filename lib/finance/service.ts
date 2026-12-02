@@ -743,17 +743,20 @@ export async function planView(userId: string) {
     const full: Record<string, number> = {};
     const atDay: Record<string, number> = {};
     const subAtDay: Record<string, number> = {};
+    const lines: Record<string, { n: number; last: string }> = {};
+    const bump = (k: string, d: string) => { const x = lines[k] ?? { n: 0, last: d }; x.n += 1; if (d > x.last) x.last = d; lines[k] = x; };
     for (const t0 of ctx.txs) {
       if (t0.imputedDebt || isEventTx(t0)) continue;
       const t = spendDated(t0);
       if (!asCharge(t) || t.extraordinary || t.date < c.start || t.date > c.end) continue;
       full[t.category] = round2((full[t.category] ?? 0) - t.amount);
+      bump(`${t.category}/*`, t.date); bump(subKey(t.category, t.subcategory), t.date);
       if (t.date > cut) continue;
       atDay[t.category] = round2((atDay[t.category] ?? 0) - t.amount);
       const k = subKey(t.category, t.subcategory);
       subAtDay[k] = round2((subAtDay[k] ?? 0) - t.amount);
     }
-    history.push({ full, atDay, subAtDay });
+    history.push({ full, atDay, subAtDay, lines });
   }
   // Gasto día a día (sin extraordinarios) de este ciclo y del anterior completo, para el gráfico de Inicio; los
   // extraordinarios de este ciclo van aparte. Y el límite de gasto: lo que entra menos lo que quieres ahorrar.

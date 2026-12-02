@@ -313,6 +313,8 @@ export type GroupCycleTotals = {
   atDay: Record<string, number>;
   /** Gasto hasta el mismo día del ciclo por categoría y subcategoría (clave `categoria/subcategoria`, vacía si no tiene). */
   subAtDay?: Record<string, number>;
+  /** Cargos de cada línea en el ciclo entero: cuántos y la fecha del último (claves `categoria/*` y `categoria/sub`). */
+  lines?: Record<string, { n: number; last: string }>;
 };
 export type GroupStatus = "bien" | "atento" | "superado";
 
