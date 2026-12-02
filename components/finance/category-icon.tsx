@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { categoryHex } from "@/lib/finance/categories";
 
-type Icon = ComponentType<{ size?: number | string; color?: string; weight?: "fill"; className?: string; style?: CSSProperties }>;
+type Icon = ComponentType<{ size?: number | string; color?: string; weight?: "fill" | "duotone"; className?: string; style?: CSSProperties }>;
 const ICONS: Record<string, Icon> = {
   vivienda: House, comunidad: Buildings, seguro_hogar: ShieldCheck, mantenimiento_hogar: Toolbox, limpieza_hogar: Broom, muebles_decoracion: Armchair,
   luz: Lightbulb, gas: Flame, agua: Drop, internet_fijo: WifiHigh, movil: DeviceMobile, suministros: Plug,
