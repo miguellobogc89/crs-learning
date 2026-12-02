@@ -318,8 +318,11 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     .filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i)
     .sort((a, b) => b.volume24h - a.volume24h);
   const entered: string[] = [];
+  // Como mucho 3 cortos nuevos por escaneo (uno por hora): las monedas se mueven juntas y abrir 6 u 8 a la vez
+  // hace que un tirón al alza los cierre todos de golpe. En la simulación de 6 meses sale algo mejor que sin límite.
+  const maxNew = 3;
   for (const t of pool) {
-    if (free <= 0) break;
+    if (free <= 0 || entered.length >= maxNew) break;
     // Las 24 velas de 1 h ya cerradas.
     const bars = (await hourly(t.pair).catch(() => [])).slice(-25, -1);
     const px = (await priceEur(t.pair).catch(() => null)) ?? null;
