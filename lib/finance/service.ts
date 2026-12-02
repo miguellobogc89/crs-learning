@@ -290,6 +290,17 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
   const merchantOf = (t: (typeof rows)[number]) => (Math.abs(t.amount) < 0.005 ? merchantKey(t.description, null) : merchantKey(t.description, t.counterparty));
   const subOf = (t: (typeof rows)[number]) => (t.subcategory ? merchantKey(t.subcategory, null) : "");
   const logos = await domainsFor([...rows.map(merchantOf), ...rows.map(subOf)]);
+  // Misma marca, mismo logo: si el comercio no tiene web pero su primera palabra es el nombre de una web ya conocida
+  // («anthropic ireland» → anthropic.com), esa.
+  const byLabel = new Map<string, string>();
+  for (const d of logos.values()) byLabel.set(d.split(".")[0], d);
+  const logoOf = (t: (typeof rows)[number]) => {
+    // Tu subcategoría manda («Claude»: todos sus cargos con el mismo logo, digan lo que digan los textos del banco).
+    const own = logos.get(subOf(t)) ?? logos.get(merchantOf(t));
+    if (own) return own;
+    const first = merchantOf(t).split(" ")[0] ?? "";
+    return first.length >= 4 ? byLabel.get(first) ?? null : null;
+  };
   const plannedTitles = new Map(ctx.forecastItems.map((i) => [i.id, i.title]));
   // Devoluciones ligadas a un gasto: en el gasto, lo que te devolvieron; en la devolución, de qué gasto es.
   const label = (t: Tx) => t.alias?.trim() || t.counterparty || t.description;
@@ -335,8 +346,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
         refunds: refundsOf.get(t.id) ?? [],
         refundOfTitle: t.refundOf ? (byId.get(t.refundOf) ? label(byId.get(t.refundOf) as Tx) : "un gasto") : null,
-        // Si el concepto no dice la marca, la de tu subcategoría («Cash Fresh»).
-        logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logos.get(merchantOf(t)) ?? logos.get(subOf(t)) ?? null,
+        logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logoOf(t),
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,
       };
     }),
