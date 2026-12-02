@@ -786,8 +786,8 @@ export async function planView(userId: string) {
   // Lo que has cobrado de verdad este mes (ingresos ordinarios: nómina, intereses…; no regalos ni devoluciones).
   const incomeNow = round2(ctx.txs.filter((t) => t.kind === "ingreso" && t.amount > 0 && t.date >= current.start && t.date <= current.end).reduce((x, t) => x + t.amount, 0));
   const savingsGoal = ctx.projection.savingsGoal;
-  // Logo de cada línea de Inicio (categoría, o categoría y subcategoría) cuando en los últimos meses todo viene de un
-  // solo comercio conocido (la luz de Endesa, el móvil de Movistar): clave «categoría/subcategoría» o «categoría/*».
+  // Logo de cada línea de Inicio (categoría, o categoría y subcategoría) cuando en los últimos meses todo viene de una
+  // sola marca (la luz de Endesa, el móvil de Movistar, Mercadona): clave «categoría/subcategoría» o «categoría/*».
   const lineMerchants = new Map<string, Set<string>>();
   const addLine = (k: string, m: string) => { const s = lineMerchants.get(k) ?? new Set<string>(); s.add(m); lineMerchants.set(k, s); };
   const since = addDays(ctx.today, -120);
@@ -805,7 +805,13 @@ export async function planView(userId: string) {
   const repeatDomains = await domainsFor([...pend.items, ...nxt.items, ...pend.cancelled, ...nxt.cancelled].map(keyOf));
   const withLogo = <T extends object>(i: T) => ({ ...i, logo: repeatDomains.get(keyOf(i)) ?? null });
   const lineLogo: Record<string, string> = {};
-  for (const [k, s] of lineMerchants) if (s.size === 1) { const d = lineDomains.get([...s][0]); if (d) lineLogo[k] = d; }
+  // Por marca, no por texto del cargo: «Mercadona Parque Airesur» y «Mercadona Online» son la misma web. Logo si todos
+  // los comercios conocidos de la línea son la misma marca y los desconocidos no son mayoría; si hay mezcla, icono.
+  for (const [k, s] of lineMerchants) {
+    const doms = [...s].map((m) => lineDomains.get(m));
+    const known = doms.filter((d): d is string => !!d);
+    if (new Set(known).size === 1 && known.length >= doms.length - known.length) lineLogo[k] = known[0];
+  }
   return {
     lineLogo,
     hasAccounts: ctx.accounts.length > 0,
