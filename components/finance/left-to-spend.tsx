@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CreditCard, Euro, Home, Loader2, Pencil, PiggyBank, CalendarClock, ChevronRight } from "lucide-react";
 import { StatRing } from "./stat-ring";
 import { createPortal } from "react-dom";
-import { DM_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { planView } from "@/lib/finance/service";
 import { SELECTABLE_CATEGORIES, categoryHex, categoryLabel } from "@/lib/finance/categories";
 import { eur } from "@/components/trading/format";
@@ -36,8 +36,8 @@ type Cycle = { invested?: Inv[]; events?: Ev[]; incomeByCat?: Record<string, num
 
 // Paleta armónica con el azul de la app (#3478f6).
 const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", track: "#b9d2fd" };
-// Fuente de la cifra grande del centro (DM Sans, como la maqueta).
-const dmSans = DM_Sans({ subsets: ["latin"], display: "swap" });
+// Fuente de la cifra grande del centro: Inter, más ancha y baja que DM Sans (como las cifras de la captura).
+const numFont = Inter({ subsets: ["latin"], display: "swap" });
 const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 9;
 const pt = (r: number, f: number) => { const a = Math.PI * (1 - f); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
 const arc = (r: number, f0: number, f1: number) => {
@@ -76,7 +76,7 @@ const sector = (f0: number, f1: number, rs: number, re: number) => {
  * El aro: grueso, cada tramo con un brillo suave de su color y separaciones finas; los extremos, rectos con las
  * esquinas apenas redondeadas.
  */
-const drawArc = (segs: Seg[], total: number, glowId: string) => {
+const drawArc = (segs: Seg[], total: number, glowId: string, maskId = `${glowId}-m`) => {
   const shown = segs.filter(([v]) => v > 0);
   if (!shown.length) return null;
   let f = 0;
@@ -89,12 +89,18 @@ const drawArc = (segs: Seg[], total: number, glowId: string) => {
     const ok = (b - a) * Math.PI * (R - W / 2) > rs + re + 1;
     return { d: sector(a, Math.max(a + 0.002, b), ok ? rs : 0, ok ? re : 0), c: p.c };
   });
+  // Máscara que se dibuja de izquierda a derecha: así las barras «se llenan» cada vez que aparece el aro.
   return (
     <g>
-      <g filter={`url(#${glowId})`} opacity={0.45}>
+      <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="200">
+        <path d={`M${cx - R} ${cy + 30} L${cx - R} ${cy} A${R} ${R} 0 0 1 ${cx + R} ${cy} L${cx + R} ${cy + 30}`} pathLength={1} fill="none" stroke="#fff" strokeWidth={W + 40} className="finance-arc-fill" />
+      </mask>
+      <g mask={`url(#${maskId})`}>
+        <g filter={`url(#${glowId})`} opacity={0.45}>
+          {paths.map((p, i) => <path key={i} d={p.d} fill={p.c} />)}
+        </g>
         {paths.map((p, i) => <path key={i} d={p.d} fill={p.c} />)}
       </g>
-      {paths.map((p, i) => <path key={i} d={p.d} fill={p.c} />)}
     </g>
   );
 };
@@ -106,11 +112,12 @@ const ArcDefs = ({ id }: { id: string }) => (
 );
 /** Etiqueta del centro, en una pastilla gris como en la maqueta. */
 const Pill = ({ y, text }: { y: number; text: string }) => {
-  const w = Math.min(220, text.length * 6.9 + 28);
+  // Estrecha (poco margen a los lados) para no tocar el borde de dentro del aro.
+  const w = Math.min(150, text.length * 6.3 + 16);
   return (
     <g>
-      <rect x={cx - w / 2} y={y - 15} width={w} height={24} rx={12} fill="#eef1f6" />
-      <text x={cx} y={y + 1.5} textAnchor="middle" fontSize="12.5" fontWeight="500" fill="#475569">{text}</text>
+      <rect x={cx - w / 2} y={y - 13} width={w} height={20} rx={10} fill="#eef1f6" />
+      <text x={cx} y={y + 1} textAnchor="middle" fontSize="11.5" fontWeight="500" fill="#475569">{text}</text>
     </g>
   );
 };
@@ -230,13 +237,13 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
     ? [[m.fixed, C.fixed], [m.spent, C.spent], [s.left, C.free], [saving, C.saving]]
     : [[Math.min(m.fixed, total), C.fixed], [room, C.spent], [saving - s.ateSaving, C.saving]];
   const glowId = `arc-glow-${kind}`;
-  const paths = drawArc(segs, total, glowId);
+  const paths = drawArc(segs, total, glowId, `${glowId}-all`);
   const invested = (m.invested ?? []).reduce((t, i) => t + i.amount, 0);
   const invSegs: Seg[] = [[invested, "#1d4fb8"], [Math.max(0, saving - s.ateSaving - invested), C.saving], [s.ateSaving, C.over], [s.fromCarry, "#991b1b"]];
   const segTotal = (x: Seg[]) => Math.max(1, x.reduce((t, [v]) => t + Math.max(0, v), 0));
   const freeSegs: Seg[] = [[Math.max(1, Math.abs(s.left)), s.left >= 0 ? C.free : C.over]];
-  const focusArc = focus === "c" ? drawArc(fixedSegs, Math.max(1, m.fixed), glowId) : focus === "g" ? drawArc(spentSegs, Math.max(1, m.spent), glowId)
-    : focus === "a" ? drawArc(invSegs, segTotal(invSegs), glowId) : focus === "i" ? drawArc(freeSegs, segTotal(freeSegs), glowId)
+  const focusArc = focus === "c" ? drawArc(fixedSegs, Math.max(1, m.fixed), glowId, `${glowId}-c`) : focus === "g" ? drawArc(spentSegs, Math.max(1, m.spent), glowId, `${glowId}-g`)
+    : focus === "a" ? drawArc(invSegs, segTotal(invSegs), glowId, `${glowId}-a`) : focus === "i" ? drawArc(freeSegs, segTotal(freeSegs), glowId, `${glowId}-i`)
     : null;
   const pct = (v: number) => (s.income > 0 ? `${Math.round((v / s.income) * 100)} % de lo que cobras` : "");
   const carry = m.carry ?? 0;
@@ -253,7 +260,6 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const looseSpent = Math.max(0, m.spent - sum(m.byCat, [...inOther].filter((c) => !x.committed.has(c))));
 
   const custom = !!m.start && x.savingsByMonth[m.start] !== undefined;
-  const fade = (on: boolean) => ({ opacity: on ? 1 : 0, transition: "opacity 250ms ease-out" });
   const name = monthOf(m.start);
   // Lo que queda del mes tras todo lo gastado (con tu ahorro dentro); si es negativo, lo sacaste de lo que tenías.
   const net = Math.round(s.income - m.fixed - m.spent);
@@ -262,7 +268,7 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const shownSaving = kind === "prev" ? net : Math.round(saving - s.ateSaving - s.fromCarry);
   const monthLow = (name || m.label).toLowerCase();
   const focusText = focus === "c" ? { t: "Comprometido", v: m.fixed, sub: pct(m.fixed), col: "#0f172a" }
-    : focus === "g" ? { t: kind === "cur" ? "Gastado y previsto" : "Gastado", v: m.spent, sub: pct(m.spent), col: "#0f172a" }
+    : focus === "g" ? { t: "Gastos", v: m.spent, sub: pct(m.spent), col: "#0f172a" }
     : focus === "a" ? { t: shownSaving >= 0 ? "Ahorro" : "De reservas", v: Math.abs(shownSaving), sub: invested > 0 ? `${eur(invested, 0)} en inversión` : pct(Math.abs(shownSaving)), col: shownSaving >= 0 ? "#1d4fb8" : "#b91c1c" }
     : focus === "i" ? { t: s.left >= 0 ? "Disponible" : "Te has pasado", v: Math.abs(s.left), sub: isCur && s.left > 0 ? `unos ${eur(s.left / daysLeft, 0)} al día` : pct(Math.abs(s.left)), col: s.left >= 0 ? "#15803d" : "#b91c1c" }
     : null;
@@ -271,22 +277,26 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
     <div>
       <svg viewBox="0 0 320 188" className="block h-auto w-full overflow-visible" role="img" aria-label={focusText ? `${focusText.t} ${eur(focusText.v, 0)}` : `${title} ${eur(big, 0)}`}>
         <ArcDefs id={glowId} />
-        <g style={fade(!focus)}>
-          {kind !== "next" && carry > 0 && <path d={arc(RO, 0, 1)} fill="none" stroke={C.track} strokeWidth={6} />}
-          {carryFrac > 0 && <path d={arc(RO, 1 - carryFrac, 1)} fill="none" stroke={C.over} strokeWidth={6} />}
-          {paths}
-          <Pill y={cy - 62} text={title} />
-          <text x={cx} y={cy - 18} textAnchor="middle" fontSize="42" fontWeight="750" letterSpacing="-1" fill={tone} style={{ fontFamily: dmSans.style.fontFamily, fontVariantNumeric: "tabular-nums" }}>{eur(big, 0)}</text>
-          <text x={cx} y={cy + 6} textAnchor="middle" fontSize="14" fill="#64748b">{sub}</text>
-        </g>
-        <g style={fade(!!focus)}>
-          {focusArc}
-          {focusText && <>
-            <Pill y={cy - 62} text={focusText.t} />
-            <text x={cx} y={cy - 18} textAnchor="middle" fontSize="42" fontWeight="750" letterSpacing="-1" fill={focusText.col} style={{ fontFamily: dmSans.style.fontFamily, fontVariantNumeric: "tabular-nums" }}>{eur(focusText.v, 0)}</text>
-            <text x={cx} y={cy + 6} textAnchor="middle" fontSize="14" fill="#64748b">{focusText.sub}</text>
-          </>}
-        </g>
+        {/* Un solo aro a la vez: al cambiar de círculo se monta de nuevo, entra con un fundido leve y se llena. */}
+        {!focus ? (
+          <g key="all" className="finance-arc-in">
+            {kind !== "next" && carry > 0 && <path d={arc(RO, 0, 1)} fill="none" stroke={C.track} strokeWidth={6} />}
+            {carryFrac > 0 && <path d={arc(RO, 1 - carryFrac, 1)} fill="none" stroke={C.over} strokeWidth={6} />}
+            {paths}
+            <Pill y={cy - 58} text={title} />
+            <text x={cx} y={cy - 18} textAnchor="middle" fontSize="40" fontWeight="700" letterSpacing="-0.5" fill={tone} style={{ fontFamily: numFont.style.fontFamily, fontVariantNumeric: "tabular-nums" }}>{eur(big, 0)}</text>
+            <text x={cx} y={cy + 6} textAnchor="middle" fontSize="14" fill="#64748b">{sub}</text>
+          </g>
+        ) : (
+          <g key={focus} className="finance-arc-in">
+            {focusArc}
+            {focusText && <>
+              <Pill y={cy - 58} text={focusText.t} />
+              <text x={cx} y={cy - 18} textAnchor="middle" fontSize="40" fontWeight="700" letterSpacing="-0.5" fill={focusText.col} style={{ fontFamily: numFont.style.fontFamily, fontVariantNumeric: "tabular-nums" }}>{eur(focusText.v, 0)}</text>
+              <text x={cx} y={cy + 6} textAnchor="middle" fontSize="14" fill="#64748b">{focusText.sub}</text>
+            </>}
+          </g>
+        )}
       </svg>
       {/* Resumen del mes en cuatro círculos (pulsables): cada uno abre su detalle debajo. */}
       <div className="mt-3 grid grid-cols-4 gap-1.5">
