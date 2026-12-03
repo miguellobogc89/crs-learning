@@ -15,6 +15,7 @@ import { AppSidebar } from "@/components/app/sidebar";
 
 type AppNavigationPanelProps = {
   isAdmin: boolean;
+  user?: { name?: string | null; email?: string | null; image?: string | null };
   notificationCount: number;
   sidebarHeader: ReactNode;
   sidebar: ReactNode | null;
@@ -51,6 +52,7 @@ function getAppSection(pathname: string) {
 
 export function AppNavigationPanel({
   isAdmin,
+  user,
   notificationCount,
   sidebarHeader,
   sidebar,
@@ -196,6 +198,7 @@ useEffect(() => {
       >
         <AppSidebar
           isAdmin={isAdmin}
+          user={user}
           notificationCount={notificationCount}
         />
       </div>

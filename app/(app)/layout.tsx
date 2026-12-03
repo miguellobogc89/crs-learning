@@ -80,6 +80,7 @@ export default async function AppLayout({
         >
           <AppWorkspaceLayout
             isAdmin={isAdmin}
+            user={session.user}
             notificationCount={notificationSummary.unreadCount}
             sidebarHeader={
               <WorkspaceSelector
@@ -90,6 +91,7 @@ export default async function AppLayout({
             topbar={
               <AppTopbar
                 user={session.user}
+                showNotifications={isAdmin}
                 notifications={notificationSummary.notifications}
                 unreadNotificationCount={
                   notificationSummary.unreadCount
@@ -123,6 +125,7 @@ export default async function AppLayout({
           <AppSidebar
             mobile
             isAdmin={isAdmin}
+            user={session.user}
             notificationCount={notificationSummary.unreadCount}
           />
         </SheetContent>

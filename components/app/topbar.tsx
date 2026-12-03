@@ -59,7 +59,8 @@ export function AppTopbar({
   user,
   notifications,
   unreadNotificationCount,
-}: Props) {
+  showNotifications = true,
+}: Props & { showNotifications?: boolean }) {
   const pathname = usePathname();
   const userLabel = user.name ?? user.email ?? "Usuario";
   const isKnowledge = pathname.startsWith("/knowledge");
@@ -91,12 +92,13 @@ lg:-translate-x-1/2
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
-        <div className="flex size-control-lg items-center justify-center rounded-xl border border-[#e5eaf5] bg-white shadow-[0_2px_5px_rgba(30,64,175,0.05)]">
+        {/* Notifications are hidden for now except for the platform admin (Bandeja is off the menu too). */}
+        {showNotifications && <div className="flex size-control-lg items-center justify-center rounded-xl border border-[#e5eaf5] bg-white shadow-[0_2px_5px_rgba(30,64,175,0.05)]">
           <NotificationBell
             initialNotifications={notifications}
             initialUnreadCount={unreadNotificationCount}
           />
-        </div>
+        </div>}
 
         <Link
           href="/settings"

@@ -12,19 +12,13 @@ import { useModuleHostname } from "@/lib/app/use-module-hostname";
 
 import {
   BarChart3,
-  Wallet,
   Plug,
-  MessageCircle,
-  GraduationCap,
   Home,
-  Inbox,
-  Landmark,
-  ChartCandlestick,
-  Library,
   Settings,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { SidebarUserMenu, type SidebarUser } from "@/components/app/sidebar-user-menu";
 
 import { cn } from "@/lib/utils";
 import { AcademyNavigation } from "@/components/academy/academy-navigation";
@@ -33,54 +27,18 @@ type AppSidebarProps = {
   notificationCount?: number;
   mobile?: boolean;
   isAdmin?: boolean;
+  user?: SidebarUser;
 };
 
-const navItems = [
-  {
-    href: "/dashboard",
-    icon: Home,
-    label: "Dashboard",
-  },
-  {
-    href: "/knowledge",
-    icon: Library,
-    label: "Conocimiento",
-  },
-  {
-    href: "/analytics",
-    icon: BarChart3,
-    label: "Analítica",
-  },
-  {
-    href: "/finanzas",
-    icon: Wallet,
-    label: "Mis finanzas",
-  },
-  {
-    href: "/connectors",
-    icon: Plug,
-    label: "Conectores",
-  },
-  { href: "/whatsapp", icon: MessageCircle, label: "WhatsApp" },
-  { href: "/tenders", icon: Landmark, label: "Licitaciones" },
-  { href: "/trading", icon: ChartCandlestick, label: "Trading" },
-  {
-    href: "/courses",
-    icon: GraduationCap,
-    label: "Academy",
-    disabled: false,
-  },
-  {
-    href: "/notifications",
-    icon: Inbox,
-    label: "Bandeja",
-    notifications: true,
-  },
-  {
-    href: "/users",
-    icon: UsersRound,
-    label: "Usuarios",
-  },
+/**
+ * The business menu. Conocimiento, WhatsApp, Licitaciones, Academy and Bandeja are off it for now (the platform admin
+ * reaches them from cards at the bottom of «Inicio»); Trading and Finanzas are in the user menu at the bottom.
+ */
+const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean }[] = [
+  { href: "/dashboard", icon: Home, label: "Inicio" },
+  { href: "/analytics", icon: BarChart3, label: "Analítica" },
+  { href: "/connectors", icon: Plug, label: "Conectores" },
+  { href: "/users", icon: UsersRound, label: "Usuarios" },
 ];
 
 function SidebarTooltip({
@@ -112,6 +70,7 @@ export function AppSidebar({
   notificationCount = 0,
   mobile = false,
   isAdmin = false,
+  user,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const hostname = useModuleHostname();
@@ -133,7 +92,7 @@ export function AppSidebar({
       >
         {/* Logo de Crusader */}
         <Link
-          href="/knowledge"
+          href="/dashboard"
           aria-label="Crusader"
           className={cn(
             "flex h-14 shrink-0 items-center justify-center",
@@ -292,6 +251,7 @@ export function AppSidebar({
               <span>Configuración</span>
             </Link>
           </SheetClose>
+          {user && <SidebarUserMenu user={user} mobile />}
         </div>
       ) : (
         <div className="flex flex-col items-center gap-1">
@@ -322,6 +282,7 @@ export function AppSidebar({
             <Settings className="h-[18px] w-[18px]" />
             <SidebarTooltip label="Configuración" />
           </Link>
+          {user && <SidebarUserMenu user={user} />}
         </div>
       )}
     </aside>

@@ -108,6 +108,7 @@ type AppWorkspaceLayoutProps = {
   children: ReactNode;
   isAdmin: boolean;
   notificationCount: number;
+  user?: { name?: string | null; email?: string | null; image?: string | null };
 };
 
 export function AppWorkspaceLayout({
@@ -116,6 +117,7 @@ export function AppWorkspaceLayout({
   children,
   isAdmin,
   notificationCount,
+  user,
 }: AppWorkspaceLayoutProps) {
   const [sidebar, setSidebar] = useState<ReactNode | null>(null);
 
@@ -188,6 +190,7 @@ export function AppWorkspaceLayout({
       <div className="flex min-h-0 min-w-0 flex-1">
         <AppNavigationPanel
           isAdmin={isAdmin}
+          user={user}
           notificationCount={notificationCount}
           sidebarHeader={sidebarHeader}
           sidebar={sidebar}

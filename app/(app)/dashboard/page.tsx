@@ -4,6 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { isUserAdmin } from "@/lib/auth/admin";
+import { renderAnalytics, type AnalyticsParams } from "../analytics/analytics-view";
+import { HiddenSections } from "@/components/home/hidden-sections";
 import { AppPageLayout } from "@/components/app/layouts/app-page-layout";
 import { AppSectionShell } from "@/components/app/section-sidebar";
 import { AppPageHeader } from "@/components/app/layouts/app-page-header";
@@ -26,7 +29,7 @@ import {
 import { getActiveWorkspaceContext } from "@/lib/services/workspace.service";
 
 type Props = {
-  searchParams: Promise<{
+  searchParams: Promise<AnalyticsParams & {
     view?: string;
   }>;
 };
@@ -40,7 +43,13 @@ export default async function HomePage({
     redirect("/");
   }
 
-  const { view } = await searchParams;
+  const params = await searchParams;
+  const { view } = params;
+  // «Inicio» is the business Panel (the one in Analítica); the old home views stay reachable by their address.
+  if (!view || view === "overview") {
+    const admin = await isUserAdmin(session.user.id);
+    return renderAnalytics(params, { home: true, footer: admin ? <HiddenSections /> : null });
+  }
 
   const section =
     getHomeSection(view);
