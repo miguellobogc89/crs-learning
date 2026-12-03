@@ -21,7 +21,7 @@ export type Formula = { nombre: string; a?: string; op?: "+" | "-" | "*" | "/" |
 /**
  * The content of one unit of purchase, read from a product name, in L, Kg or ud: «KEN LECHE ENTERA B·I·BOX 10 LTS.»
  * → 10 L; «AZUCAR S/25 KGS» → 25 Kg; «SOLAN DE CABRAS 50CL» → 0,5 L; «6X1L» → 6 L; «CJ/1000 U.» → 1000 ud;
- * «P6» → 6 ud. A multipack wins, then a count of units in a box, then the last weight or volume. Null if none.
+ * «P6» → 6 ud; «0.75ML» (less than 1 ml or g, a typo) → 0,75 L. A multipack wins, then a count of units in a box, then the last weight or volume. Null if none.
  */
 export function parseMeasure(text: unknown): { cantidad: number; unidad: "L" | "Kg" | "ud" } | null {
   const t = String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/·/g, " ");
@@ -35,7 +35,8 @@ export function parseMeasure(text: unknown): { cantidad: number; unidad: "L" | "
   const box = /\b(?:cj|caja|c|bl|bolsa|paq|pack)\s*\/?\s*(\d+(?:[.,]\d+)?)\s*(?:u|ud|uds|unid|unidades)\b/.exec(t) ?? /\b(\d+)\s*(?:u|ud|uds|unidades)\b\.?\s*$/.exec(t);
   if (box) return { cantidad: n(box[1]), unidad: "ud" };
   const sizes = [...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(l|lt|lts|litros?|ml|cl|cc|kg|kgs|kilos?|g|gr|grs|gramos)\b/g)];
-  for (const m of sizes.reverse()) { const u = unit(m[2]); if (u && n(m[1]) > 0) return { cantidad: round(n(m[1]) * u[1]), unidad: u[0] }; }
+  // Less than one ml or gram («LASUR 0.75ML») is a typo for litres or kilos: no pack holds 0,00075 L.
+  for (const m of sizes.reverse()) { const u = unit(m[2]); if (u && n(m[1]) > 0) return { cantidad: round(n(m[1]) * (u[1] === 0.001 && n(m[1]) < 1 ? 1 : u[1])), unidad: u[0] }; }
   const pack = /\b(?:p|pack)\s?(\d+)\b/.exec(t);
   if (pack) return { cantidad: n(pack[1]), unidad: "ud" };
   return null;

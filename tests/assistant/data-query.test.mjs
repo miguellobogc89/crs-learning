@@ -129,6 +129,7 @@ test('pack size from product names, so prices can be compared per litre or kilo,
  assert.deepEqual(m('QUELLA G (SIN AZUCAR) LT/6 KGS. 14780'),{cantidad:6,unidad:'Kg'},'the reference number is not a size');
  assert.deepEqual(m('FRUTA DEL BOSQUE 500 FAST C/T B/1,25 KGS. 08072A'),{cantidad:1.25,unidad:'Kg'});
  assert.deepEqual(m('SOLAN DE CABRAS 50CL'),{cantidad:0.5,unidad:'L'});
+ assert.deepEqual(m('LASUR SAT 4 AÑOS LUXENS 0.75ML RB NAT'),{cantidad:0.75,unidad:'L'},'less than 1 ml is a typo for litres');
  assert.deepEqual(m('AGUA 6X1,5L'),{cantidad:9,unidad:'L'});
  assert.deepEqual(m('TARRINA D´PLOCIA T12 (120 CC) CJ/2000 U.'),{cantidad:2000,unidad:'ud'});
  assert.deepEqual(m('NUECES U.S.A CP/1500 G.'),{cantidad:1.5,unidad:'Kg'});

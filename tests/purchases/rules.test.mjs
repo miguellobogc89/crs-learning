@@ -77,3 +77,11 @@ test('regalo leído en kilos («1,25» de un cubo de 1,25 kg): es 1 envase, no 1
   assert.equal(n.get('g').estado,'regalo'); assert.equal(n.get('g').unidades,1); assert.equal(n.get('g').cantidad_real,1.25);
   assert.equal(n.get('h').unidades,2); assert.equal(n.get('h').cantidad_real,2.5);
 });
+
+test('producto que suele ir por litro: una línea sin unidad con precio de pack cuenta packs, no litros', () => {
+  const leche={grupo:'leche',producto:'LECHE ENTERA S/LACT',envase:6,unidadEnvase:'L'};
+  const n=r.normalizeLines([L('a',{...leche,cantidad:4,precio:0.99,importe:23.7692,unidad:'L'}),L('b',{...leche,cantidad:4,precio:0.99,importe:23.7692,unidad:'L'}),
+    L('pack',{...leche,cantidad:3,precio:6,importe:18})]);
+  assert.equal(n.get('pack').unidades,3); assert.equal(n.get('pack').cantidad_real,18,'3 packs of 6 L');
+  assert.equal(n.get('a').cantidad_real,24,'4 packs of 6 L priced per litre');
+});

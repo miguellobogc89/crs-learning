@@ -153,12 +153,26 @@ export function normalizeLines(lines: Line[]): Map<string, Normalized> {
   const paid = new Map<string, number[]>();
   for (const l of lines) if (l.cantidad && l.importe && l.importe > 0) for (const k of [`${l.factura}|${l.grupo}`, l.grupo]) paid.set(k, [...(paid.get(k) ?? []), l.importe / l.cantidad]);
 
+  // What a litre or kilo of each product usually costs, from the lines priced that way.
+  const measurePrices = new Map<string, number[]>();
+  for (const l of lines) if (l.precio && (hits.get(l.id)?.base === "medida" || isMeasureUnit(l.unidad))) measurePrices.set(l.grupo, [...(measurePrices.get(l.grupo) ?? []), l.precio]);
+
   const out = new Map<string, Normalized>();
   for (const l of lines) {
     const ref = median(paid.get(`${l.factura}|${l.grupo}`) ?? []) ?? median(paid.get(l.grupo) ?? []);
-    out.set(l.id, one(l, hits.get(l.id) ?? null, perMeasure.has(l.grupo), ref));
+    out.set(l.id, one(l, hits.get(l.id) ?? null, perMeasure.has(l.grupo) && lineByMeasure(l, hits.get(l.id) ?? null, median(measurePrices.get(l.grupo) ?? [])), ref));
   }
   return out;
+}
+
+/**
+ * Whether this line, of a product usually priced per litre or kilo, is priced that way too. A line with no unit whose
+ * price is close to a whole pack («3 × 6 €» of 6 L packs bought at 0,99 €/L) counts packs, not litres.
+ */
+function lineByMeasure(l: Line, hit: Hit | null, measurePrice: number | null): boolean {
+  if (isMeasureUnit(l.unidad) || hit?.base === "medida") return true;
+  if (l.unidad || !l.precio || !measurePrice || !l.envase || l.envase <= 1) return true;
+  return Math.abs(l.precio - measurePrice) <= Math.abs(l.precio - measurePrice * l.envase);
 }
 
 function one(l: Line, hit: Hit | null, perMeasure: boolean, ref: number | null): Normalized {
