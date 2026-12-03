@@ -45,9 +45,10 @@ export type Factor = {
 
 export async function diagnose(userId: string) {
   const ctx = await financeContext(userId);
-  // Último año (ciclos cerrados con movimientos, del más reciente al más antiguo); los hábitos, con los 6 últimos.
+  // Todo con la misma ventana: el último año (ciclos cerrados con movimientos, del más reciente al más antiguo), que
+  // además recoge todas las pagas extra.
   const year = ctx.history.slice(0, 12).filter((h) => h.count > 0);
-  const months = year.slice(0, 6);
+  const months = year;
   const n = months.length;
   if (!n) return { months: 0, income: null, factors: [] as Factor[], score: null };
 
@@ -60,10 +61,16 @@ export async function diagnose(userId: string) {
   const loans = typical("prestamos");
   const fixed = avg(months.map((m) => m.fixedExpenses));
   const expenses = avg(months.map((m) => m.expenses));
-  const nets = months.map((m) => m.net);
-  const surplus = avg(nets);
-  const positive = nets.filter((x) => x >= 0).length;
+  // Ahorro en dos cifras: lo habitual (sin los gastos extraordinarios, que se prevén aparte) y con ellos.
+  const surplusAll = avg(months.map((m) => m.net));
+  const extra = avg(months.map((m) => m.extraordinaryExpenses));
+  const surplus = surplusAll + extra;
   const rate = pct(surplus, income);
+  // Constancia por trimestres: una nómina que cae en el mes de al lado no pinta un mes en negativo que no existe.
+  const quarters: number[] = [];
+  for (let i = 0; i + 3 <= months.length; i += 3) quarters.push(months.slice(i, i + 3).reduce((t, m) => t + m.net, 0));
+  const q = quarters.length;
+  const redQ = quarters.filter((x) => x < 0).length;
   const debt = pct(housing + loans, income);
   const cushion = ctx.liquidity !== null && expenses > 0 ? ctx.liquidity / expenses : null;
   const noIncome = income <= 0;
@@ -72,16 +79,19 @@ export async function diagnose(userId: string) {
     {
       key: "ahorro", title: "Ahorro", weight: 30,
       score: noIncome ? null : grade([[rate >= 20, 10], [rate >= 15, 8.5], [rate >= 10, 7], [rate >= 5, 5], [rate >= 0, 3]], 1),
-      detail: surplus >= 0 ? `Te sobran de media ${eur(surplus)} al mes, el ${rate} % de lo que cobras.` : `Gastas de media ${eur(-surplus)} al mes más de lo que cobras.`,
+      detail: `${surplus >= 0 ? `Lo habitual: te sobran ${eur(surplus)} al mes, el ${rate} % de lo que cobras.` : `Lo habitual: gastas ${eur(-surplus)} al mes más de lo que cobras.`}${extra >= 1
+        ? ` Con los extraordinarios (${eur(extra)} al mes de media), ${surplusAll >= 0 ? `te quedan ${eur(surplusAll)}` : `gastas ${eur(-surplusAll)} más de lo que cobras`}.` : ""}`,
       reference: "Referencia: un 10-20 % es sano; más del 20 %, muy bien.",
-      tip: rate >= 20 ? "" : rate >= 0 ? "Apartar una cantidad fija al cobrar ayuda a que no se vaya en el día a día." : "Lo primero es que lo que gastas no supere lo que cobras.",
+      tip: rate < 0 ? "Lo primero es que lo que gastas no supere lo que cobras."
+        : extra >= income * 0.08 ? "Tus gastos extraordinarios pesan: preverlos cada mes evita los meses en rojo."
+        : rate >= 20 ? "" : "Apartar una cantidad fija al cobrar ayuda a que no se vaya en el día a día.",
     },
     {
       key: "constancia", title: "Constancia", weight: 20,
-      score: grade([[positive === n, 10], [n - positive === 1, 8], [n - positive === 2, 6], [n - positive === 3, 4]], 2),
-      detail: positive === n ? `Los ${n} últimos meses acabaste en positivo.` : `Acabaste en positivo ${positive} de tus ${n} últimos meses.`,
-      reference: "Lo ideal: todos los meses en positivo.",
-      tip: positive === n ? "" : "Los meses en negativo suelen venir de gastos puntuales: tenerlos previstos los suaviza.",
+      score: !q ? null : grade([[redQ === 0, 10], [redQ === 1, 7], [redQ === 2, 4]], 2),
+      detail: !q ? "Aún no hay un trimestre completo para valorarlo." : redQ === 0 ? `Los ${q} últimos trimestres acabaste en positivo.` : `Acabaste en positivo ${q - redQ} de tus ${q} últimos trimestres.`,
+      reference: "Lo ideal: todos los trimestres en positivo.",
+      tip: redQ === 0 ? "" : "Los trimestres en negativo suelen venir de gastos puntuales: tenerlos previstos los suaviza.",
     },
     {
       key: "deudas", title: "Vivienda y deudas", weight: 20,
