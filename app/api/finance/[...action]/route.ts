@@ -15,7 +15,7 @@ import { getMemory, getRules, getSettings } from "@/lib/finance/store";
 import { resolveLogos } from "@/lib/finance/logos";
 import { LAB_PROFILES, labEmail, labProfile } from "@/lib/finance/lab-data";
 import { proposeSavingsPlan, savingsFacts, type SavingsGoal } from "@/lib/finance/savings-plan";
-import { diagnose } from "@/lib/finance/diagnosis";
+import { runDiagnosis, savedDiagnosis } from "@/lib/finance/diagnosis";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -109,8 +109,8 @@ export async function GET(req: Request, route: RouteContext) {
       return ok(await labStatus(uid));
     }
     if (action === "savings/facts") return ok(await savingsFacts(uid));
-    // «Descubrir mi plan»: métricas y nota de cada área (sin IA).
-    if (action === "plan/diagnose") return ok(await diagnose(uid));
+    // «Descubrir mi plan»: la foto guardada del último análisis (null si aún no se ha hecho).
+    if (action === "plan/diagnosis") return ok({ diagnosis: await savedDiagnosis(uid) });
     if (action === "overview") return ok(await overview(uid, Number(p.get("cycle")) || 0));
     if (action === "transactions") return ok(await listTransactions(uid, { all: p.get("all") === "1" }));
     if (action === "transaction/recurring") return ok(await transactionRecurring(uid, p.get("id") ?? ""));
@@ -157,6 +157,8 @@ export async function POST(req: Request, route: RouteContext) {
       if (req.headers.get("x-crs-lab") || !(await isLabAdmin(uid))) return fail("Solo para administradores", 403);
       return ok(await labReset(uid, str("profile")));
     }
+    // «Descubrir mi plan»: hace el análisis (métricas y notas, sin IA) y guarda la foto.
+    if (action === "plan/diagnose") return ok(await runDiagnosis(uid));
     if (action === "savings/propose") {
       const goal = str("goal") as SavingsGoal;
       if (!["sobra", "cantidad", "maximo", "equilibrar"].includes(goal)) return fail("Objetivo no válido");

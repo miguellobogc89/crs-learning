@@ -1,8 +1,9 @@
 "use client";
 // Laboratorio · «Descubrir mi plan personalizado» (02/12/2026). Paso 1: arranque, análisis con mensajes y resultado
-// con una nota por área. Usa tus datos como si fueras un usuario nuevo; no guarda nada. Sin IA todavía.
+// con una nota por área. Usa tus datos como si fueras un usuario nuevo. El resultado se guarda (foto del análisis): al
+// volver se enseña, con «Actualizar análisis» para rehacerlo. Sin IA todavía.
 import { useEffect, useState } from "react";
-import { useFinance } from "./api";
+import { errorText, fapi, useFinance } from "./api";
 import type { Diagnosis } from "@/lib/finance/diagnosis";
 
 // Cada mensaje es un paso real del análisis.
@@ -24,16 +25,29 @@ const tone = (s: number | null) => s === null ? { chip: "bg-slate-100 text-slate
 const num = (s: number) => s.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 export function LabPlanStart() {
-  const [phase, setPhase] = useState<"intro" | "busy" | "done">("intro");
+  const saved = useFinance<{ diagnosis: Diagnosis | null }>("plan/diagnosis");
+  const [phase, setPhase] = useState<"load" | "intro" | "busy" | "done">("load");
   const [step, setStep] = useState(0);
-  const d = useFinance<Diagnosis>(phase === "intro" ? null : "plan/diagnose");
+  const [result, setResult] = useState<Diagnosis | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  // Al entrar: si hay foto guardada, el resultado; si no, el arranque.
+  useEffect(() => {
+    if (phase !== "load" || !saved.data) return;
+    if (saved.data.diagnosis) { setResult(saved.data.diagnosis); setPhase("done"); } else setPhase("intro");
+  }, [phase, saved.data]);
   // Los mensajes pasan uno tras otro; el último se queda hasta que el análisis termine.
   useEffect(() => {
     if (phase !== "busy") return;
     if (step < STEPS.length - 1) { const t = setTimeout(() => setStep((x) => x + 1), STEP_MS); return () => clearTimeout(t); }
-    if (d.data) { const t = setTimeout(() => setPhase("done"), 900); return () => clearTimeout(t); }
-  }, [phase, step, d.data]);
-  const start = () => { setStep(0); setPhase("busy"); };
+    if (result) { const t = setTimeout(() => setPhase("done"), 900); return () => clearTimeout(t); }
+  }, [phase, step, result]);
+  const start = () => {
+    setStep(0); setResult(null); setErr(null); setPhase("busy");
+    fapi<Diagnosis>("plan/diagnose", {}).then(setResult).catch((e) => setErr(errorText(e)));
+  };
+  const d = { data: result, error: err };
+
+  if (phase === "load") return <p className="py-16 text-center text-sm text-slate-400">{saved.error ?? "Cargando…"}</p>;
 
   if (phase === "intro") return (
     <div className="flex min-h-[60vh] flex-col justify-center px-2 text-center">
@@ -67,6 +81,8 @@ export function LabPlanStart() {
         </p>
         <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${all.chip}`}>{all.word}</span>
         <p className="mt-2 text-xs text-slate-400">Con tus {months} últimos meses. Mide tus hábitos, no cuánto cobras.</p>
+        {d.data.savedAt && <p className="mt-1 text-xs text-slate-400">Análisis del {new Date(d.data.savedAt).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}</p>}
+        {d.data.stale && <p className="mt-2 text-xs text-amber-700">Hemos mejorado el análisis desde entonces: actualízalo para verlo con las reglas nuevas.</p>}
       </div>
       {income && (
         <div className="finance-rise mt-6 border-t border-slate-100 pt-3.5" style={{ animationDelay: "120ms" }}>
@@ -90,7 +106,7 @@ export function LabPlanStart() {
           );
         })}
       </ul>
-      <button type="button" onClick={() => setPhase("intro")} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200">Volver a empezar</button>
+      <button type="button" onClick={start} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200">Actualizar análisis</button>
     </div>
   );
 }

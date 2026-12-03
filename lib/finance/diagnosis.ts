@@ -8,6 +8,8 @@
 // - Fijos ~50 % del ingreso (reparto 50/30/20 como guía).
 // - Colchón: 3-6 meses de gastos.
 import "server-only";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { financeContext } from "./service";
 
 const round = (n: number) => Math.round(n);
@@ -132,4 +134,21 @@ export async function diagnose(userId: string) {
     score,
   };
 }
-export type Diagnosis = Awaited<ReturnType<typeof diagnose>>;
+/** Versión de las reglas del análisis: si cambia, la foto guardada se marca como antigua. */
+export const DIAGNOSIS_VERSION = 2;
+export type Diagnosis = Awaited<ReturnType<typeof diagnose>> & { savedAt?: string; version?: number; stale?: boolean };
+
+/** La foto guardada del último análisis (o null). El bloque 2 lee de aquí, no de los movimientos. */
+export async function savedDiagnosis(userId: string): Promise<Diagnosis | null> {
+  const s = await prisma.finance_settings.findUnique({ where: { user_id: userId }, select: { plan_diagnosis: true } });
+  const d = s?.plan_diagnosis as Diagnosis | null | undefined;
+  return d ? { ...d, stale: d.version !== DIAGNOSIS_VERSION } : null;
+}
+
+/** Hace el análisis y guarda la foto. */
+export async function runDiagnosis(userId: string): Promise<Diagnosis> {
+  const d = { ...(await diagnose(userId)), savedAt: new Date().toISOString(), version: DIAGNOSIS_VERSION };
+  const json = JSON.parse(JSON.stringify(d)) as Prisma.InputJsonValue;
+  await prisma.finance_settings.upsert({ where: { user_id: userId }, create: { user_id: userId, plan_diagnosis: json }, update: { plan_diagnosis: json } });
+  return d;
+}

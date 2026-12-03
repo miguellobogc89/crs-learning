@@ -2748,6 +2748,8 @@ model finance_settings {
   committed_categories String[] @default([])
   /// Ahorro de un mes concreto (clave: día en que empieza ese mes de nómina), por encima de savings_goal (25/11/2026).
   savings_by_month     Json     @default("{}")
+  /// «Descubrir mi plan»: foto del último análisis (métricas, notas, fecha y versión de las reglas) (03/12/2026).
+  plan_diagnosis       Json?
   last_sync_at    DateTime? @db.Timestamptz(6)
   /// Periodo (ciclo/mes y rango) y cuentas ocultas elegidos en pantalla.
   view            Json?
