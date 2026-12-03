@@ -346,11 +346,9 @@ function MoneyPanel({ status, syncing, msg, onSync, onNavigate }: { status: Trad
         ) : (
           <ul className="mt-2 space-y-2.5">
             {items.map((w) => {
-              const state = w.error ? "No se pudo leer el saldo" : !w.operating ? "Solo consulta"
-                : w.hasOpenPositions === true ? "Con posiciones abiertas"
-                : w.hasOpenPositions === false ? "Sin posiciones abiertas" : "Posiciones no disponibles";
-              const positions = w.error || !w.operating ? null : w.hasOpenPositions;
-              const dot = positions === true ? "bg-emerald-500" : positions === false ? "bg-yellow-400" : "bg-slate-300";
+              // Verde: conectado y operando (posiciones abiertas). Amarillo: conectado, sin operar. Rojo: desconectado o sin poder leerlo.
+              const state = w.error ? `Desconectado: ${w.error}` : w.hasOpenPositions === true ? "Conectado y operando" : "Conectado, sin operar";
+              const dot = w.error ? "bg-red-500" : w.hasOpenPositions === true ? "bg-emerald-500" : "bg-yellow-400";
               return (
                 <li key={w.id}>
                   <Link href="/trading/integraciones" className="flex items-center gap-2 rounded-lg hover:bg-slate-50">

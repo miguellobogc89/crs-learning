@@ -356,6 +356,19 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
           source: "agente",
           // Distancia del stop que baja detrás del precio: medio rango (la lee la vigilancia).
           signalKey: `enjambre:${t.base}:${(0.5 * w).toPrecision(6)}:${Date.now()}`,
+          features: {
+            engine: def.engine,
+            leverage: def.leverage ?? 1,
+            rangeWidthPct: r.width,
+            btcCh24hLive: market.find((x) => x.base === "BTC" && x.pair.endsWith("EUR"))?.ch24h ?? null,
+            posInRange: w > 0 ? (px - lo) / w : null,
+            stopPct: ((stop - px) / px) * 100,
+            coinCh24h: t.ch24h,
+            coinVolume24h: t.volume24h,
+            coinFromLow24hPct: t.low24h > 0 ? (px / t.low24h - 1) * 100 : null,
+            coinFromHigh24hPct: t.high24h > 0 ? (px / t.high24h - 1) * 100 : null,
+            batchIndex: entered.length,
+          },
         },
         def.key,
       );
@@ -427,6 +440,16 @@ async function reboteScan(
           source: "agente",
           // Distancia del stop que baja detrás del precio: el riesgo inicial (la lee la vigilancia).
           signalKey: `rebote:${t.base}:${r.risk.toPrecision(6)}:${Date.now()}`,
+          features: {
+            engine: def.engine,
+            leverage: def.leverage ?? 1,
+            bouncePct: r.bouncePct,
+            btcCh24hLive: market.find((x) => x.base === "BTC" && x.pair.endsWith("EUR"))?.ch24h ?? null,
+            stopPct: ((r.stop - px) / px) * 100,
+            coinCh24h: t.ch24h,
+            coinVolume24h: t.volume24h,
+            batchIndex: entered.length,
+          },
         },
         def.key,
       );
@@ -501,6 +524,16 @@ async function crashScan(
           source: "agente",
           // Distancia del stop que baja detrás del precio (la lee la vigilancia).
           signalKey: `avalancha:${t.base}:${r.trail.toPrecision(6)}:${Date.now()}`,
+          features: {
+            engine: def.engine,
+            leverage: def.leverage ?? 1,
+            dropPct: r.dropPct,
+            btc24h: btc24,
+            stopPct: ((r.stop - px) / px) * 100,
+            coinCh24h: t.ch24h,
+            coinVolume24h: t.volume24h,
+            batchIndex: entered.length,
+          },
         },
         def.key,
       );
@@ -616,6 +649,8 @@ async function takeIdea(def: KamikazeDef, round: trading_kamikaze_rounds, pick: 
         notes: `${def.name} toma una idea de ${idea.kind}: ${idea.rationale}`,
         source: "agente",
         signalKey: `faro:${idea.id}:${def.key}:${round.id}`,
+        // El contexto completo de la idea ya está en trading_faro_ideas/controls (features): aquí solo cómo entró.
+        features: { engine: "faro", faroIdeaId: idea.id, kind: idea.kind, chasePct: pick.price > 0 ? (px / pick.price - 1) * 100 : null, stopPct: ((pick.stop - px) / px) * 100 },
       },
       def.key,
     );

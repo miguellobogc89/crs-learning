@@ -1,7 +1,7 @@
 // lib/trading/accounts.ts
 // Cartera virtual por espacio de trabajo: ajustes, órdenes, cierre y proceso diario.
 import "server-only";
-import type { trading_accounts, trading_positions } from "@prisma/client";
+import type { Prisma, trading_accounts, trading_positions } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PATTERN_LIBRARY } from "./library";
 import { cashDelta, fillAtOpen, marketValue, realizedPnl, stepPosition } from "./paper";
@@ -353,7 +353,49 @@ export type OrderInput = {
   maxHoldDays?: number | null;
   notes?: string | null;
   source?: "manual" | "auto" | "comite" | "agente";
+  /** Datos de la señal en el momento de entrar (los de mercado y cartera los añade placeOrder en las órdenes de agentes). */
+  features?: Record<string, unknown> | null;
 };
+
+const r2 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+
+/**
+ * Contexto de una entrada de agente: foto del mercado del día (pulso), hora, y cómo estaba la cartera del agente.
+ * Se guarda en trading_positions.features junto con los datos propios de la señal. Nunca bloquea una orden.
+ */
+async function entryContext(accountId: string, openCount: number, extra: Record<string, unknown> | null | undefined) {
+  try {
+    const now = new Date();
+    const [pulse] = await prisma.$queryRawUnsafe<{ data: Record<string, unknown> | null }[]>(
+      `SELECT "data" FROM "trading_market_pulse" ORDER BY "day" DESC LIMIT 1`,
+    ).catch(() => []);
+    const d: Record<string, unknown> = pulse?.data ?? {};
+    const lastHour = await prisma.trading_positions.count({ where: { account_id: accountId, created_at: { gte: new Date(now.getTime() - 3_600_000) } } });
+    const madrid = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "numeric", hourCycle: "h23", weekday: "short" }).formatToParts(now);
+    return {
+      v: 1,
+      at: now.toISOString(),
+      hour: Number(madrid.find((x) => x.type === "hour")?.value ?? now.getUTCHours()),
+      weekday: (now.getUTCDay() + 6) % 7, // 0 = lunes
+      market: {
+        btcPrice: r2(d.btcPrice),
+        btcCh24h: r2(d.btcCh24h),
+        btcRsi14: r2(d.btcRsi14),
+        btcVsMa200Pct: r2(d.btcVsMa200Pct),
+        btcVolRatio: r2(d.btcVolRatio),
+        btcDominance: r2(d.btcDominance),
+        fearGreed: r2(d.fearGreed),
+        fundingPct: typeof d.fundingPct === "number" ? d.fundingPct : null,
+        dollarCh30d: r2(d.dollarCh30d),
+      },
+      book: { openBefore: openCount, enteredLastHour: lastHour },
+      signal: extra ?? {},
+    };
+  } catch (e) {
+    console.error("[trading] contexto de entrada", e instanceof Error ? e.message.slice(0, 200) : e);
+    return extra ? { v: 1, signal: extra } : null;
+  }
+}
 
 export function parseOrder(body: Record<string, unknown>): OrderInput {
   const symbol = typeof body.symbol === "string" ? body.symbol.trim().toUpperCase().slice(0, 20) : "";
@@ -447,6 +489,8 @@ export async function placeOrder(workspaceId: string, userId: string | null, ord
     source: o.source ?? "manual",
     notes: o.notes ?? null,
     created_by: userId,
+    // Solo en órdenes de agentes: con qué contexto entró (para aprender de sus resultados).
+    ...(agent ? { features: ((await entryContext(a.id, openCount, o.features)) ?? undefined) as Prisma.InputJsonValue | undefined } : {}),
   };
   if (o.execution === "next_open") {
     const p = await prisma.trading_positions.create({ data: { ...base, status: "pendiente" } });
