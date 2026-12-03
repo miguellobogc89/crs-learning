@@ -56,27 +56,34 @@ export function LabPlanStart() {
     </div>
   );
 
-  const { areas, overall, months } = d.data;
-  const all = tone(overall);
+  const { factors, score, months, income } = d.data;
+  const all = score === null ? tone(null) : tone(score / 100);
   return (
     <div className="pb-6">
       <div className="finance-rise px-1 pt-2 text-center">
-        <p className="text-sm text-slate-500">Tu situación ahora</p>
+        <p className="text-sm text-slate-500">Tu salud financiera</p>
         <p className="mt-1 text-[44px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">
-          {overall === null ? "—" : num(overall)}<span className="text-xl font-semibold text-slate-400"> /10</span>
+          {score === null ? "—" : score.toLocaleString("es-ES")}<span className="text-xl font-semibold text-slate-400"> /1.000</span>
         </p>
         <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${all.chip}`}>{all.word}</span>
-        <p className="mt-2 text-xs text-slate-400">Con tus {months} últimos meses</p>
+        <p className="mt-2 text-xs text-slate-400">Con tus {months} últimos meses. Mide tus hábitos, no cuánto cobras.</p>
       </div>
-      <ul className="mt-6 divide-y divide-slate-100">
-        {areas.map((a, i) => {
+      {income && (
+        <div className="finance-rise mt-6 border-t border-slate-100 pt-3.5" style={{ animationDelay: "120ms" }}>
+          <span className="block text-[15px] font-semibold text-slate-900">Tus ingresos</span>
+          <span className="mt-0.5 block text-[13.5px] leading-snug text-slate-600">{income.text}</span>
+        </div>
+      )}
+      <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
+        {factors.map((a, i) => {
           const t = tone(a.score);
           return (
-            <li key={a.key} className="finance-rise flex items-start gap-3 py-3.5" style={{ animationDelay: `${150 + i * 90}ms` }}>
+            <li key={a.key} className="finance-rise flex items-start gap-3 py-3.5" style={{ animationDelay: `${200 + i * 90}ms` }}>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold text-slate-900">{a.title}</span>
                 <span className="mt-0.5 block text-[13.5px] leading-snug text-slate-600">{a.detail}</span>
                 <span className="mt-0.5 block text-xs text-slate-400">{a.reference}</span>
+                {a.tip && <span className="mt-1 block text-xs text-blue-700">{a.tip}</span>}
               </span>
               <span className={`shrink-0 rounded-xl px-2.5 py-1 text-[15px] font-bold tabular-nums ${t.chip}`}>{a.score === null ? "—" : num(a.score)}</span>
             </li>
