@@ -178,7 +178,7 @@ function Tag({ children, cls }: { children: ReactNode; cls: string }) {
 }
 
 /**
- * La fila de una operación. Arriba: activo, agente y si es corto (pastillas); a la derecha, el resultado.
+ * La fila de una operación. Arriba: activo y si es corto (pastilla); a la derecha, el resultado. El agente va en el detalle.
  * Abajo: entrada → ahora (o → salida) y cuándo; a la derecha, la rentabilidad. El estado solo se muestra si no
  * está cerrada (una cerrada se entiende por la flecha «→ salida» y la fecha). La flecha de la fila, solo en web.
  */
@@ -193,7 +193,6 @@ export function OperationRow({ op, onOpen }: { op: Op; onOpen?: () => void }) {
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <b className="shrink-0 text-[15px] font-semibold text-slate-900">{coin(op.symbol)}</b>
-          {op.origin && <Tag cls="bg-slate-100 text-slate-600">{op.origin}</Tag>}
           {op.short && <Tag cls="bg-rose-50 text-rose-700">Corto{op.leverage && op.leverage > 1 ? ` x${op.leverage}` : ""}</Tag>}
           {op.status !== "cerrada" && <Tag cls={st.cls}>{st.label}</Tag>}
         </span>
