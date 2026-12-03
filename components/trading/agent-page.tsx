@@ -1,6 +1,8 @@
 "use client";
 // Página de un agente: su gráfica arriba, sus datos y, en pestañas, lo que tiene abierto, su historial,
 // sus decisiones y cómo opera (su ficha). Para cualquier público: todo explicado sin jerga.
+import { OperationList, opsFromPositions, sortOps } from "./operation";
+import type { PositionView } from "@/lib/trading/accounts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Info, Wallet } from "lucide-react";
 import { api, dayFmt, errorText, eur, eur0, flat, int, pct, primary, tone } from "./format";
@@ -321,64 +323,21 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
           ))}
         </div>
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          {tab === "abiertas" &&
-            (a.positions.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">Ahora mismo no tiene nada: todo en efectivo.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {a.positions.map((p) => (
-                  <li key={p.id} className="px-5 py-3.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <AssetIcon symbol={p.symbol} name={p.name} size="sm" />
-                        <span className="min-w-0">
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-semibold text-slate-900">{p.name}</span>
-                            {p.direction === "short" && <Pill color="rose">Corto</Pill>}
-                          </span>
-                          <span className="block text-xs text-slate-500">
-                            {p.status === "pendiente" ? "Se compra en la próxima apertura" : `${int(p.quantity)} a ${eur(p.entryPrice ?? p.plannedEntry)}`}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="text-right">
-                        <span className={`block font-semibold tabular-nums ${tone(p.unrealized)}`}>{p.unrealized === null ? "—" : `${p.unrealized >= 0 ? "+" : ""}${eur(p.unrealized, 2)}`}</span>
-                        <span className="block text-xs tabular-nums text-slate-500">ahora {eur(p.lastPrice)}</span>
-                      </span>
-                    </div>
-                    <StopLine p={p} noTarget={a.kamikaze?.noTarget ?? false} />
-                  </li>
-                ))}
-              </ul>
-            ))}
+          {tab === "abiertas" && (
+            <OperationList
+              className="px-4"
+              ops={sortOps(opsFromPositions(a.positions as PositionView[], a.name))}
+              empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Ahora mismo no tiene nada: todo en efectivo.</p>}
+            />
+          )}
 
-          {tab === "historial" &&
-            (a.closed.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha cerrado ninguna operación.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {a.closed.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <span className="flex min-w-0 items-center gap-3">
-                      <AssetIcon symbol={p.symbol} name={p.name} size="sm" />
-                      <span className="min-w-0">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate font-medium text-slate-900">{p.name}</span>
-                          {"direction" in p && p.direction === "short" && <Pill color="rose">Corto</Pill>}
-                        </span>
-                        <span className="block text-xs text-slate-500">
-                          {dayFmt(p.exitDay)} · {p.exitReason ?? "cerrada"} · {eur(p.entryPrice)} → {eur(p.exitPrice)}
-                        </span>
-                      </span>
-                    </span>
-                    <span className={`shrink-0 font-semibold tabular-nums ${tone(p.pnl)}`}>
-                      {(p.pnl ?? 0) >= 0 ? "+" : ""}
-                      {eur(p.pnl, 2)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ))}
+          {tab === "historial" && (
+            <OperationList
+              className="px-4"
+              ops={sortOps(opsFromPositions(a.closed as PositionView[], a.name))}
+              empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha cerrado ninguna operación.</p>}
+            />
+          )}
 
           {tab === "decisiones" &&
             (a.proposals.length === 0 ? (

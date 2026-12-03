@@ -15,6 +15,7 @@ import { AgentAvatar, ErrorNote, LoadingCard, Modal, ReturnPill, StopTargetBar }
 import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
+import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
 
 type Wallets = Awaited<ReturnType<typeof getWallets>>;
 type Mine = Awaited<ReturnType<typeof myAgents>>;
@@ -177,7 +178,7 @@ export function CarteraPanel() {
       />
 
       <PortfolioColumns
-        opportunities={<MyOpportunities data={manual} mirrors={mirrors.mirrors} canManage={mirrors.canManage} onChange={load} />}
+        opportunities={<MyOpportunities data={manual} mirrors={mirrors.mirrors} />}
         agents={(
           <PortfolioAgents count={`${mine.owned.length} de ${mine.max}`}>
             <ul className="space-y-1">
@@ -582,78 +583,31 @@ function AddAgentModal({ agents, onClose, onAdded }: { agents: Agent[]; onClose:
   );
 }
 
-const TRADE_STATUS: Record<string, { label: string; cls: string }> = {
-  abriendo: { label: "Comprando…", cls: "bg-blue-50 text-blue-700" },
-  abierta: { label: "Abierta", cls: "bg-emerald-50 text-emerald-700" },
-  vendiendo: { label: "Vendiendo…", cls: "bg-blue-50 text-blue-700" },
-  cerrada: { label: "Cerrada", cls: "bg-slate-100 text-slate-600" },
-  omitida: { label: "No se compró", cls: "bg-slate-100 text-slate-500" },
-  error: { label: "Revisa el exchange", cls: "bg-orange-50 text-orange-700" },
-};
-const ACTIVE = ["abriendo", "abierta", "vendiendo", "error"];
 type Filter = "todas" | "activas" | "historial";
 
 /**
- * Tus oportunidades ejecutadas con dinero real: abiertas e historial en una sola lista. En las abiertas,
- * «Seguir si sube» (al llegar al objetivo, el stop sube y acompaña al precio) y «Cerrar» (vende ya).
+ * Actividad de tu dinero real: las copias de tus agentes en tu exchange (y tus operaciones manuales antiguas),
+ * abiertas e historial en una sola lista. Cada fila abre el mismo detalle que en el resto de la app.
  */
-function MyOpportunities({ data, mirrors, canManage, onChange }: { data: Manual | null; mirrors: Mirror[]; canManage: boolean; onChange: () => Promise<void> }) {
+function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirror[] }) {
   const [filter, setFilter] = useState<Filter>("todas");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Mi cartera real: operaciones manuales y ejecuciones de copias reales, sin mezclar ensayos.
-  const copied: Trade[] = mirrors.flatMap((m) => m.legs
-    .filter((l) => l.mode === "real" && ["abriendo", "abierta", "vendiendo", "cerrada"].includes(l.status))
-    .map((l) => ({
-      id: "copia:" + l.id, ideaId: "", symbol: l.symbol, pair: l.pair,
-      status: l.status, amount: l.amount ?? 0,
-      invested: l.quantity != null && l.entryPrice != null ? l.quantity * l.entryPrice : (l.amount ?? 0),
-      entry: l.entryPrice, stop: l.stop ?? 0, initialStop: l.initialStop ?? l.stop ?? 0, exitPrice: l.exitPrice ?? null, target: 0, trail: false, trailing: false,
-      price: l.price ?? null, result: l.status === "cerrada" ? l.result : (l.unrealized ?? null),
-      note: (l.short ? "Corto copiado de " : "Copia automática de ") + m.name, openedAt: l.openedAt, closedAt: l.closedAt,
-      origin: m.name, short: !!l.short, leverage: l.leverage ?? null, margin: l.amount ?? null, feePct: l.feePct,
-    })));
-  const trades: Trade[] = [...(data?.trades ?? []).map((t) => ({ ...t, origin: null })), ...copied]
-    .sort((a, b) => (b.closedAt ?? b.openedAt ?? "").localeCompare(a.closedAt ?? a.openedAt ?? ""));
-  const active = trades.filter((t) => ACTIVE.includes(t.status));
-  const history = trades.filter((t) => !ACTIVE.includes(t.status));
-  const list = filter === "activas" ? active : filter === "historial" ? history : [...active, ...history];
-  // «Seguir si sube» solo existe en tus operaciones (no en las copias de agentes ni en cortos).
-  // Sin operativa propia: «Seguir si sube» ya no aplica (las copias de agentes siguen la gestión del agente).
-  const showTrail = false;
-  const closed = history.filter((t) => t.status === "cerrada");
-  const wins = closed.filter((t) => (t.result ?? 0) > 0).length;
-
-  const run = async (key: string, fn: () => Promise<unknown>) => {
-    setBusy(key);
-    setError(null);
-    try {
-      await fn();
-      await onChange();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const close = (id: string, name: string) => {
-    if (!window.confirm(`¿Cerrar ${name}? Se vende ya a mercado.`)) return;
-    void run(`cerrar:${id}`, () => api("manual/sell", { id }));
-  };
-  const trail = (id: string, on: boolean) => void run(`seguir:${id}`, () => api("manual/trail", { id, trail: on }));
+  const ops = sortOps([...opsFromManual(data?.trades ?? []), ...mirrors.flatMap((m) => opsFromMirror(m))]);
+  const active = ops.filter(isOpen);
+  const history = ops.filter((o) => !isOpen(o));
+  const list = filter === "activas" ? active : filter === "historial" ? history : ops;
+  const wins = history.filter((o) => (o.result ?? 0) > 0).length;
 
   return (
     <PortfolioOpportunities>
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
         <h2 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-lg font-semibold text-slate-900">
           <Flame className="h-5 w-5 text-orange-500" /> Actividad de mi cartera
-
-          {closed.length > 0 && <span className="text-xs font-normal text-slate-400">· acierto {Math.round((wins / closed.length) * 100)} % ({wins}/{closed.length})</span>}
+          {history.length > 0 && <span className="text-xs font-normal text-slate-400">· acierto {Math.round((wins / history.length) * 100)} % ({wins}/{history.length})</span>}
         </h2>
-        <div className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:w-auto" role="group" aria-label="Filtrar oportunidades">
+        <div className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:w-auto" role="group" aria-label="Filtrar operaciones">
           {(
             [
-              ["todas", `Todas · ${trades.length}`],
+              ["todas", `Todas · ${ops.length}`],
               ["activas", `Abiertas · ${active.length}`],
               ["historial", `Historial · ${history.length}`],
             ] as const
@@ -670,360 +624,13 @@ function MyOpportunities({ data, mirrors, canManage, onChange }: { data: Manual 
           ))}
         </div>
       </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
       {data?.problem && <p className="mb-2 px-1 text-xs text-amber-700">{data.problem}.</p>}
-
-      {!data && copied.length === 0 ? (
-        <p className="px-1 py-6 text-sm text-slate-500">No se pudieron cargar las operaciones de tu cartera.</p>
-      ) : list.length === 0 ? (
-        <div className="px-1 py-8 text-center text-sm text-slate-500">
-          {filter === "historial" ? "Todavía no hay operaciones cerradas." : "No hay posiciones abiertas registradas."}{" "}
-          <Link href="/trading/oportunidades" className="font-semibold text-blue-700 hover:underline">
-            Ver oportunidades
-          </Link>
-        </div>
-      ) : (
-        <>
-        <MobileTrades list={list} canManage={canManage} busy={busy} onTrail={trail} onClose={close} />
-        <div className="hidden max-h-[32rem] overflow-auto md:block">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="sticky top-0 z-10 bg-white">
-              <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-2 py-2">Activo</th>
-                <th className="px-2 py-2">Estado</th>
-                <th className="px-2 py-2 text-right">Invertido</th>
-                <th className="px-2 py-2 text-right">Entrada → ahora</th>
-                <th className="w-40 px-2 py-2">Stop · objetivo</th>
-                <th className="px-2 py-2 text-right">Resultado</th>
-                {showTrail && (
-                  <th className="px-2 py-2 text-center" title="Al llegar al objetivo, en vez de vender, el stop sube y acompaña al precio">
-                    Seguir si sube
-                  </th>
-                )}
-                <th className="px-2 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((t) => {
-                const name = coin(t.symbol);
-                const open = t.status === "abierta";
-                const st = TRADE_STATUS[t.status] ?? { label: t.status, cls: "bg-slate-100 text-slate-600" };
-                const resultPct = t.result !== null && t.invested > 0 ? (t.result / t.invested) * 100 : null;
-                const exit = t.status === "cerrada" && t.result !== null && t.entry && t.invested > 0 ? t.entry * (1 + ((t.short ? -1 : 1) * t.result) / t.invested) : null;
-                return (
-                  <tr key={t.id} className="border-b border-slate-100/80 align-middle" title={t.note ?? undefined}>
-                    <td className="px-2 py-2.5">
-                      <b className="font-semibold text-slate-900">{name}</b>
-                      <span className="block text-[11px] text-slate-400">
-                        {t.origin ? `Agente: ${t.origin}${t.short ? ` · corto${t.leverage ? ` x${t.leverage}` : ""}` : ""} · ` : "Manual · "}{t.status === "cerrada" && t.closedAt ? `cerrada ${dateTime(t.closedAt)}` : t.openedAt ? `desde ${dateTime(t.openedAt)}` : dateTime(t.closedAt)}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>{st.label}</span>
-                      {open && !t.origin && t.trailing && <span className="ml-1 text-[11px] text-emerald-700">stop subiendo</span>}
-                    </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-slate-700">{eur(t.invested, 2)}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-slate-600">
-                      {t.entry ? eur(t.entry) : "—"}
-                      {open && t.price !== null && (
-                        <>
-                          {" "}
-                          <ArrowRight className="inline h-3 w-3 text-slate-400" /> <b className="font-semibold text-slate-900">{eur(t.price)}</b>
-                        </>
-                      )}
-                      {!open && exit !== null && (
-                        <span className="block text-[11px] text-slate-400" title="Precio de salida aproximado (sin comisiones)">
-                          salida ≈ {eur(exit)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5">
-                      {!t.origin && t.entry && t.status !== "omitida" ? (
-                        <>
-                          {open && <StopTargetBar stop={t.stop} target={t.target} price={t.price} entry={t.entry} />}
-                          <span className="mt-1 flex justify-between text-[11px] tabular-nums text-slate-500">
-                            <span className="text-red-700">{eur(t.stop)}</span>
-                            <span className="text-emerald-700">{eur(t.target)}</span>
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className={`px-2 py-2.5 text-right font-semibold tabular-nums ${tone(t.result ?? 0)}`}>
-                      {t.result === null ? "—" : signed(t.result)}
-                      {resultPct !== null && <span className="block text-[11px] font-normal">{pctText(resultPct)}</span>}
-                    </td>
-                    {showTrail && (
-                    <td className="px-2 py-2.5 text-center">
-                      {open && !t.origin ? (
-                        <label className="inline-flex cursor-pointer items-center justify-center" title={t.trail ? "Quitar: venderá al llegar al objetivo" : "Al llegar al objetivo, seguir mientras suba"}>
-                          {busy === `seguir:${t.id}` ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-                          ) : (
-                            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={t.trail} disabled={!canManage || busy !== null} onChange={(e) => trail(t.id, e.target.checked)} />
-                          )}
-                        </label>
-                      ) : t.trail ? (
-                        <span className="text-[11px] text-slate-400">sí</span>
-                      ) : null}
-                    </td>
-                    )}
-                    <td className="px-2 py-2.5 text-right">
-                      {open && !t.origin && canManage && (
-                        <button
-                          type="button"
-                          disabled={busy !== null}
-                          onClick={() => close(t.id, name)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
-                        >
-                          {busy === `cerrar:${t.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />} Cerrar
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        </>
-      )}
-      <p className="mt-2 px-1 text-[11px] text-slate-400">Operaciones registradas en tu cartera: compras manuales y copias ejecutadas en real. Las operaciones del agente que no llegaron a ejecutarse en tu exchange no aparecen.</p>
+      <OperationList
+        ops={list}
+        className="-mx-1 max-h-[32rem] overflow-auto"
+        empty={<p className="px-1 py-8 text-center text-sm text-slate-500">{filter === "historial" ? "Todavía no hay operaciones cerradas." : "No hay operaciones abiertas ahora."}</p>}
+      />
+      <p className="mt-2 px-1 text-[11px] text-slate-400">Operaciones de tus agentes ejecutadas con tu dinero. Las que el agente hizo y no llegaron a tu exchange no aparecen.</p>
     </PortfolioOpportunities>
-  );
-}
-
-/** Precio de salida: el real si está guardado; si no, el que sale del resultado (aprox., sin comisiones). */
-function exitOf(t: Trade): { price: number | null; approx: boolean } {
-  if (t.exitPrice) return { price: t.exitPrice, approx: false };
-  if (t.status === "cerrada" && t.entry && t.result !== null && t.invested > 0) return { price: t.entry * (1 + ((t.short ? -1 : 1) * t.result) / t.invested), approx: true };
-  return { price: null, approx: false };
-}
-
-/** Cifras del detalle de una operación (panel que sube desde abajo). */
-function detailRows(t: Trade): [string, string, string][] {
-  const open = t.status === "abierta";
-  const exit = exitOf(t);
-  const rows: [string, string, string][] = t.short
-    ? [
-        ["Garantía", t.margin != null ? eur(t.margin, 2) : "—", "text-slate-900"],
-        ["Apalancamiento", t.leverage ? `x${t.leverage}` : "—", "text-slate-900"],
-        ["Tamaño del corto", eur(t.invested, 2), "text-slate-900"],
-      ]
-    : [["Invertido", eur(t.invested, 2), "text-slate-900"]];
-  rows.push(["Resultado", t.result === null ? "—" : `${signed(t.result)}${t.invested > 0 ? ` · ${pctText((t.result / t.invested) * 100)}` : ""}`, tone(t.result ?? 0)]);
-  rows.push(["Entrada", t.entry ? eur(t.entry) : "—", "text-slate-900"]);
-  rows.push(open ? ["Precio ahora", t.price !== null ? eur(t.price) : "—", "text-slate-900"] : [exit.approx ? "Salida aprox." : "Salida", eur(exit.price), "text-slate-900"]);
-  // Comisiones (estimadas con la tarifa del exchange): entrada sobre lo comprado; salida sobre lo vendido
-  // o, si sigue abierta, sobre lo que valdría al precio de ahora.
-  if (t.feePct > 0 && t.entry && t.invested > 0) {
-    const rate = t.feePct / 100;
-    const entryFee = t.invested * rate;
-    const out = open ? t.price : exit.price;
-    const exitFee = out ? t.invested * (out / t.entry) * rate : null;
-    const feeText = (v: number | null) => (v === null ? "—" : v > 0 && v < 0.01 ? "< 0,01 €" : eur(v, 2));
-    const rateText = `${String(t.feePct).replace(".", ",")} %`;
-    rows.push([`Comisión entrada · ${rateText}`, feeText(entryFee), "text-slate-700"]);
-    rows.push([`Comisión salida${open ? " (si vendes ya)" : ""}`, feeText(exitFee), "text-slate-700"]);
-  }
-  if (t.stop > 0) rows.push([open ? "Stop ahora" : "Último stop", eur(t.stop), "text-rose-700"]);
-  if (t.target > 0) rows.push(["Objetivo", eur(t.target), "text-emerald-700"]);
-  return rows;
-}
-
-/** ¿Se ha movido el stop desde que entró? (stop de persecución: sube en las compras, baja en los cortos). */
-function stopMove(t: Trade) {
-  if (!(t.stop > 0) || !(t.initialStop > 0)) return null;
-  const pct = ((t.stop - t.initialStop) / t.initialStop) * 100;
-  if (Math.abs(pct) < 0.05) return { moved: false, pct: 0, favor: false };
-  return { moved: true, pct, favor: t.short ? pct < 0 : pct > 0 };
-}
-
-function StopMove({ t }: { t: Trade }) {
-  const m = stopMove(t);
-  if (!m) return null;
-  return (
-    <div className={`rounded-xl px-3 py-2.5 text-xs ${m.moved && m.favor ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-600"}`}>
-      {m.moved ? (
-        <>
-          <b className="font-semibold">Stop de persecución {m.favor ? "activo" : "movido"}:</b> de {eur(t.initialStop)} a {eur(t.stop)} ({m.pct > 0 ? "+" : ""}
-          {m.pct.toFixed(1).replace(".", ",")} %){m.favor ? (t.short ? ", ha bajado detrás del precio." : ", ha subido detrás del precio.") : "."}
-        </>
-      ) : (
-        <>
-          <b className="font-semibold">Stop sin mover:</b> sigue en el inicial, {eur(t.initialStop)}.
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Gráfico simple del precio durante la operación: entrada, salida (o ahora), stop inicial y stop actual. */
-function TradeChart({ t }: { t: Trade }) {
-  const [points, setPoints] = useState<{ t: number; c: number }[] | null>(null);
-  const opened = t.openedAt ? new Date(t.openedAt).getTime() : null;
-  const closed = t.closedAt ? new Date(t.closedAt).getTime() : null;
-  useEffect(() => {
-    if (!opened) return;
-    const end = closed ?? Date.now();
-    const pad = Math.max(30 * 60_000, (end - opened) * 0.1);
-    let alive = true;
-    api<{ points: { t: number; c: number }[] }>(`trade-chart?symbol=${encodeURIComponent(t.symbol)}&from=${Math.floor(opened - pad)}&to=${Math.floor(end + (closed ? pad : 0))}`)
-      .then((r) => alive && setPoints(r.points), () => alive && setPoints([]));
-    return () => {
-      alive = false;
-    };
-  }, [t.symbol, opened, closed]);
-  if (!opened) return null;
-  if (points === null) return <div className="h-36 animate-pulse rounded-xl bg-slate-50" />;
-  if (points.length < 2) return <p className="text-xs text-slate-400">Sin gráfico para {coin(t.symbol)}.</p>;
-
-  const W = 320, H = 140, P = 6;
-  const exit = exitOf(t).price;
-  const levels = [t.entry ?? null, t.stop > 0 ? t.stop : null, t.initialStop > 0 ? t.initialStop : null, t.target > 0 ? t.target : null, exit].filter((v): v is number => v !== null && v > 0);
-  const ys = [...points.map((p) => p.c), ...levels];
-  const lo = Math.min(...ys), hi = Math.max(...ys);
-  const span = hi - lo || hi * 0.01 || 1;
-  const t0 = points[0].t, t1 = points[points.length - 1].t;
-  const x = (v: number) => P + ((v - t0) / Math.max(1, t1 - t0)) * (W - 2 * P);
-  const y = (v: number) => P + (1 - (v - lo) / span) * (H - 2 * P);
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.c).toFixed(1)}`).join(" ");
-  const hline = (v: number, cls: string, dash?: string) => <line x1={P} x2={W - P} y1={y(v)} y2={y(v)} className={cls} strokeWidth={1} strokeDasharray={dash} />;
-  const stopMoved = stopMove(t)?.moved;
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" role="img" aria-label={`Precio de ${coin(t.symbol)} durante la operación`}>
-        {opened >= t0 && <line x1={x(opened)} x2={x(opened)} y1={P} y2={H - P} className="stroke-slate-200" strokeWidth={1} />}
-        {closed && closed <= t1 && <line x1={x(closed)} x2={x(closed)} y1={P} y2={H - P} className="stroke-slate-200" strokeWidth={1} />}
-        {t.target > 0 && hline(t.target, "stroke-emerald-500", "4 3")}
-        {stopMoved && t.initialStop > 0 && hline(t.initialStop, "stroke-rose-300", "2 3")}
-        {t.stop > 0 && hline(t.stop, "stroke-rose-500", "4 3")}
-        {t.entry && hline(t.entry, "stroke-slate-400", "4 3")}
-        <path d={path} fill="none" className="stroke-blue-600" strokeWidth={1.75} strokeLinejoin="round" />
-        {t.entry && opened >= t0 && <circle cx={x(opened)} cy={y(t.entry)} r={3.5} className="fill-slate-700" />}
-        {exit && closed && closed <= t1 && <circle cx={x(closed)} cy={y(exit)} r={3.5} className={(t.result ?? 0) >= 0 ? "fill-emerald-600" : "fill-rose-600"} />}
-      </svg>
-      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-blue-600" /> Precio</span>
-        {t.entry && <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-slate-400" /> Entrada</span>}
-        {t.stop > 0 && <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-rose-500" /> Stop{stopMoved ? " ahora" : ""}</span>}
-        {stopMoved && <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-rose-300" /> Stop inicial</span>}
-        {t.target > 0 && <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-emerald-500" /> Objetivo</span>}
-        {closed && <span className="inline-flex items-center gap-1"><i className={`inline-block h-2 w-2 rounded-full ${(t.result ?? 0) >= 0 ? "bg-emerald-600" : "bg-rose-600"}`} /> Salida</span>}
-      </div>
-    </div>
-  );
-}
-
-type Trade = Manual["trades"][number] & { origin?: string | null; short?: boolean; leverage?: number | null; margin?: number | null };
-
-/**
- * Móvil: tus oportunidades como lista (dos líneas por operación). Al tocar una, sube desde abajo su
- * detalle con «Seguir si sube» y «Cerrar» en grande.
- */
-function MobileTrades({
-  list,
-  canManage,
-  busy,
-  onTrail,
-  onClose,
-}: {
-  list: Trade[];
-  canManage: boolean;
-  busy: string | null;
-  onTrail: (id: string, on: boolean) => void;
-  onClose: (id: string, name: string) => void;
-}) {
-  const [selId, setSelId] = useState<string | null>(null);
-  const sel = list.find((t) => t.id === selId) ?? null;
-  return (
-    <>
-      <ul className="-mx-1 max-h-[26rem] divide-y divide-slate-100 overflow-auto md:hidden">
-        {list.map((t) => {
-          const name = coin(t.symbol);
-          const open = t.status === "abierta";
-          const st = TRADE_STATUS[t.status] ?? { label: t.status, cls: "bg-slate-100 text-slate-600" };
-          const resultPct = t.result !== null && t.invested > 0 ? (t.result / t.invested) * 100 : null;
-          return (
-            <li key={t.id}>
-              <button type="button" onClick={() => setSelId(t.id)} className="flex w-full items-center gap-3 px-1 py-3 text-left active:bg-slate-50">
-                <AssetIcon symbol={t.symbol} name={name} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <b className="truncate text-[15px] font-semibold text-slate-900">{name}</b>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>{st.label}</span>
-                    {open && !t.origin && t.trail && <span className="shrink-0 text-[11px] font-medium text-emerald-700">sigue si sube</span>}
-                  </span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {t.origin ? `Agente: ${t.origin}${t.short && t.leverage ? ` · x${t.leverage}` : ""} · ` : "Manual · "}{eur(t.invested, 2)} ·{" "}
-                    {open && t.entry && t.price !== null ? `${eur(t.entry)} → ${eur(t.price)}` : t.status === "cerrada" && t.closedAt ? `cerrada ${dateTime(t.closedAt)}` : dateTime(t.openedAt)}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <b className={`block text-sm font-semibold tabular-nums ${tone(t.result ?? 0)}`}>{t.result === null ? "—" : signed(t.result)}</b>
-                  {resultPct !== null && <span className={`block text-[11px] tabular-nums ${tone(resultPct)}`}>{pctText(resultPct)}</span>}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
-      {sel && (
-        <Modal
-          open
-          onClose={() => setSelId(null)}
-          title={
-            <span className="flex items-center gap-2">
-              {coin(sel.symbol)}
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${(TRADE_STATUS[sel.status] ?? { cls: "bg-slate-100 text-slate-600" }).cls}`}>{TRADE_STATUS[sel.status]?.label ?? sel.status}</span>
-            </span>
-          }
-          subtitle={sel.origin ? `Agente: ${sel.origin}${sel.short ? ` · corto${sel.leverage ? ` x${sel.leverage}` : ""}` : ""} · ${dateTime(sel.openedAt)}` : sel.status === "cerrada" && sel.closedAt ? `Cerrada el ${dateTime(sel.closedAt)}` : sel.openedAt ? `Desde el ${dateTime(sel.openedAt)}` : undefined}
-          footer={
-            sel.status === "abierta" && !sel.origin && canManage ? (
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => onClose(sel.id, coin(sel.symbol))}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 text-base font-semibold text-white active:bg-rose-700 disabled:opacity-60"
-              >
-                {busy === `cerrar:${sel.id}` ? <Loader2 className="h-5 w-5 animate-spin" /> : <Crosshair className="h-5 w-5" />} Cerrar (vender ya)
-              </button>
-            ) : undefined
-          }
-        >
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-              {detailRows(sel).map(([label, value, cls]) => (
-                <div key={label}>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-                  <div className={`mt-0.5 text-base font-semibold tabular-nums ${cls}`}>{value}</div>
-                </div>
-              ))}
-            </div>
-            <StopMove t={sel} />
-            <TradeChart t={sel} />
-            {sel.status === "abierta" && !sel.origin && sel.entry && <StopTargetBar stop={sel.stop} target={sel.target} price={sel.price} entry={sel.entry} />}
-            {sel.status === "abierta" && !sel.origin && (
-              <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
-                <span>
-                  <b className="block text-[15px] font-semibold text-slate-900">Seguir si sube</b>
-                  <span className="block text-xs text-slate-500">Al llegar al objetivo, en vez de vender, el stop sube y acompaña al precio.</span>
-                </span>
-                {busy === `seguir:${sel.id}` ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-slate-400" />
-                ) : (
-                  <input type="checkbox" className="h-6 w-6 shrink-0 accent-emerald-600" checked={sel.trail} disabled={!canManage || busy !== null} onChange={(e) => onTrail(sel.id, e.target.checked)} />
-                )}
-              </label>
-            )}
-            {sel.note && <p className="text-xs text-slate-500">{sel.note}</p>}
-          </div>
-        </Modal>
-      )}
-    </>
   );
 }

@@ -16,6 +16,7 @@ import { PulsePanel } from "./pulse-panel";
 import { AssetIcon } from "./asset-icon";
 import { EquityChart } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
+import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
 
 type Summary = Awaited<ReturnType<typeof getSummary>>;
 type Virtual = Awaited<ReturnType<typeof getPortfolio>>;
@@ -148,10 +149,13 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const from = per.ms ? Math.max(Date.now() - per.ms, since) : since || firstEvent;
   const series = pnlSeries(pnl?.events ?? [], fig.open, from);
   const periodPct = pnl && pnl.base > 0 ? (series.total / pnl.base) * 100 : null;
-  const openItems = [
-    ...(mirrors?.mirrors ?? []).filter(m => m.active && m.mode === "real").flatMap(m => m.legs.filter(l => l.mode === "real" && l.status === "abierta").map(l => ({ id: l.id, symbol: l.symbol, source: `${m.name}${l.short ? " · corto" : ""}${l.leverage && l.leverage > 1 ? ` x${l.leverage}` : ""}`, result: l.unrealized }))),
-    ...(manual?.trades ?? []).filter(t => t.status === "abierta").map(t => ({ id: t.id, symbol: t.symbol, source: "Tuya", result: t.result })),
-  ];
+  // Las mismas operaciones y el mismo detalle que en Mi cartera.
+  const realOps = sortOps([
+    ...opsFromManual(manual?.trades ?? []),
+    ...(mirrors?.mirrors ?? []).filter((m) => m.mode === "real").flatMap((m) => opsFromMirror(m)),
+  ]);
+  const openOps = realOps.filter(isOpen);
+  const closedOps = realOps.filter((o) => !isOpen(o));
   const waiting = (mirrors?.mirrors ?? []).filter(m => m.active && m.mode === "real");
   const changeSince = async (value: string) => {
     const next = await api<PnlView>("pnl/since", { since: value ? new Date(`${value}T00:00:00`).toISOString() : null }).catch((e) => { setError(errorText(e)); return null; });
@@ -277,30 +281,18 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
               </Section>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <Section title="Abierto ahora" icon={Activity} right={openItems.length ? `${openItems.length}` : undefined}>
-                  {openItems.length ? (
-                    <ul className="divide-y divide-slate-100">
-                      {openItems.map((item) => (
-                        <li key={item.id} className="flex items-center gap-3 py-2.5 text-sm">
-                          <AssetIcon symbol={item.symbol} size="md" />
-                          <span className="min-w-0 flex-1">
-                            <b className="block truncate font-semibold text-slate-900">{item.symbol.replace(/-EUR$/, "")}</b>
-                            <span className="block truncate text-xs text-slate-500">{item.source}</span>
-                          </span>
-                          <span className={`shrink-0 text-sm font-semibold tabular-nums ${item.result === null ? "text-slate-400" : tone(item.result)}`}>
-                            {item.result === null ? "—" : signedEur(item.result)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-slate-500">
-                      Nada abierto.{waiting.length ? ` ${waiting.map((m) => m.name).join(", ")} ${waiting.length === 1 ? "espera" : "esperan"} ${waiting.some((m) => m.paused) ? "(alguno en pausa)" : "su próxima señal"}.` : ""}
-                    </p>
-                  )}
+                <Section title="Abierto ahora" icon={Activity} right={openOps.length ? `${openOps.length}` : undefined}>
+                  <OperationList
+                    ops={openOps}
+                    empty={
+                      <p className="text-sm text-slate-500">
+                        Nada abierto.{waiting.length ? ` ${waiting.map((m) => m.name).join(", ")} ${waiting.length === 1 ? "espera" : "esperan"} ${waiting.some((m) => m.paused) ? "(alguno en pausa)" : "su próxima señal"}.` : ""}
+                      </p>
+                    }
+                  />
                 </Section>
                 <Section title="Últimas operaciones" icon={History} right={<Link href="/trading/cartera" className="font-semibold text-blue-600 hover:underline">Ver mi cartera</Link>}>
-                  <RecentList items={recent} bare />
+                  <OperationList ops={closedOps} limit={6} empty={<p className="text-xs text-slate-500">Todavía no hay operaciones cerradas.</p>} />
                 </Section>
               </div>
             </>
