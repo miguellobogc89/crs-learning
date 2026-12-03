@@ -43,7 +43,7 @@ const STATUS: Record<string, string> = { abierta: "abierta", cerrada: "cerrada",
 
 function Section({ title, icon: Icon, right, children }: { title: string; icon: typeof Gauge; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className={`${card} ${flat} px-4 py-4 sm:px-5`}>
+    <section className={`${card} ${flat} min-w-0 px-4 py-4 sm:px-5`}>
       <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-900">
         <Icon className="h-4 w-4 text-slate-400" /> {title}
         {right && <span className="ml-auto text-xs font-normal text-slate-400">{right}</span>}

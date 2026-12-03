@@ -172,7 +172,16 @@ function exitOf(o: Op): { price: number | null; approx: boolean } {
 
 // ——— Fila ———
 
-/** La fila de una operación. La flecha solo en web (en móvil se entiende que se toca). */
+/** Pastilla pequeña de la fila (agente, corto). */
+function Tag({ children, cls }: { children: ReactNode; cls: string }) {
+  return <span className={`max-w-[9rem] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>{children}</span>;
+}
+
+/**
+ * La fila de una operación. Arriba: activo, agente y si es corto (pastillas); a la derecha, el resultado.
+ * Abajo: entrada → ahora (o → salida) y cuándo; a la derecha, la rentabilidad. El estado solo se muestra si no
+ * está cerrada (una cerrada se entiende por la flecha «→ salida» y la fecha). La flecha de la fila, solo en web.
+ */
 export function OperationRow({ op, onOpen }: { op: Op; onOpen?: () => void }) {
   const open = isOpen(op);
   const st = STATUS[op.status] ?? { label: op.status, cls: "bg-slate-100 text-slate-600" };
@@ -182,29 +191,31 @@ export function OperationRow({ op, onOpen }: { op: Op; onOpen?: () => void }) {
     <>
       <AssetIcon symbol={op.symbol} name={coin(op.symbol)} size="sm" />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <b className="truncate text-[15px] font-semibold text-slate-900">{coin(op.symbol)}</b>
-          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>{st.label}</span>
+        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <b className="shrink-0 text-[15px] font-semibold text-slate-900">{coin(op.symbol)}</b>
+          {op.origin && <Tag cls="bg-slate-100 text-slate-600">{op.origin}</Tag>}
+          {op.short && <Tag cls="bg-rose-50 text-rose-700">Corto{op.leverage && op.leverage > 1 ? ` x${op.leverage}` : ""}</Tag>}
+          {op.status !== "cerrada" && <Tag cls={st.cls}>{st.label}</Tag>}
         </span>
-        <span className="block truncate text-xs text-slate-500">
-          {who(op)} · {op.entry ? eur(op.entry) : "—"} → {open ? (op.price !== null ? eur(op.price) : "—") : exit !== null ? eur(exit) : "—"}
+        <span className="mt-0.5 block truncate text-xs tabular-nums text-slate-500">
+          {op.entry ? eur(op.entry) : "—"} → {open ? (op.price != null ? eur(op.price) : "—") : exit !== null ? eur(exit) : "—"}
           {" · "}
-          {open ? `desde ${when(op.openedAt)}` : `cerrada ${when(op.closedAt)}`}
+          {open ? `desde ${when(op.openedAt)}` : when(op.closedAt)}
         </span>
       </span>
       <span className="shrink-0 text-right">
         <b className={`block text-sm font-semibold tabular-nums ${op.result === null ? "text-slate-400" : tone(op.result)}`}>{op.result === null ? "—" : signed(op.result)}</b>
-        {pct !== null && <span className={`block text-[11px] tabular-nums ${tone(pct)}`}>{pctText(pct)}</span>}
+        <span className={`mt-0.5 block text-xs tabular-nums ${pct === null ? "text-slate-400" : tone(pct)}`}>{pct === null ? "—" : pctText(pct)}</span>
       </span>
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-slate-300 md:block" />
     </>
   );
   return onOpen ? (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
+    <button type="button" onClick={onOpen} className="flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
       {body}
     </button>
   ) : (
-    <div className="flex w-full items-center gap-3 px-1 py-3">{body}</div>
+    <div className="flex w-full min-w-0 items-center gap-3 px-1 py-3">{body}</div>
   );
 }
 
@@ -216,7 +227,7 @@ export function OperationList({ ops, empty, limit, className = "" }: { ops: Op[]
   if (!list.length) return <>{empty ?? <p className="px-1 py-6 text-center text-sm text-slate-500">No hay operaciones.</p>}</>;
   return (
     <>
-      <ul className={`divide-y divide-slate-100 ${className}`}>
+      <ul className={`min-w-0 divide-y divide-slate-100 ${className}`}>
         {list.map((o) => (
           <li key={o.id}>
             <OperationRow op={o} onOpen={() => setSelId(o.id)} />
