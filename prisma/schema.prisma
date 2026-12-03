@@ -2311,6 +2311,8 @@ model trading_positions {
   created_by String?
   /// Ejecutada en la apertura con el precio en directo (antes de tener la vela de cierre de ese día).
   filled_intraday Boolean @default(false)
+  /// Contexto de la entrada de un agente (mercado, señal y cartera en ese momento): base para que aprendan de sus resultados.
+  features Json?
   created_at DateTime @default(now()) @db.Timestamptz(6)
   updated_at DateTime @default(now()) @db.Timestamptz(6)
   account trading_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade)
