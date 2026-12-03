@@ -11,6 +11,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { financeContext } from "./service";
+import { categoryLabel } from "./categories";
 
 const round = (n: number) => Math.round(n);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -52,7 +53,7 @@ export async function diagnose(userId: string) {
   const year = ctx.history.slice(0, 12).filter((h) => h.count > 0);
   const months = year;
   const n = months.length;
-  if (!n) return { months: 0, income: null, factors: [] as Factor[], score: null };
+  if (!n) return { months: 0, income: null, factors: [] as Factor[], score: null, facts: null };
 
   const shape = incomeShape(year.map((m) => m.income + m.gifts));
   const income = shape.monthly;
@@ -117,6 +118,29 @@ export async function diagnose(userId: string) {
       tip: cushion !== null && cushion >= 3 ? "" : "Ir guardando hasta cubrir 3 meses de gastos te protege de imprevistos.",
     },
   ];
+  // Datos para las propuestas (bloque 2): van en la foto para que las medidas no tengan que mirar los movimientos.
+  // Extraordinarios del año, por categoría (sin conceptos: solo de qué tipo son).
+  const from = year[year.length - 1]?.cycle.start ?? "";
+  const exByCat = new Map<string, number>();
+  let exCount = 0;
+  for (const t of ctx.txs) {
+    if (!t.extraordinary || t.kind !== "gasto" || t.amount >= 0 || t.date < from) continue;
+    exCount += 1;
+    exByCat.set(t.category, (exByCat.get(t.category) ?? 0) - t.amount);
+  }
+  // Lo que se ha disparado: gasto variable de los 3 últimos meses frente a los 9 anteriores (solo lo que decides tú).
+  const VARIABLE = ["alimentacion", "comida_domicilio", "restaurantes", "bares_copas", "conciertos_espectaculos", "viajes", "hobbies", "videojuegos", "ocio", "gasolina", "transporte", "parking_peaje", "moda", "electronica", "compras", "regalos", "cuidado_personal", "mantenimiento_hogar", "muebles_decoracion", "mascotas"];
+  const catIn = (m: (typeof year)[number], key: string) => m.byCategory.find((c) => c.category === key)?.amount ?? 0;
+  const rising = year.length >= 6 ? VARIABLE.flatMap((key) => {
+    const recent = avg(year.slice(0, 3).map((m) => catIn(m, key)));
+    const before = avg(year.slice(3).map((m) => catIn(m, key)));
+    return before > 0 && recent > before * 1.2 && recent - before >= 30 ? [{ category: key, label: categoryLabel(key), recent: round(recent), usual: round(before) }] : [];
+  }).sort((a, b) => (b.recent - b.usual) - (a.recent - a.usual)).slice(0, 3) : [];
+  // Suscripciones activas al mes, y las que han subido de precio.
+  const subs = ctx.recurring.filter((r) => r.active && r.kind === "gasto" && r.category === "suscripciones" && r.frequency === "mensual");
+  const subsUp = subs.filter((r) => r.previousAmount !== null && Math.abs(r.lastAmount) > Math.abs(r.previousAmount) * 1.05)
+    .map((r) => ({ label: r.label, before: Math.abs(r.previousAmount!), now: Math.abs(r.lastAmount) }));
+
   // Nota total de 0 a 1.000: media ponderada de los factores con datos.
   const scored = factors.filter((f) => f.score !== null);
   const w = scored.reduce((t, f) => t + f.weight, 0);
@@ -132,10 +156,21 @@ export async function diagnose(userId: string) {
     },
     factors,
     score,
+    /** Datos para el bloque 2 (las propuestas). */
+    facts: {
+      income: round(income), base: round(shape.base), extraMonths: shape.extraMonths, extraAvg: round(shape.extraAvg),
+      expenses: round(expenses), fixed: round(fixed), variable: round(avg(months.map((m) => m.variableExpenses))),
+      surplus: round(surplus), surplusAll: round(surplusAll), rate, redQuarters: redQ, quarters: q,
+      extraordinary: { perMonth: round(extra), count: exCount, byCategory: [...exByCat].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, v]) => ({ category: c, label: categoryLabel(c), total: round(v) })) },
+      housing: round(housing), loans: round(loans), debtPct: debt,
+      liquidity: ctx.liquidity === null ? null : round(ctx.liquidity), cushionMonths: cushion === null ? null : Math.round(cushion * 10) / 10,
+      rising,
+      subscriptions: { perMonth: round(subs.reduce((t, r) => t + Math.abs(r.amount), 0)), count: subs.length, up: subsUp },
+    },
   };
 }
 /** Versión de las reglas del análisis: si cambia, la foto guardada se marca como antigua. */
-export const DIAGNOSIS_VERSION = 2;
+export const DIAGNOSIS_VERSION = 3;
 export type Diagnosis = Awaited<ReturnType<typeof diagnose>> & { savedAt?: string; version?: number; stale?: boolean };
 
 /** La foto guardada del último análisis (o null). El bloque 2 lee de aquí, no de los movimientos. */

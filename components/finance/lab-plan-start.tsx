@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { errorText, fapi } from "./api";
 import type { Diagnosis } from "@/lib/finance/diagnosis";
+import { measuresFor, steadyAmount, type Profile } from "@/lib/finance/measures";
 
 // Cada mensaje es un paso real del análisis.
 const STEPS = [
@@ -50,6 +51,9 @@ export function LabPlanStart() {
   useEffect(() => { fapi<{ diagnosis: Diagnosis | null }>("plan/diagnosis").then((data) => setSaved({ data, error: null })).catch((e) => setSaved({ data: null, error: errorText(e) })); }, []);
   const [phase, setPhase] = useState<"load" | "intro" | "busy" | "done">("load");
   const [detail, setDetail] = useState(false);
+  // Bloque 2: «Generar mi plan» → pregunta de perfil → propuestas.
+  const [plan, setPlan] = useState<"off" | "ask" | Profile>("off");
+  const [more, setMore] = useState(false);
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<Diagnosis | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -65,7 +69,7 @@ export function LabPlanStart() {
     if (result) { const t = setTimeout(() => setPhase("done"), 900); return () => clearTimeout(t); }
   }, [phase, step, result]);
   const start = () => {
-    setStep(0); setResult(null); setErr(null); setDetail(false); setPhase("busy");
+    setStep(0); setResult(null); setErr(null); setDetail(false); setPlan("off"); setPhase("busy");
     fapi<Diagnosis>("plan/diagnose", {}).then(setResult).catch((e) => setErr(errorText(e)));
   };
   const d = { data: result, error: err };
@@ -96,6 +100,65 @@ export function LabPlanStart() {
   const { factors, score, months, income } = d.data;
   const all = score === null ? tone(null) : tone(score / 100);
   const when = d.data.savedAt ? new Date(d.data.savedAt).toLocaleDateString("es-ES", { day: "numeric", month: "long" }) : null;
+  // Bloque 2 · pregunta de perfil.
+  if (plan === "ask") {
+    const x = steadyAmount(d.data);
+    const opts: { p: Profile; t: string; s: string }[] = [
+      { p: "relax", t: "Lo que sobre", s: "No quiero agobiarme." },
+      ...(x > 0 ? [{ p: "steady" as Profile, t: `Unos ${x.toLocaleString("es-ES")} € al mes`, s: "Y disfrutar del resto." }] : []),
+      { p: "max", t: "Todo lo que pueda", s: "Aunque tenga que apretarme." },
+    ];
+    return (
+      <div className="flex min-h-[60vh] flex-col justify-center px-1 pb-6">
+        <h2 className="text-center text-[20px] font-semibold tracking-tight text-slate-900">¿Cuánto quieres ahorrar?</h2>
+        <p className="mt-2 text-center text-sm text-slate-500">Con esto ajustamos las propuestas. Lo puedes cambiar cuando quieras.</p>
+        <ul className="mt-6 space-y-2">
+          {opts.map((o) => (
+            <li key={o.p}>
+              <button type="button" onClick={() => { setMore(false); setPlan(o.p); }} className="w-full rounded-2xl border border-slate-200 px-4 py-3.5 text-left active:bg-slate-50">
+                <span className="block text-[15px] font-semibold text-slate-900">{o.t}</span>
+                <span className="block text-sm text-slate-500">{o.s}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setPlan("off")} className="mt-5 text-sm font-medium text-slate-600 hover:underline">Volver</button>
+      </div>
+    );
+  }
+  // Bloque 2 · propuestas (las 3 primeras; el resto en «Ver más»).
+  if (plan !== "off") {
+    const all = measuresFor(d.data, plan);
+    const shown = more ? all : all.slice(0, 3);
+    const label = plan === "relax" ? "Lo que sobre" : plan === "steady" ? `Unos ${steadyAmount(d.data).toLocaleString("es-ES")} € al mes` : "Todo lo que pueda";
+    return (
+      <div className="pb-6">
+        <h2 className="text-[20px] font-semibold tracking-tight text-slate-900">Tus propuestas</h2>
+        <p className="mt-1 text-sm text-slate-500">Para «{label}». <button type="button" onClick={() => setPlan("ask")} className="font-medium text-blue-700 hover:underline">Cambiar</button></p>
+        {!d.data.facts && <p className="mt-4 text-sm text-amber-700">Actualiza el análisis para ver las propuestas.</p>}
+        {d.data.facts && !all.length && <p className="mt-4 text-sm text-slate-600">No vemos nada que cambiar: sigue así.</p>}
+        <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
+          {shown.map((m, i) => (
+            <li key={`${m.key}-${i}`} className="finance-rise py-3.5" style={{ animationDelay: `${i * 90}ms` }}>
+              <div className="flex items-start gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-slate-900">{m.title}</span>
+                  <span className="mt-0.5 block text-[13.5px] leading-snug text-slate-600">{m.text}</span>
+                </span>
+                {m.monthly > 0 && (
+                  <span className={`shrink-0 rounded-xl px-2.5 py-1 text-[13px] font-semibold tabular-nums ${m.effect === "recortar" ? "bg-amber-50 text-amber-800" : m.effect === "apartar" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
+                    {m.effect === "recortar" ? "−" : ""}{m.monthly.toLocaleString("es-ES")} €/mes
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {all.length > 3 && <button type="button" onClick={() => setMore((v) => !v)} className="mt-2 text-sm font-medium text-blue-700 hover:underline">{more ? "Ver menos" : `Ver ${all.length - 3} más`}</button>}
+        <button type="button" onClick={() => setPlan("off")} className="mt-5 w-full rounded-2xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200">Volver</button>
+      </div>
+    );
+  }
   // Resumen: el rosco con la última nota y, debajo, generar el plan (el detalle, a un toque).
   if (!detail) return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-2 pb-6 text-center">
@@ -106,10 +169,9 @@ export function LabPlanStart() {
         <button type="button" onClick={() => setDetail(true)} className="font-medium text-blue-700 hover:underline">Ver el detalle</button>
       </p>
       {d.data.stale && <p className="mt-2 max-w-xs text-xs text-amber-700">Hemos mejorado el análisis desde entonces: actualízalo para verlo con las reglas nuevas.</p>}
-      <button type="button" onClick={() => setPhase("intro")} disabled className="mt-8 w-full max-w-sm rounded-2xl bg-blue-600 py-3.5 text-[15px] font-semibold text-white shadow-sm disabled:opacity-40">
+      <button type="button" onClick={() => setPlan("ask")} className="mt-8 w-full max-w-sm rounded-2xl bg-blue-600 py-3.5 text-[15px] font-semibold text-white shadow-sm active:bg-blue-700">
         Generar mi plan
       </button>
-      <p className="mt-1.5 text-xs text-slate-400">Próximo paso: las propuestas.</p>
       <button type="button" onClick={start} className="mt-4 text-sm font-medium text-slate-600 hover:underline">Actualizar análisis</button>
     </div>
   );
