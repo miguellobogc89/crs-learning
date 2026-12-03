@@ -202,12 +202,12 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
                   <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-2">
                     {[
                       { icon: Wallet, label: "Disponible", value: eur(fig.available, 2), sub: "Sin repartir", cls: "text-slate-900" },
-                      { icon: Layers, label: "Invertido", value: eur(fig.invested, 2), sub: `Agentes ${eur(fig.agents, 2)} · Tus operaciones ${eur(fig.own, 2)}`, cls: "text-slate-900" },
+                      { icon: Layers, label: "Invertido", value: eur(fig.invested, 2), sub: "En tus agentes", cls: "text-slate-900" },
                       {
                         icon: TrendingUp,
                         label: fig.since ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(fig.since))}` : "Ganancia o pérdida",
                         value: signedEur(fig.earned),
-                        sub: `Agentes ${signedEur(fig.earnedAgents)} · Tus operaciones ${signedEur(fig.earnedOwn)}`,
+                        sub: "Sin contar ingresos",
                         cls: tone(fig.earned),
                       },
                     ].map((k) => (

@@ -306,21 +306,6 @@ export function MarketPanel({
         <TradeInfoModal
           idea={ideaFromRecommendation(rec)}
           onClose={() => setInfo(false)}
-          onExecute={
-            rec.sizing?.quantity && (rec.action === "comprar" || rec.action === "vender_corto" || rec.action === "vigilar")
-              ? () => {
-                  setInfo(false);
-                  setConfirm(true);
-                }
-              : undefined
-          }
-        />
-      )}
-      {confirm && rec && (
-        <ConfirmOrderModal
-          idea={{ ...ideaFromRecommendation(rec), action: rec.action === "vigilar" ? "comprar" : rec.action }}
-          cash={data.account.cash}
-          onClose={() => setConfirm(false)}
         />
       )}
     </div>

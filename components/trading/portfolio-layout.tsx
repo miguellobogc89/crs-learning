@@ -37,16 +37,11 @@ export function PortfolioBalance<T extends string>({
   /** Desglose por exchange (Mi cartera). */
   venues?: ReactNode;
 }) {
-  // Saldo = Disponible + Invertido; Invertido = agentes + tus operaciones. Tres cifras, cada una con su desglose.
-  const agents = Math.max(0, working - opportunities);
-  const parts = (a: number, o: number, signed = false) => {
-    const f = (v: number) => `${signed && v >= 0 ? "+" : ""}${eur(v, 2)}`;
-    return `Agentes ${f(a)} · Tus operaciones ${f(o)}`;
-  };
+  // Saldo = Disponible + Invertido (lo que tienen tus agentes) y Ganancia sin contar ingresos.
   const kpis = [
     { icon: Wallet, label: "Disponible", value: available, tip: "Sin repartir: ni en agentes ni en operaciones tuyas", sub: "Sin repartir", result: false },
-    { icon: Layers, label: "Invertido", value: working, tip: "Lo que tienen tus agentes más tus operaciones abiertas", sub: parts(agents, opportunities), result: false },
-    { icon: TrendingUp, label: earnedSince ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(earnedSince))}` : "Ganancia o pérdida", value: earned, tip: "Resultado de tus agentes y de tus operaciones, cerradas y abiertas", sub: earnedParts ? parts(earnedParts.agents, earnedParts.own, true) : "", result: true },
+    { icon: Layers, label: "Invertido", value: working, tip: "Lo que tienen tus agentes", sub: "En tus agentes", result: false },
+    { icon: TrendingUp, label: earnedSince ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(earnedSince))}` : "Ganancia o pérdida", value: earned, tip: "Resultado de tus agentes, cerrado y abierto, sin contar ingresos", sub: "", result: true },
   ];
 
   return (

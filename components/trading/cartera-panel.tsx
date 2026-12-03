@@ -619,7 +619,8 @@ function MyOpportunities({ data, mirrors, canManage, onChange }: { data: Manual 
   const history = trades.filter((t) => !ACTIVE.includes(t.status));
   const list = filter === "activas" ? active : filter === "historial" ? history : [...active, ...history];
   // «Seguir si sube» solo existe en tus operaciones (no en las copias de agentes ni en cortos).
-  const showTrail = list.some((t) => !t.origin);
+  // Sin operativa propia: «Seguir si sube» ya no aplica (las copias de agentes siguen la gestión del agente).
+  const showTrail = false;
   const closed = history.filter((t) => t.status === "cerrada");
   const wins = closed.filter((t) => (t.result ?? 0) > 0).length;
 

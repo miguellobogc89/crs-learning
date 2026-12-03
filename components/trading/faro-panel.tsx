@@ -9,7 +9,6 @@ import { DataTable, Money, useIsMobile, type Col, type TableSort } from "./table
 import { ago } from "./home-panel";
 import { AgentAvatar, AVATAR, ErrorNote, LoadingCard, Modal, Pill, Rich } from "./ui";
 import { useTradingRefresh, useWarmStart } from "./navigation";
-import { ManualBuyModal, type BuyIdea } from "./manual-buy-modal";
 import { AssetIcon } from "./asset-icon";
 import { FaroAnalysis } from "./faro-analysis";
 import { useSearchParams } from "next/navigation";
@@ -104,7 +103,6 @@ function FaroIdeas() {
   const [data, setData] = useState<Data | null>(null);
   useWarmStart<Data>("faro", setData);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<BuyIdea | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<IdeaStatus>("all");
   const [kindFilter, setKindFilter] = useState<IdeaKind>("all");
@@ -146,9 +144,6 @@ function FaroIdeas() {
   }, [all, search, statusFilter, kindFilter, sort]);
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard />;
 
-  const execute = (i: Idea) => {
-    setConfirm({ id: i.id, symbol: i.symbol, kind: i.kind, price: i.lastPrice ?? i.price, invalidation: i.invalidation, target: i.target, rationale: i.rationale, faro2: i.faro2 });
-  };
   // Desde el precio de ahora (o el de la idea, si ya terminó): cuánto cae hasta la invalidación y cuánto sube hasta el objetivo.
   const ref = (i: Idea) => (i.status === "viva" ? i.lastPrice ?? i.price : i.price);
   const downPct = (i: Idea) => ((i.invalidation - ref(i)) / ref(i)) * 100;
@@ -242,20 +237,6 @@ function FaroIdeas() {
         const mineIn = i.participants.some((p) => p.who === "tu");
         return (
           <span className="inline-flex items-center gap-2">
-            {i.status === "viva" && i.market !== "us" && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                disabled={mineIn}
-                title={mineIn ? "Ya has entrado en esta idea" : "Comprar con tu dinero"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  execute(i);
-                }}
-              >
-                <Play className="h-3.5 w-3.5" /> <span className="hidden xl:inline">Ejecutar</span>
-              </button>
-            )}
             <ChevronDown className="h-4 w-4 text-slate-400" />
           </span>
         );
@@ -410,17 +391,6 @@ function FaroIdeas() {
                       >
                         Detalles <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       </button>
-                      {idea.status === "viva" && idea.market !== "us" && (
-                        <button
-                          type="button"
-                          disabled={mineIn}
-                          onClick={() => execute(idea)}
-                          title={mineIn ? "Ya has entrado en esta idea" : "Comprar con tu dinero"}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          <Play className="h-3.5 w-3.5" /> Ejecutar
-                        </button>
-                      )}
                     </div>
                   </article>
                 );
@@ -445,21 +415,6 @@ function FaroIdeas() {
               </span>
             }
             subtitle={`${ago(i.createdAt)} · convicción ${i.conviction}/5${i.status === "viva" ? ` · le quedan ${left(i.validUntil)}` : ""}`}
-            footer={
-              i.status === "viva" && i.market !== "us" ? (
-                <button
-                  type="button"
-                  disabled={mineIn}
-                  onClick={() => {
-                    setSelected(null);
-                    execute(i);
-                  }}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white active:bg-blue-700 disabled:opacity-50"
-                >
-                  <Play className="h-5 w-5" /> {mineIn ? "Ya has entrado" : "Ejecutar"}
-                </button>
-              ) : undefined
-            }
           >
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -488,7 +443,6 @@ function FaroIdeas() {
           </Modal>
         );
       })()}
-      {confirm && <ManualBuyModal idea={confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
 }
@@ -541,7 +495,7 @@ function FaroToolbar({
 
 /**
  * Móvil: las ideas como lista compacta (dos líneas por idea) y «Ver más» en vez de páginas. Al tocar
- * una, su detalle sube desde abajo con «Ejecutar».
+ * una, su detalle sube desde abajo.
  */
 function MobileIdeas({
   ideas,

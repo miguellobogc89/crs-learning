@@ -16,7 +16,7 @@ export const TRADING_SECTIONS: { title: string | null; items: TabDef[] }[] = [
     title: null,
     items: [
       { key: "inicio", label: "Inicio", icon: Home, description: "Cómo vas frente a los agentes y lo que ha ido haciendo cada uno." },
-      { key: "oportunidades", label: "Oportunidades", icon: Flame, description: "Ideas de compra en cripto al momento, qué habría pasado siguiéndolas y quién entró. Tú decides qué ejecutar." },
+      { key: "oportunidades", label: "Oportunidades", icon: Flame, description: "Las ideas que publica FARO y siguen los agentes: qué habría pasado siguiéndolas y quién entró." },
       { key: "agentes", label: "Agentes", icon: Bot, description: "Tres gestores de IA con su propia cartera que deciden y operan solos." },
       { key: "cartera", label: "Mi cartera", icon: Wallet, description: "Tu dinero real, los agentes que trabajan para ti y sus resultados." },
       { key: "mercados", label: "Mercados", icon: LineChart, description: "Valores seguidos y gráficos con figuras, noticias y aprendizaje." },
