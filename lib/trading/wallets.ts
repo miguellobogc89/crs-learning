@@ -25,10 +25,9 @@ async function balance(actor: BrokerActor, connectionId: string, operating: bool
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   const accounts = await brokers.getAccounts(actor, connectionId);
   const a = accounts[0];
-  const hasOpenPositions = operating
-    ? await brokers.getPositions(actor, connectionId)
-        .then((positions) => positions.some((position) => position.quantity !== 0), () => null)
-    : null;
+  // Posiciones abiertas en el exchange (con cualquier permiso): es lo que pinta el punto verde/amarillo del panel.
+  const hasOpenPositions = await brokers.getPositions(actor, connectionId)
+    .then((positions) => positions.some((position) => position.quantity !== 0), () => null);
   // Saldos en dólares (Kraken sin euros en la cartera): se pasan a euros para que cuenten en Mi cartera.
   let rate = 1;
   let currency = a?.currency ?? "EUR";
@@ -93,7 +92,12 @@ export async function getWallets(actor: Extract<BrokerActor, { kind: "user" }>, 
               update: { total: b.total, currency: b.currency, updated_at: new Date() },
             })
             .catch(() => undefined);
-        return { ...base, ...b, error: null as string | null, copies: c.usedByTrading ? await copiesResult(actor.workspaceId) : null };
+        // Las copias reales de los agentes van a Kraken Futures: si hay alguna abierta, esa conexión está operando
+        // aunque el exchange no haya devuelto sus posiciones.
+        const copiesOpen = c.provider === "kraken" && c.environment === "real" && b.hasOpenPositions !== true
+          ? (await prisma.trading_mirror_legs.count({ where: { mode: "real", status: "abierta", mirror: { workspace_id: actor.workspaceId } } }).catch(() => 0)) > 0
+          : false;
+        return { ...base, ...b, hasOpenPositions: copiesOpen ? true : b.hasOpenPositions, error: null as string | null, copies: c.usedByTrading ? await copiesResult(actor.workspaceId) : null };
       } catch (e) {
         return { ...base, total: null, cash: null, currency: c.currency ?? "EUR", error: e instanceof Error ? e.message : "No se pudo leer el saldo", hasOpenPositions: null, copies: null };
       }
