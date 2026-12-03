@@ -1,8 +1,9 @@
 "use client";
-// Botón «+» de la cabecera (30/11/2026), como el de Fintonic: abre desde abajo lo que se puede añadir. Por ahora,
-// «Nuevo evento»: un gasto previsto con nombre, importe, fecha y categoría al que luego se le incluyen sus gastos.
+// Botón «+» de la cabecera (30/11/2026), como el de Fintonic: abre desde abajo lo que se puede añadir: «Nuevo gasto
+// previsto» (como «Añadir gasto») y «Nuevo evento» (un previsto con nombre, fecha y categoría al que luego se le
+// incluyen sus gastos).
 import { useState } from "react";
-import { CalendarClock, ChevronRight, Plus } from "lucide-react";
+import { CalendarClock, CalendarPlus, ChevronRight, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AddExpenseSheet, type Planned } from "./planned";
 import { IncludeSheet } from "./movement-detail";
@@ -11,6 +12,7 @@ import { fapi, refreshFinance } from "./api";
 export function AddButton() {
   const [menu, setMenu] = useState(false);
   const [event, setEvent] = useState(false);
+  const [expense, setExpense] = useState(false);
   // Un evento sin presupuesto se llena justo después de crearlo: si no se le incluye ningún gasto, no se guarda.
   const [filling, setFilling] = useState<Planned | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -40,6 +42,16 @@ export function AddButton() {
           </SheetHeader>
           <ul className="px-3 pb-2">
             <li>
+              <button type="button" onClick={() => { setMenu(false); setExpense(true); }} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left active:bg-slate-50">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-blue-50 text-blue-600" aria-hidden="true"><CalendarPlus className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-slate-900">Nuevo gasto previsto</span>
+                  <span className="block text-xs text-slate-500">Un pago que sabes que llegará: el seguro, una matrícula, una compra.</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+              </button>
+            </li>
+            <li>
               <button type="button" onClick={() => { setMenu(false); setEvent(true); }} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left active:bg-slate-50">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-blue-50 text-blue-600" aria-hidden="true"><CalendarClock className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
@@ -52,6 +64,7 @@ export function AddButton() {
           </ul>
         </SheetContent>
       </Sheet>
+      <AddExpenseSheet open={expense} onClose={() => setExpense(false)} />
       <AddExpenseSheet open={event} onClose={() => setEvent(false)} asEvent onCreated={(p) => { if (!p.amount) setFilling(p); }} />
       {filling && <IncludeSheet open onClose={(n) => void doneFilling(n)} planned={filling} intro={`Marca los gastos de «${filling.title}»`} />}
       {note && (
