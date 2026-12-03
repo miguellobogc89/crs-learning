@@ -2,6 +2,7 @@
 // Avisos de Trading (17/11/2026). Cada pocos minutos (con la revisión de los agentes y con el vigilante
 // externo de GitHub) se mira qué está roto (health.ts): un problema nuevo crea un aviso; mientras siga
 // abierto no se repite; cuando se arregla, se cierra y se añade un aviso de «resuelto».
+import { applyAiSettings } from "@/lib/ai/usage";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -29,6 +30,7 @@ const agentName = (key: string) => agentByKey(key)?.name ?? kamikazeByKey(key)?.
 
 /** Lo que está roto ahora mismo. */
 export async function currentProblems(): Promise<Problem[]> {
+  await applyAiSettings().catch(() => undefined);
   const [faro, tick, conns, ai, legs] = await Promise.all([
     prisma.trading_faro_runs.findFirst({ where: { status: "ok", scope: "crypto" }, orderBy: { created_at: "desc" }, select: { created_at: true } }),
     prisma.trading_kamikaze_rounds.aggregate({ where: { status: "en_curso" }, _max: { last_note_at: true } }),
@@ -39,6 +41,7 @@ export async function currentProblems(): Promise<Problem[]> {
   return healthProblems({
     now: Date.now(),
     lastFaroAt: faro?.created_at.getTime() ?? null,
+    faroEnabled: process.env.TRADING_FARO_ENABLED !== "false",
     lastTickAt: tick._max.last_note_at?.getTime() ?? null,
     brokers: conns.map((c) => ({ provider: c.provider, name: brokerRegistry.list().find((p) => p.id === c.provider)?.name ?? c.provider, error: c.last_error ?? "No se pudo conectar" })),
     ai: { calls: ai.calls, limit: ai.limit },

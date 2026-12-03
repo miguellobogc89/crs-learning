@@ -1,3 +1,4 @@
+import { applyAiSettings } from "@/lib/ai/usage";
 import { runDueDailyJobs } from "@/lib/app/daily-jobs";
 import { after, NextResponse } from "next/server";
 import { isOfficialDeployment } from "@/lib/app/official";
@@ -16,6 +17,7 @@ export const maxDuration = 300;
  * trabajo falle y GitHub mande un correo. Sin datos sensibles: solo cuántos problemas y cuáles.
  */
 export async function GET() {
+  await applyAiSettings().catch(() => undefined);
   const official = isOfficialDeployment();
   const where = { official, env: process.env.VERCEL_ENV ?? null, project: (process.env.VERCEL_URL ?? "").split("-")[0] || null, production: process.env.VERCEL_PROJECT_PRODUCTION_URL ?? null };
   // Y despierta a los agentes (FARO, kamikazes, ENJAMBRE y su copia en Kraken) en el despliegue oficial: así la

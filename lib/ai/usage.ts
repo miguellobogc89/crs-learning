@@ -43,6 +43,7 @@ export type AiSettingDef = {
 };
 
 export const AI_SETTINGS: AiSettingDef[] = [
+  { key: "trade.faro_enabled", env: "TRADING_FARO_ENABLED", app: "trade", kind: "bool", label: "FARO activado", help: "Apagado: FARO no analiza ni publica ideas nuevas (no gasta IA) y no avisa de que está parado. ENJAMBRE y REBOTE no lo usan; los kamikazes y los agentes con IA se quedan sin ideas nuevas." },
   { key: "trade.faro_minutes", env: "TRADING_FARO_MINUTES", app: "trade", kind: "number", min: 15, max: 720, label: "FARO analiza cada (minutos)", help: "Es lo que más gasta de Trade. El doble de minutos ≈ la mitad de gasto y la mitad de ideas nuevas. No afecta a ENJAMBRE ni a CAMALEÓN, que no usan IA." },
   { key: "trade.faro_us_minutes", env: "TRADING_FARO_US_MINUTES", app: "trade", kind: "number", min: 15, max: 720, label: "FARO en bolsa de EE. UU. cada (minutos)", help: "Lo mismo para las acciones de EE. UU. Ningún agente las opera hoy: subirlo ahorra sin perder nada." },
   { key: "trade.daily_calls", env: "TRADING_AI_DAILY_CALLS", app: "trade", kind: "number", min: 0, max: 2000, label: "Límite de llamadas al día", help: "Tope de seguridad: al llegar, la IA de Trade se para hasta el día siguiente (FARO deja de publicar ideas). Hoy usa unas 50–60 al día." },

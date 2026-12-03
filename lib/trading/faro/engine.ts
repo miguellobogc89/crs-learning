@@ -89,6 +89,8 @@ export async function faroTick(market: Ticker[], rules: Rules, opts: { force?: b
     console.error("[faro] resultado de candidatos", e instanceof Error ? e.message.slice(0, 200) : e);
     return 0;
   });
+  // Apagado desde «Consumo de IA»: sigue puntuando lo publicado (sin IA), pero no analiza ni publica nada nuevo.
+  if (process.env.TRADING_FARO_ENABLED === "false") return { scored, ran: null };
   const ran = await maybeRun(market, rules, !!opts.force).catch((e) => {
     console.error("[faro] análisis", e);
     return `error: ${e instanceof Error ? e.message.slice(0, 160) : "desconocido"}`;

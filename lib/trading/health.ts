@@ -8,6 +8,8 @@ export type HealthInput = {
   now: number;
   /** Último análisis de FARO terminado bien (cripto). */
   lastFaroAt: number | null;
+  /** FARO apagado a propósito: entonces no es un problema que no analice. */
+  faroEnabled?: boolean;
   /** Última revisión de los agentes. */
   lastTickAt: number | null;
   /** Exchanges conectados que no responden. */
@@ -36,7 +38,7 @@ export function healthProblems(i: HealthInput): Problem[] {
       body: m === null ? "No hay constancia de ninguna revisión." : `La última revisión fue hace ${ago(m)}. Mientras tanto nadie vigila stops ni objetivos.`,
     });
   }
-  if (i.lastFaroAt === null || minutesAgo(i.now, i.lastFaroAt) > FARO_STALE_MIN) {
+  if (i.faroEnabled !== false && (i.lastFaroAt === null || minutesAgo(i.now, i.lastFaroAt) > FARO_STALE_MIN)) {
     const m = i.lastFaroAt === null ? null : minutesAgo(i.now, i.lastFaroAt);
     out.push({
       key: "faro-parado",
