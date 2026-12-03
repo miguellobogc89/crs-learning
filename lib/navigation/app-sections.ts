@@ -15,6 +15,7 @@ import {
   UserRound,
   UsersRound,
   ShieldCheck,
+  Upload,
 } from "lucide-react";
 
 export const APP_SECTIONS = {
@@ -40,6 +41,11 @@ export const APP_SECTIONS = {
     label: "Mis finanzas",
     href: "/finanzas",
     icon: Wallet,
+  },
+  importar: {
+    label: "Importar",
+    href: "/importar",
+    icon: Upload,
   },
   connectors: {
     label: "Conectores",

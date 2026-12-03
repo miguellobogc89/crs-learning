@@ -16,7 +16,7 @@ import {
   Home,
   Settings,
   ShieldCheck,
-  UsersRound,
+  Upload,
 } from "lucide-react";
 import { SidebarUserMenu, type SidebarUser } from "@/components/app/sidebar-user-menu";
 
@@ -32,13 +32,14 @@ type AppSidebarProps = {
 
 /**
  * The business menu. Conocimiento, WhatsApp, Licitaciones, Academy and Bandeja are off it for now (the platform admin
- * reaches them from cards at the bottom of «Inicio»); Trading and Finanzas are in the user menu at the bottom.
+ * reaches them from cards at the bottom of «Inicio», with Usuarios); Trading and Finanzas are in the user menu at the bottom.
  */
-const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean }[] = [
+const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean; adminOnly?: boolean }[] = [
   { href: "/dashboard", icon: Home, label: "Inicio" },
   { href: "/analytics", icon: BarChart3, label: "Analítica" },
+  // A mockup for now: only the platform admin sees it.
+  { href: "/importar", icon: Upload, label: "Importar", adminOnly: true },
   { href: "/connectors", icon: Plug, label: "Conectores" },
-  { href: "/users", icon: UsersRound, label: "Usuarios" },
 ];
 
 function SidebarTooltip({
@@ -116,7 +117,7 @@ export function AppSidebar({
             mobile ? "items-stretch" : "items-center",
           )}
         >
-          {navItems.map((item) => {
+          {navItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
             const active =
               !item.disabled &&
               (pathname.startsWith(item.href) || (item.href === "/dashboard" && pathname === "/home"));
