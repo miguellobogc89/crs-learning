@@ -11,7 +11,7 @@ import type { manualView } from "@/lib/trading/manual/service";
 import { api, errorText, eur, field, primary, tone } from "./format";
 import { AssetIcon } from "./asset-icon";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
-import { AgentAvatar, ErrorNote, LoadingCard, Modal, ReturnPill, StopTargetBar } from "./ui";
+import { AgentAvatar, ErrorNote, LoadingCard, Modal, ReturnPill, Segmented, StopTargetBar } from "./ui";
 import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
@@ -604,25 +604,17 @@ function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirr
           <Flame className="h-5 w-5 text-orange-500" /> Actividad de mi cartera
           {history.length > 0 && <span className="text-xs font-normal text-slate-400">· acierto {Math.round((wins / history.length) * 100)} % ({wins}/{history.length})</span>}
         </h2>
-        <div className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:w-auto" role="group" aria-label="Filtrar operaciones">
-          {(
-            [
-              ["todas", `Todas · ${ops.length}`],
-              ["activas", `Abiertas · ${active.length}`],
-              ["historial", `Historial · ${history.length}`],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={filter === k}
-              onClick={() => setFilter(k)}
-              className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium sm:flex-none sm:py-1 ${filter === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          full
+          label="Filtrar operaciones"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "todas", label: `Todas · ${ops.length}` },
+            { value: "activas", label: `Abiertas · ${active.length}` },
+            { value: "historial", label: `Historial · ${history.length}` },
+          ]}
+        />
       </div>
       {data?.problem && <p className="mb-2 px-1 text-xs text-amber-700">{data.problem}.</p>}
       <OperationList

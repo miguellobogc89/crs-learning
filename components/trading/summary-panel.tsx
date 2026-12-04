@@ -11,7 +11,7 @@ import type { mirrorView } from "@/lib/trading/mirror/service";
 import Link from "next/link";
 import { api, card, eur, errorText, flat } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
-import { ErrorNote, LoadingCard, ReturnPill } from "./ui";
+import { ErrorNote, LoadingCard, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";
 import { AssetIcon } from "./asset-icon";
 import { EquityChart } from "./equity-chart";
@@ -41,17 +41,6 @@ const PERIODS = [
 type PeriodKey = (typeof PERIODS)[number]["key"];
 const STATUS: Record<string, string> = { abierta: "abierta", cerrada: "cerrada", abriendo: "abriendo", vendiendo: "cerrando" };
 
-function Section({ title, icon: Icon, right, children }: { title: string; icon: typeof Gauge; right?: ReactNode; children: ReactNode }) {
-  return (
-    <section className={`${card} ${flat} min-w-0 px-4 py-4 sm:px-5`}>
-      <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-900">
-        <Icon className="h-4 w-4 text-slate-400" /> {title}
-        {right && <span className="ml-auto text-xs font-normal text-slate-400">{right}</span>}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function RecentList({ items, bare = false }: { items: Recent[]; bare?: boolean }) {
   const list = items.slice(0, bare ? 6 : 3);
@@ -185,14 +174,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <Wallet className="h-3.5 w-3.5" /> Tu dinero {mode === "real" ? "real" : "virtual"}
               </div>
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" aria-label="Tipo de cartera">
-                {(["real", "virtual"] as const).map(value => (
-                  <button key={value} type="button" onClick={() => setMode(value)} aria-pressed={mode === value}
-                    className={`rounded-md px-3 py-1.5 transition-colors ${mode === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
-                    {value === "real" ? "Real" : "Virtual"}
-                  </button>
-                ))}
-              </div>
+              <Segmented label="Tipo de cartera" value={mode} onChange={setMode} options={[{ value: "real", label: "Real" }, { value: "virtual", label: "Virtual" }]} />
             </div>
             {mode === "real" ? (
               !wallets ? <p className="mt-2 text-sm text-slate-500">Cargando tu dinero…</p>
@@ -204,25 +186,14 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
                     {fig.pct !== null && <span className="mb-0.5" title="Ganancia o pérdida sobre el dinero que ha trabajado (sin contar ingresos)"><ReturnPill value={fig.pct} big /></span>}
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-2">
-                    {[
-                      { icon: Wallet, label: "Disponible", value: eur(fig.available, 2), sub: "Sin repartir", cls: "text-slate-900" },
-                      { icon: Layers, label: "Invertido", value: eur(fig.invested, 2), sub: "En tus agentes", cls: "text-slate-900" },
-                      {
-                        icon: TrendingUp,
-                        label: fig.since ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(fig.since))}` : "Ganancia o pérdida",
-                        value: signedEur(fig.earned),
-                        sub: "Sin contar ingresos",
-                        cls: tone(fig.earned),
-                      },
-                    ].map((k) => (
-                      <div key={k.label} className="min-w-0 sm:rounded-xl sm:bg-slate-50 sm:px-3 sm:py-2.5">
-                        <div className="flex items-center gap-1.5 truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">
-                          <k.icon className="hidden h-3.5 w-3.5 shrink-0 text-blue-600 sm:block" /> {k.label}
-                        </div>
-                        <div className={`mt-0.5 truncate text-sm font-bold tabular-nums sm:text-lg ${k.cls}`}>{k.value}</div>
-                        <div className="mt-0.5 hidden truncate text-[11px] text-slate-500 sm:block">{k.sub}</div>
-                      </div>
-                    ))}
+                    <Stat label="Disponible" value={eur(fig.available, 2)} sub="Sin repartir" />
+                    <Stat label="Invertido" value={eur(fig.invested, 2)} sub="En tus agentes" />
+                    <Stat
+                      label={fig.since ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(fig.since))}` : "Ganancia"}
+                      value={signedEur(fig.earned)}
+                      valueClass={tone(fig.earned)}
+                      sub="Sin contar ingresos"
+                    />
                   </div>
                 </>
               )
@@ -245,14 +216,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
                 title="Rentabilidad"
                 icon={TrendingUp}
                 right={
-                  <span className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Periodo">
-                    {PERIODS.map((p) => (
-                      <button key={p.key} type="button" onClick={() => setPeriod(p.key)} aria-pressed={period === p.key}
-                        className={`rounded-md px-2.5 py-1 ${period === p.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
-                        {p.label}
-                      </button>
-                    ))}
-                  </span>
+                  <Segmented label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
                 }
               >
                 <div className="flex flex-wrap items-end gap-3">

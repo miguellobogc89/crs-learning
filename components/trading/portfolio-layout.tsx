@@ -1,3 +1,4 @@
+import { Segmented, Stat } from "./ui";
 import type { ReactNode } from "react";
 import { Layers, RefreshCw, TrendingUp, Users, Wallet } from "lucide-react";
 import { eur, flat, tone } from "./format";
@@ -70,32 +71,21 @@ export function PortfolioBalance<T extends string>({
             </div>
             <div className="grid grid-cols-3 gap-3 sm:gap-2">
               {kpis.map((kpi) => (
-                <div key={kpi.label} className="min-w-0 sm:rounded-xl sm:bg-slate-50 sm:px-3 sm:py-2.5" title={kpi.tip}>
-                  <div className="flex items-center gap-1.5 truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">
-                    <kpi.icon className={`hidden h-3.5 w-3.5 shrink-0 sm:block ${kpi.result ? "text-emerald-600" : "text-blue-600"}`} /> {kpi.label}
-                  </div>
-                  <div className={`mt-0.5 truncate text-sm font-bold tabular-nums sm:text-lg ${kpi.result ? tone(kpi.value) : "text-slate-900"}`}>
-                    {kpi.result && kpi.value >= 0 ? "+" : ""}{eur(kpi.value, 2)}
-                  </div>
-                  {kpi.sub && <div className="mt-0.5 hidden truncate text-[11px] text-slate-500 sm:block">{kpi.sub}</div>}
-                </div>
+                <Stat
+                  key={kpi.label}
+                  title={kpi.tip}
+                  label={kpi.label}
+                  value={`${kpi.result && kpi.value >= 0 ? "+" : ""}${eur(kpi.value, 2)}`}
+                  valueClass={kpi.result ? tone(kpi.value) : "text-slate-900"}
+                  sub={kpi.sub}
+                />
               ))}
             </div>
           </div>
           <div className="mt-4 flex items-center justify-end gap-2">
-            <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Periodo del gráfico" title={note}>
-              {periods.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={period === key}
-                  onClick={() => onPeriodChange(key)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium ${period === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <span title={note}>
+              <Segmented label="Periodo del gráfico" value={period} onChange={onPeriodChange} options={periods.map(({ key, label }) => ({ value: key, label }))} />
+            </span>
           </div>
           <div className="mt-1">
             <EquityChart points={points} initial={initial} height={170} ranges={false} intraday={intraday} balanceOnly flush empty={empty} />

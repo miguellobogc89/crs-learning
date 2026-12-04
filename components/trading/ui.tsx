@@ -1,7 +1,7 @@
 "use client";
 // Piezas de interfaz compartidas del módulo, con el estilo de Inicio: tarjetas, pastillas, avatares,
 // cabeceras de sección, modal, texto con negritas y barra de progreso.
-import { Fragment, useEffect, type ComponentType, type ReactNode } from "react";
+import { Fragment, useEffect, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, Bot, X } from "lucide-react";
 import { card, pct } from "./format";
 import { SkeletonList, TradingSkeleton } from "./skeletons";
@@ -238,4 +238,105 @@ export function StopTargetBar({ stop, target, price, entry }: { stop: number; ta
       {price !== null && <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-900 shadow-sm" style={{ left: `${pos(price)}%` }} />}
     </div>
   );
+}
+
+// ——— Biblioteca de piezas (04/12/2026) ———
+// Una sola versión de cada cosa para que toda la app se vea igual. Si cambia el estilo, se cambia aquí.
+
+/** Tarjeta de sección: título (con icono gris opcional) y acciones a la derecha, y su contenido. */
+export function Section({
+  title,
+  icon: Icon,
+  right,
+  children,
+  className = "",
+  bodyClassName = "",
+}: {
+  title?: ReactNode;
+  icon?: ComponentType<{ className?: string }>;
+  right?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={`${card} min-w-0 px-4 py-4 sm:px-5 ${className}`}>
+      {(title || right) && (
+        <div className="mb-3 flex min-w-0 items-center gap-2">
+          {title && (
+            <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-slate-900">
+              {Icon && <Icon className="h-4 w-4 shrink-0 text-slate-400" />}
+              <span className="truncate">{title}</span>
+            </h2>
+          )}
+          {right && <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-slate-500">{right}</div>}
+        </div>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </section>
+  );
+}
+
+/** Selector de opciones (Real/Virtual, Día/Semana…). `full`: ocupa todo el ancho en móvil. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  full = false,
+}: {
+  options: readonly { value: T; label: ReactNode }[];
+  value: T;
+  onChange: (v: T) => void;
+  label?: string;
+  full?: boolean;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`${full ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex"} shrink-0 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold`}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`${full ? "flex-1 sm:flex-none" : ""} rounded-md px-3 py-1.5 transition-colors ${value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Cifra destacada (Disponible, Invertido, Ganancia…). En móvil, sin caja; en web, en una caja gris. */
+export function Stat({ label, value, sub, valueClass = "text-slate-900", title }: { label: ReactNode; value: ReactNode; sub?: ReactNode; valueClass?: string; title?: string }) {
+  return (
+    <div className="min-w-0 sm:rounded-xl sm:bg-slate-50 sm:px-3 sm:py-2.5" title={title}>
+      <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[11px]">{label}</div>
+      <div className={`mt-0.5 truncate text-sm font-bold tabular-nums sm:text-lg ${valueClass}`}>{value}</div>
+      {sub && <div className="mt-0.5 hidden truncate text-[11px] text-slate-500 sm:block">{sub}</div>}
+    </div>
+  );
+}
+
+/** Lista vacía o mensaje sin datos. */
+export function EmptyState({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+  return <p className={`text-center text-sm text-slate-500 ${compact ? "py-3" : "py-8"}`}>{children}</p>;
+}
+
+/** Botón. primary: azul; secondary: borde; ghost: solo texto; danger: rojo. */
+export function Button({
+  variant = "secondary",
+  size = "md",
+  className = "",
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" }) {
+  const v = {
+    primary: "bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-300",
+    secondary: "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400",
+    ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:text-slate-300",
+    danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:text-red-300",
+  }[variant];
+  const s = size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm";
+  return <button type="button" {...rest} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed ${s} ${v} ${className}`} />;
 }
