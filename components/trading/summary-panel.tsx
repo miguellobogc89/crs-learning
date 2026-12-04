@@ -200,11 +200,11 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
 
           {/* Sin tarjetas en el móvil (en web, sí): saldo, gráfica y operaciones, iguales en real y en virtual. */}
           <section className={panel}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <Wallet className="h-3.5 w-3.5" /> Tu dinero {mode === "real" ? "real" : "virtual"}
-              </div>
-              <Segmented label="Tipo de cartera" value={mode} onChange={setMode} options={[{ value: "real", label: "Real" }, { value: "virtual", label: "Virtual" }]} />
+            <div className="flex items-end justify-between gap-3">
+              <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{view.ready ? eur(view.total, 2) : "—"}</span>
+              <span className="mb-1">
+                <Segmented label="Tipo de cartera" value={mode} onChange={setMode} options={[{ value: "real", label: "Real" }, { value: "virtual", label: "Virtual" }]} />
+              </span>
             </div>
             {!view.ready ? (
               <p className="mt-2 text-sm text-slate-500">Cargando…</p>
@@ -212,32 +212,16 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
               <p className="mt-2 text-sm text-slate-500">Conecta un exchange en Conexiones para verlo aquí.</p>
             ) : (
               <>
-                <div className="mt-1 flex flex-wrap items-end gap-3">
-                  <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(view.total, 2)}</span>
-                  {view.pct !== null && <span className="mb-0.5"><ReturnPill value={view.pct} big /></span>}
-                </div>
-                <div className="mt-4 flex justify-end">
-                  <Segmented label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
-                </div>
-                <div className="mt-2">
+                <div className="mt-4">
                   {vSeries.points.length > 2 || Math.abs(vSeries.total) > 0.005 ? (
                     <EquityChart points={vSeries.points} initial={0} height={170} ranges={false} intraday balanceOnly flush empty="" />
                   ) : (
                     <p className="py-8 text-center text-sm text-slate-500">Sin operaciones en este periodo: la gráfica se dibuja con la primera.</p>
                   )}
                 </div>
-                {mode === "real" && (
-                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
-                    Solo lo que ganan o pierden las operaciones: ingresar o retirar dinero no la mueve.
-                    <label className="inline-flex items-center gap-1">
-                      Cuenta desde
-                      <input type="date" className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-700"
-                        value={pnl?.since ? new Date(pnl.since).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) : ""}
-                        max={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })}
-                        onChange={(e) => void changeSince(e.target.value)} />
-                    </label>
-                  </p>
-                )}
+                <div className="mt-3">
+                  <Segmented full="always" label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
+                </div>
               </>
             )}
           </section>

@@ -278,7 +278,7 @@ export function Section({
   );
 }
 
-/** Selector de opciones (Real/Virtual, Día/Semana…). `full`: ocupa todo el ancho en móvil. */
+/** Selector de opciones (Real/Virtual, Día/Semana…). `full`: todo el ancho en móvil; `full="always"`: también en web. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -290,17 +290,19 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (v: T) => void;
   label?: string;
-  full?: boolean;
+  full?: boolean | "always";
 }) {
+  const wrap = full === "always" ? "flex w-full" : full ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex";
+  const item = full === "always" ? "flex-1" : full ? "flex-1 sm:flex-none" : "";
   return (
-    <div role="group" aria-label={label} className={`${full ? "flex w-full sm:inline-flex sm:w-auto" : "inline-flex"} shrink-0 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold`}>
+    <div role="group" aria-label={label} className={`${wrap} shrink-0 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold`}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`${full ? "flex-1 sm:flex-none" : ""} rounded-md px-3 py-1.5 transition-colors ${value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+          className={`${item} rounded-md px-3 py-1.5 transition-colors ${value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
         >
           {o.label}
         </button>
