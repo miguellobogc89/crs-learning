@@ -16,7 +16,8 @@ import { PulsePanel } from "./pulse-panel";
 import { AssetIcon } from "./asset-icon";
 import { EquityChart } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
-import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
+import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromPositions, sortOps } from "./operation";
+import type { PositionView } from "@/lib/trading/accounts";
 
 type Summary = Awaited<ReturnType<typeof getSummary>>;
 type Virtual = Awaited<ReturnType<typeof getPortfolio>>;
@@ -39,6 +40,10 @@ const PERIODS = [
   { key: "todo", label: "Todo", ms: 0 },
 ] as const;
 type PeriodKey = (typeof PERIODS)[number]["key"];
+/** En el móvil, sin tarjetas (el contenido va directo sobre el fondo); en web, en tarjeta. */
+const asCard = (c: string) => c.split(" ").map((x) => `sm:${x}`).join(" ");
+const panel = `min-w-0 ${asCard(card)} sm:px-5 sm:py-4`;
+const panelFlush = `min-w-0 ${asCard(card)}`;
 const STATUS: Record<string, string> = { abierta: "abierta", cerrada: "cerrada", abriendo: "abriendo", vendiendo: "cerrando" };
 
 
@@ -87,6 +92,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const [wallets, setWallets] = useState<Wallets | null>(null);
   const [pnl, setPnl] = useState<PnlView | null>(null);
   const [period, setPeriod] = useState<PeriodKey>("semana");
+  const [opsView, setOpsView] = useState<"abiertas" | "recientes">("abiertas");
   const load = useCallback(async () => {
     try {
       setData(await api<Summary>("summary"));
@@ -146,6 +152,29 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const openOps = realOps.filter(isOpen);
   const closedOps = realOps.filter((o) => !isOpen(o));
   const waiting = (mirrors?.mirrors ?? []).filter(m => m.active && m.mode === "real");
+  // Virtual se ve exactamente igual que real: mismo saldo con su %, misma gráfica de rentabilidad y mismas listas.
+  const virtualOps = sortOps((virtual?.copies ?? []).flatMap((c) => opsFromPositions([...c.positions, ...c.closed] as PositionView[], c.name)));
+  const virtualEvents = (virtual?.copies ?? [])
+    .flatMap((c) => c.closed.map((p) => ({ at: new Date(p.exitDay ?? p.createdAt).toISOString(), result: p.pnl ?? 0, kind: "agente" as const, agent: c.agent, symbol: p.symbol })))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const view =
+    mode === "real"
+      ? { ready: !!wallets, total: fig.total, pct: fig.pct, ops: realOps, events: pnl?.events ?? [], open: fig.open, base: pnl?.base ?? 0, since }
+      : {
+          ready: !!virtual,
+          total: virtual?.total.equity ?? 0,
+          pct: virtual ? virtual.total.returnPct : null,
+          ops: virtualOps,
+          events: virtualEvents,
+          open: (virtual?.copies ?? []).reduce((s, c) => s + c.positions.reduce((a, p) => a + (p.unrealized ?? 0), 0), 0),
+          base: virtual?.total.initialCapital ?? 0,
+          since: 0,
+        };
+  const vFirst = view.events[0] ? new Date(view.events[0].at).getTime() : Date.now() - 86_400_000;
+  const vFrom = per.ms ? Math.max(Date.now() - per.ms, view.since) : view.since || vFirst;
+  const vSeries = pnlSeries(view.events, view.open, vFrom);
+  const vOpen = view.ops.filter(isOpen);
+  const vClosed = view.ops.filter((o) => !isOpen(o));
   const changeSince = async (value: string) => {
     const next = await api<PnlView>("pnl/since", { since: value ? new Date(`${value}T00:00:00`).toISOString() : null }).catch((e) => { setError(errorText(e)); return null; });
     if (next) setPnl(next);
@@ -169,101 +198,82 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
             </button>
           ) : null}
 
-          <section className={`${card} ${flat} px-4 py-4 sm:px-5`}>
+          {/* Sin tarjetas en el móvil (en web, sí): saldo, gráfica y operaciones, iguales en real y en virtual. */}
+          <section className={panel}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <Wallet className="h-3.5 w-3.5" /> Tu dinero {mode === "real" ? "real" : "virtual"}
               </div>
               <Segmented label="Tipo de cartera" value={mode} onChange={setMode} options={[{ value: "real", label: "Real" }, { value: "virtual", label: "Virtual" }]} />
             </div>
-            {mode === "real" ? (
-              !wallets ? <p className="mt-2 text-sm text-slate-500">Cargando tu dinero…</p>
-              : fig.total <= 0 && !(wallets.items.length) ? <p className="mt-2 text-sm text-slate-500">Conecta un exchange en Conexiones para verlo aquí.</p>
-              : (
-                <>
-                  <div className="mt-2 flex flex-wrap items-end gap-3">
-                    <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(fig.total, 2)}</span>
-                    {fig.pct !== null && <span className="mb-0.5" title="Ganancia o pérdida sobre el dinero que ha trabajado (sin contar ingresos)"><ReturnPill value={fig.pct} big /></span>}
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-2">
-                    <Stat label="Disponible" value={eur(fig.available, 2)} sub="Sin repartir" />
-                    <Stat label="Invertido" value={eur(fig.invested, 2)} sub="En tus agentes" />
-                    <Stat
-                      label={fig.since ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(fig.since))}` : "Ganancia"}
-                      value={signedEur(fig.earned)}
-                      valueClass={tone(fig.earned)}
-                      sub="Sin contar ingresos"
-                    />
-                  </div>
-                </>
-              )
-            ) : virtual ? (
+            {!view.ready ? (
+              <p className="mt-2 text-sm text-slate-500">Cargando…</p>
+            ) : mode === "real" && fig.total <= 0 && !wallets?.items.length ? (
+              <p className="mt-2 text-sm text-slate-500">Conecta un exchange en Conexiones para verlo aquí.</p>
+            ) : (
               <>
-                <div className="mt-2 flex flex-wrap items-end gap-3">
-                  <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(virtual.total.equity, 2)}</span>
-                  {virtual.total.dailyChangePct !== null && (
-                    <span className="mb-0.5"><ReturnPill value={virtual.total.dailyChangePct} big /></span>
-                  )}
+                <div className="mt-1 flex flex-wrap items-end gap-3">
+                  <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(view.total, 2)}</span>
+                  {view.pct !== null && <span className="mb-0.5"><ReturnPill value={view.pct} big /></span>}
                 </div>
-                <RecentList items={recent} />
-              </>
-            ) : <p className="mt-2 text-sm text-slate-500">Cargando cartera virtual…</p>}
-          </section>
-
-          {mode === "real" && wallets && (
-            <>
-              <Section
-                title="Rentabilidad"
-                icon={TrendingUp}
-                right={
+                <div className="mt-4 flex justify-end">
                   <Segmented label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
-                }
-              >
-                <div className="flex flex-wrap items-end gap-3">
-                  <span className={`text-3xl font-bold tabular-nums ${tone(series.total)}`}>{signedEur(series.total)}</span>
-                  {periodPct !== null && <span className="mb-1"><ReturnPill value={periodPct} /></span>}
                 </div>
                 <div className="mt-2">
-                  {series.points.length > 2 || Math.abs(series.total) > 0.005 ? (
-                    <EquityChart points={series.points} initial={0} height={170} ranges={false} intraday balanceOnly flush empty="" />
+                  {vSeries.points.length > 2 || Math.abs(vSeries.total) > 0.005 ? (
+                    <EquityChart points={vSeries.points} initial={0} height={170} ranges={false} intraday balanceOnly flush empty="" />
                   ) : (
-                    <p className="py-8 text-center text-sm text-slate-500">
-                      Sin operaciones {per.ms && from > since ? "en este periodo" : "desde que empieza a contar"}: la gráfica se dibuja con la primera.
-                    </p>
+                    <p className="py-8 text-center text-sm text-slate-500">Sin operaciones en este periodo: la gráfica se dibuja con la primera.</p>
                   )}
                 </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
-                  Solo lo que ganan o pierden las operaciones (cerradas y abiertas): ingresar o retirar dinero no la mueve.
-                  <label className="inline-flex items-center gap-1">
-                    Cuenta desde
-                    <input type="date" className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-700"
-                      value={pnl?.since ? new Date(pnl.since).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) : ""}
-                      max={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })}
-                      onChange={(e) => void changeSince(e.target.value)} />
-                  </label>
-                </p>
-              </Section>
+                {mode === "real" && (
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                    Solo lo que ganan o pierden las operaciones: ingresar o retirar dinero no la mueve.
+                    <label className="inline-flex items-center gap-1">
+                      Cuenta desde
+                      <input type="date" className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-700"
+                        value={pnl?.since ? new Date(pnl.since).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) : ""}
+                        max={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })}
+                        onChange={(e) => void changeSince(e.target.value)} />
+                    </label>
+                  </p>
+                )}
+              </>
+            )}
+          </section>
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                <Section title="Abierto ahora" icon={Activity} right={openOps.length ? `${openOps.length}` : undefined}>
+          {view.ready && (
+            <section className={panel}>
+              <Segmented
+                full
+                label="Operaciones"
+                value={opsView}
+                onChange={setOpsView}
+                options={[
+                  { value: "abiertas", label: `Abiertas · ${vOpen.length}` },
+                  { value: "recientes", label: "Recientes" },
+                ]}
+              />
+              <div className="mt-2">
+                {opsView === "abiertas" ? (
                   <OperationList
-                    ops={openOps}
+                    ops={vOpen}
                     empty={
-                      <p className="text-sm text-slate-500">
-                        Nada abierto.{waiting.length ? ` ${waiting.map((m) => m.name).join(", ")} ${waiting.length === 1 ? "espera" : "esperan"} ${waiting.some((m) => m.paused) ? "(alguno en pausa)" : "su próxima señal"}.` : ""}
+                      <p className="py-6 text-center text-sm text-slate-500">
+                        Nada abierto.
+                        {mode === "real" && waiting.length ? ` ${waiting.map((m) => m.name).join(", ")} ${waiting.length === 1 ? "espera" : "esperan"} ${waiting.some((m) => m.paused) ? "(alguno en pausa)" : "su próxima señal"}.` : ""}
                       </p>
                     }
                   />
-                </Section>
-                <Section title="Últimas operaciones" icon={History} right={<Link href="/trading/cartera" className="font-semibold text-blue-600 hover:underline">Ver mi cartera</Link>}>
-                  <OperationList ops={closedOps} limit={6} empty={<p className="text-xs text-slate-500">Todavía no hay operaciones cerradas.</p>} />
-                </Section>
+                ) : (
+                  <OperationList ops={vClosed} limit={10} empty={<p className="py-6 text-center text-sm text-slate-500">Todavía no hay operaciones cerradas.</p>} />
+                )}
               </div>
-            </>
+            </section>
           )}
 
           {/* Lo que antes era Panorama */}
-          <section className={`${card} ${flat}`}>
+          <section className={panelFlush}>
             <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="flex w-full items-center gap-2 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 sm:px-5">
               Más indicadores del mercado
               <ChevronDown className={`ml-auto h-4 w-4 text-slate-400 transition-transform duration-300 ${more ? "rotate-180" : ""}`} />
