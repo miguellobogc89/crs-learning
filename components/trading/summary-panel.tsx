@@ -92,7 +92,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const [wallets, setWallets] = useState<Wallets | null>(null);
   const [pnl, setPnl] = useState<PnlView | null>(null);
   const [period, setPeriod] = useState<PeriodKey>("semana");
-  const [opsView, setOpsView] = useState<"abiertas" | "recientes">("abiertas");
+  const [opsView, setOpsView] = useState<"abiertas" | "recientes">("recientes");
   const load = useCallback(async () => {
     try {
       setData(await api<Summary>("summary"));
@@ -173,6 +173,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const vFirst = view.events[0] ? new Date(view.events[0].at).getTime() : Date.now() - 86_400_000;
   const vFrom = per.ms ? Math.max(Date.now() - per.ms, view.since) : view.since || vFirst;
   const vSeries = pnlSeries(view.events, view.open, vFrom);
+  const vPct = view.base > 0 ? (vSeries.total / view.base) * 100 : null;
   const vOpen = view.ops.filter(isOpen);
   const vClosed = view.ops.filter((o) => !isOpen(o));
   const changeSince = async (value: string) => {
@@ -222,6 +223,11 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
                 <div className="mt-3">
                   <Segmented full="always" label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
                 </div>
+                {/* Lo ganado en el periodo elegido (sin contar ingresos) y su rentabilidad sobre el dinero que ha trabajado. */}
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-2">
+                  <Stat label="Ganancia" value={signedEur(vSeries.total)} valueClass={tone(vSeries.total)} />
+                  <Stat label="Rentabilidad" value={vPct === null ? "—" : `${vPct >= 0 ? "+" : ""}${vPct.toFixed(2).replace(".", ",")} %`} valueClass={vPct === null ? "text-slate-400" : tone(vPct)} />
+                </div>
               </>
             )}
           </section>
@@ -234,8 +240,8 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
                 value={opsView}
                 onChange={setOpsView}
                 options={[
-                  { value: "abiertas", label: `Abiertas · ${vOpen.length}` },
                   { value: "recientes", label: "Recientes" },
+                  { value: "abiertas", label: `Abiertas · ${vOpen.length}` },
                 ]}
               />
               <div className="mt-2">
