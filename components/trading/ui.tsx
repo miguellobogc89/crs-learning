@@ -1,6 +1,7 @@
 "use client";
 // Piezas de interfaz compartidas del módulo, con el estilo de Inicio: tarjetas, pastillas, avatares,
 // cabeceras de sección, modal, texto con negritas y barra de progreso.
+import Link from "next/link";
 import { Fragment, useEffect, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, Bot, X } from "lucide-react";
 import { card, pct } from "./format";
@@ -339,4 +340,39 @@ export function Button({
   }[variant];
   const s = size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm";
   return <button type="button" {...rest} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed ${s} ${v} ${className}`} />;
+}
+
+/** Pestañas de página (secciones de una pantalla), subrayadas. Para opciones dentro de una tarjeta, Segmented. */
+export function PageTabs<T extends string>({
+  tabs,
+  value,
+  href,
+  onChange,
+  label,
+}: {
+  tabs: readonly { value: T; label: ReactNode }[];
+  value: T;
+  href?: (v: T) => string;
+  onChange?: (v: T) => void;
+  label?: string;
+}) {
+  const cls = (on: boolean) =>
+    `shrink-0 whitespace-nowrap border-b-2 px-2 pb-3 pt-1 text-sm font-semibold transition-colors ${on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-900"}`;
+  return (
+    <nav aria-label={label} className="shrink-0 overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex w-max min-w-full gap-6">
+        {tabs.map((t) =>
+          href ? (
+            <Link key={t.value} href={href(t.value)} aria-current={value === t.value ? "page" : undefined} className={cls(value === t.value)}>
+              {t.label}
+            </Link>
+          ) : (
+            <button key={t.value} type="button" aria-current={value === t.value ? "page" : undefined} onClick={() => onChange?.(t.value)} className={cls(value === t.value)}>
+              {t.label}
+            </button>
+          ),
+        )}
+      </div>
+    </nav>
+  );
 }

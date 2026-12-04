@@ -15,11 +15,11 @@ export const TRADING_SECTIONS: { title: string | null; items: TabDef[] }[] = [
   {
     title: null,
     items: [
-      { key: "inicio", label: "Inicio", icon: Home, description: "Cómo vas frente a los agentes y lo que ha ido haciendo cada uno." },
+      { key: "inicio", label: "Inicio", icon: Home, description: "Cómo va tu dinero: rentabilidad sin contar ingresos, lo que hay abierto y lo último que ha pasado." },
       { key: "oportunidades", label: "Oportunidades", icon: Flame, description: "Las ideas que publica FARO y siguen los agentes: qué habría pasado siguiéndolas y quién entró." },
-      { key: "agentes", label: "Agentes", icon: Bot, description: "Tres gestores de IA con su propia cartera que deciden y operan solos." },
+      { key: "agentes", label: "Agentes", icon: Bot, description: "Los agentes que operan solos: cómo trabajan, cómo les va y, en Actividad, qué han hecho." },
       { key: "cartera", label: "Mi cartera", icon: Wallet, description: "Tu dinero real, los agentes que trabajan para ti y sus resultados." },
-      { key: "mercados", label: "Mercados", icon: LineChart, description: "Valores seguidos y gráficos con figuras, noticias y aprendizaje." },
+      { key: "mercados", label: "Mercados", icon: LineChart, description: "El panorama del mercado, los valores seguidos con sus gráficos, noticias y aprendizaje." },
     ],
   },
   {

@@ -9,11 +9,13 @@ import { UniversePanel } from "./portfolio-panel";
 import { MarketPanel } from "./market-panel";
 import { NewsPanel } from "./news-panel";
 import { LibraryPanel } from "./library-panel";
-import { ErrorNote, LoadingCard } from "./ui";
+import { ErrorNote, LoadingCard, PageTabs } from "./ui";
+import { MarketOverviewPanel } from "./market-overview-panel";
 import type { Overview } from "./trading-workspace";
 
-type MarketTab = "valores" | "noticias" | "aprende";
+type MarketTab = "panorama" | "valores" | "noticias" | "aprende";
 const TABS: { key: MarketTab; label: string }[] = [
+  { key: "panorama", label: "Panorama" },
   { key: "valores", label: "Valores" },
   { key: "noticias", label: "Noticias" },
   { key: "aprende", label: "Aprende" },
@@ -23,7 +25,7 @@ export function MarketsPanel() {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get("tab");
-  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "valores";
+  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "panorama";
   const symbol = active === "valores" ? params.get("symbol") : null;
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -54,28 +56,12 @@ export function MarketsPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <nav
-        aria-label="Vistas de Mercados"
-        className="shrink-0 overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <div className="flex w-max min-w-full gap-6">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/trading/mercados?tab=${t.key}`}
-              aria-current={active === t.key ? "page" : undefined}
-              className={`shrink-0 whitespace-nowrap border-b-2 px-2 pb-3 pt-1 text-sm font-semibold transition-colors ${
-                active === t.key ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <PageTabs label="Vistas de Mercados" value={active} href={(k) => `/trading/mercados?tab=${k}`} tabs={TABS.map((t) => ({ value: t.key, label: t.label }))} />
 
       <div className="pb-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-        {active === "noticias" ? (
+        {active === "panorama" ? (
+          <MarketOverviewPanel tabs={null} />
+        ) : active === "noticias" ? (
           <NewsPanel />
         ) : active === "aprende" ? (
           <LibraryPanel />

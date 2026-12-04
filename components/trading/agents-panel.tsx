@@ -14,7 +14,6 @@ import { AssetIcon } from "./asset-icon";
 import { DataTable, Money, useIsMobile } from "./table";
 import { MirrorModal } from "./mirror-modal";
 import { SpecPills } from "./agent-spec";
-import { AgentSheet } from "./agent-sheet";
 import { TableToolbar } from "@/components/ui/table-toolbar";
 
 export type Data = Awaited<ReturnType<typeof getAgents>> & { canManage: boolean; canCopy: boolean };
@@ -213,7 +212,7 @@ export function AgentsPanel() {
               canCopy={data.canCopy}
               busy={busy === a.key}
               // En el móvil, directo a la ficha (el panel lateral es para el ordenador).
-              onDetail={() => (isMobile ? openDetail(a.key) : setPeekKey(a.key))}
+              onDetail={() => openDetail(a.key)}
               onFicha={() => openDetail(a.key)}
               onMirror={() => setMirrorFor(a)}
             />
@@ -227,7 +226,7 @@ export function AgentsPanel() {
           label="agentes"
           rows={list}
           rowKey={(a) => a.key}
-          onRowClick={(a) => setPeekKey(a.key)}
+          onRowClick={(a) => openDetail(a.key)}
           columns={[
             {
               key: "name",
@@ -276,15 +275,6 @@ export function AgentsPanel() {
         />
       )}
 
-      <AgentSheet
-        a={data.agents.find((x) => x.key === peekKey) ?? null}
-        canCopy={data.canCopy}
-        onMirror={(a) => {
-          setPeekKey(null);
-          setMirrorFor(a);
-        }}
-        onClose={() => setPeekKey(null)}
-      />
       {copyFor && <CopyModal agent={copyFor} onClose={() => setCopyFor(null)} />}
       {mirrorFor && <MirrorModal agent={mirrorFor.key} name={mirrorFor.name} venues={mirrorFor.venues} onClose={() => setMirrorFor(null)} />}
       {creating && <CreateAgentModal onClose={() => setCreating(false)} />}
