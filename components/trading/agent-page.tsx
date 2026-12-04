@@ -4,13 +4,13 @@
 import { OperationList, opsFromPositions, sortOps } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Info, Wallet } from "lucide-react";
+import { Info, Wallet } from "lucide-react";
 import { api, dayFmt, errorText, eur, eur0, flat, int, pct, primary, tone } from "./format";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityChart, withLivePoint } from "./equity-chart";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SpecPills, SpecSheet } from "./agent-spec";
-import { AgentAvatar, card, ErrorNote, LoadingCard, Modal, Pill, ReturnPill, Rich } from "./ui";
+import { AgentAvatar, card, ErrorNote, LoadingCard, Pill, ReturnPill, Rich } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { MirrorModal } from "./mirror-modal";
 import { agentMenu, ChipMode, CopyBadges, CopyModal, Creator, Decision, DotsMenu, runningFor, when, type Agent, type Data } from "./agents-panel";
@@ -98,7 +98,6 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("abiertas");
   const [copying, setCopying] = useState(false);
-  const [choosing, setChoosing] = useState(false);
   const [mirroring, setMirroring] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -238,8 +237,8 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
             </div>
             <div className="flex items-center gap-2">
               {data.canCopy && (
-                <button type="button" className={primary} onClick={() => setChoosing(true)}>
-                  <Copy className="h-4 w-4" /> Copiar
+                <button type="button" className={primary} onClick={() => setMirroring(true)}>
+                  <Wallet className="h-4 w-4" /> Copiar con dinero real
                 </button>
               )}
               <DotsMenu
@@ -369,21 +368,6 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
         </div>
       </section>
 
-      {choosing && (
-        <Modal open title={`Copiar a ${a.name}`} onClose={() => setChoosing(false)} width="max-w-md">
-          <p className="text-sm text-slate-600">Elige con qué dinero. Puedes empezar en virtual y pasar a real cuando te convenza.</p>
-          <div className="mt-4 grid gap-2">
-            <button type="button" onClick={() => { setChoosing(false); setCopying(true); }} className="rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40">
-              <b className="block text-sm font-semibold text-slate-900">Con dinero virtual</b>
-              <span className="mt-0.5 block text-xs text-slate-500">Para probarlo sin riesgo: copia sus operaciones en tu cartera virtual.</span>
-            </button>
-            <button type="button" onClick={() => { setChoosing(false); setMirroring(true); }} className="rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50/40">
-              <b className="block text-sm font-semibold text-slate-900">Con dinero real</b>
-              <span className="mt-0.5 block text-xs text-slate-500">Sus operaciones se repiten en tu exchange con el importe que elijas.</span>
-            </button>
-          </div>
-        </Modal>
-      )}
       {copying && <CopyModal agent={a as Agent} onClose={() => setCopying(false)} />}
       {mirroring && <MirrorModal agent={a.key} name={a.name} venues={a.venues} onClose={() => setMirroring(false)} />}
     </div>

@@ -10,12 +10,10 @@ import { MarketPanel } from "./market-panel";
 import { NewsPanel } from "./news-panel";
 import { LibraryPanel } from "./library-panel";
 import { ErrorNote, LoadingCard, PageTabs } from "./ui";
-import { MarketOverviewPanel } from "./market-overview-panel";
 import type { Overview } from "./trading-workspace";
 
-type MarketTab = "panorama" | "valores" | "noticias" | "aprende";
+type MarketTab = "valores" | "noticias" | "aprende";
 const TABS: { key: MarketTab; label: string }[] = [
-  { key: "panorama", label: "Panorama" },
   { key: "valores", label: "Valores" },
   { key: "noticias", label: "Noticias" },
   { key: "aprende", label: "Aprende" },
@@ -25,7 +23,7 @@ export function MarketsPanel() {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get("tab");
-  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "panorama";
+  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "valores";
   const symbol = active === "valores" ? params.get("symbol") : null;
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -59,9 +57,7 @@ export function MarketsPanel() {
       <PageTabs label="Vistas de Mercados" value={active} href={(k) => `/trading/mercados?tab=${k}`} tabs={TABS.map((t) => ({ value: t.key, label: t.label }))} />
 
       <div className="pb-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-        {active === "panorama" ? (
-          <MarketOverviewPanel tabs={null} />
-        ) : active === "noticias" ? (
+        {active === "noticias" ? (
           <NewsPanel />
         ) : active === "aprende" ? (
           <LibraryPanel />
