@@ -82,9 +82,9 @@ export async function agentFunds(workspaceId: string): Promise<{ kraken: Funds; 
   const spot: Funds = { name: real.name, total: null, assigned: assignedTo(false) + manualWorking, error: null };
   await Promise.all([
     (async () => {
-      const kp = await krakenProblem();
+      const kp = await krakenProblem(workspaceId);
       if (kp) return void (kraken.error = kp);
-      const f = await krakenFundsEur().catch(() => null);
+      const f = await krakenFundsEur(workspaceId).catch(() => null);
       if (f) kraken.total = f.total;
       else kraken.error = "No se pudo leer tu saldo en Kraken";
     })(),
@@ -122,7 +122,7 @@ export async function mirrorView(workspaceId: string) {
     .findMany({ where: { id: { in: mirrors.flatMap((m) => m.legs.map((l) => l.source_position_id)) } }, select: { id: true, stop: true, initial_stop: true } })
     .catch(() => []);
   const stopOf = new Map(sources.map((p) => [p.id, p]));
-  const kp = await krakenProblem();
+  const kp = await krakenProblem(workspaceId);
   const funds = await agentFunds(workspaceId);
   return {
     maxBudget: maxBudget(),
@@ -192,7 +192,7 @@ export async function setMirror(workspaceId: string, input: { agent?: unknown; b
   const mode = String(input.mode ?? "ensayo") as MirrorMode;
   if (!(MODES as readonly string[]).includes(mode)) throw new Error("Modo no válido");
   if (mode === "real") {
-    const problem = isShortSwarm(agent) ? await krakenProblem() : realProblem(await realConnection(workspaceId));
+    const problem = isShortSwarm(agent) ? await krakenProblem(workspaceId) : realProblem(await realConnection(workspaceId));
     if (problem) throw new Error(problem);
   }
   const existing = await prisma.trading_mirrors.findUnique({ where: { workspace_id_agent: { workspace_id: workspaceId, agent } } });
