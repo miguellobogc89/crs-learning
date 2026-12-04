@@ -130,7 +130,7 @@ export function BrokerPanel() {
     <section className={panel}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
             <ShieldCheck className="h-4 w-4 text-emerald-600" /> Comité y operaciones protegidas
           </h2>
           <p className="text-xs text-slate-500">

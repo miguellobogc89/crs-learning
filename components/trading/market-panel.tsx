@@ -6,7 +6,7 @@ import type { Overview } from "./trading-workspace";
 import { CandleChart, type ChartLevel } from "./candle-chart";
 import { PATTERN_SHORT, STATUS_LABEL, api, dayFmt, errorText, eur, field, ghost, int, num, panel, pct, primary, th, tone } from "./format";
 import { ConfirmOrderModal, TradeInfoModal, ideaFromRecommendation } from "./trade-modals";
-import { ErrorNote, Rich } from "./ui";
+import { ErrorNote, Rich, Segmented } from "./ui";
 import { useTradingRefresh } from "./navigation";
 import { NewsItem } from "./news-panel";
 import { AssetIcon } from "./asset-icon";
@@ -98,18 +98,13 @@ export function MarketPanel({
     <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
       <aside className={`${panel} flex max-h-[860px] flex-col`}>
         <div className="space-y-2 border-b border-slate-100 p-3">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-            {(["es", "us", "crypto"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setListMarket(m)}
-                className={`rounded-lg py-1.5 text-sm font-medium ${listMarket === m ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {m === "es" ? "España" : m === "us" ? "EE. UU." : "Crypto"}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            full
+            label="Mercado"
+            value={listMarket}
+            onChange={setListMarket}
+            options={[{ value: "es", label: "España" }, { value: "us", label: "EE. UU." }, { value: "crypto", label: "Crypto" }]}
+          />
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
             <input className={`${field} w-full pl-8`} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />

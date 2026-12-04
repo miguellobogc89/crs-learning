@@ -5,7 +5,7 @@ import type { listNews, NewsRow } from "@/lib/trading/news/service";
 import { CATEGORY_LABEL, type NewsCategory } from "@/lib/trading/news/sources";
 import { api, errorText, ghost, int, panel } from "./format";
 import { useTradingRefresh } from "./navigation";
-import { ErrorNote, LoadingCard } from "./ui";
+import { ErrorNote, LoadingCard, Segmented } from "./ui";
 import { AssetIcon } from "./asset-icon";
 
 type News = Awaited<ReturnType<typeof listNews>> & { canManage: boolean };
@@ -182,18 +182,7 @@ export function NewsPanel() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-          {MARKETS.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setMarket(m.key)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${market === m.key ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Mercado" value={market} onChange={setMarket} options={MARKETS.map((m) => ({ value: m.key, label: m.label }))} />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} />
           Solo las importantes
@@ -220,7 +209,7 @@ export function NewsPanel() {
       {data && data.trending.length > 0 && !symbol && (
         <section className={`${panel} px-4 py-3`}>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
                 <Newspaper className="h-5 w-5 text-blue-600" /> Últimas 24 horas
               </h2>
             <span className="text-xs text-slate-500">

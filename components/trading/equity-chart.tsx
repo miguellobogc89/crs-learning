@@ -1,6 +1,7 @@
 "use client";
 // Gráfico de patrimonio: área con degradado, línea del capital inicial, ejes con valores
 // y fechas, selector de periodo y detalle del día al pasar el ratón.
+import { Segmented } from "./ui";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { eur, eur0, pct } from "./format";
 
@@ -201,18 +202,7 @@ export function EquityChart({
           )}
         </div>
         {ranges && (
-          <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => setRange(r.key)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${range === r.key ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Periodo" value={range} onChange={setRange} options={RANGES.map((r) => ({ value: r.key, label: r.label }))} />
         )}
       </div>
       )}

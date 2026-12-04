@@ -11,7 +11,7 @@ import { errorText, field, ghost, panel, primary, th } from "./format";
 import { refreshTrading } from "./navigation";
 import { BrokerPanel } from "./broker-panel";
 import { AccountModal } from "./integrations-account";
-import { card, ErrorNote, LoadingCard, Modal, Pill } from "./ui";
+import { card, ErrorNote, LoadingCard, Modal, Pill, Segmented } from "./ui";
 
 type Data = { providers: ProviderView[]; connections: ConnectionView[]; realEnabled: boolean; canManage: boolean };
 type LogItem = {
@@ -204,7 +204,7 @@ export function IntegrationsPanel() {
 
       <section className={`${panel} overflow-x-auto`}>
         <header className="border-b border-slate-100 px-5 py-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
             <ClipboardList className="h-5 w-5 text-blue-600" /> Registro de órdenes
           </h2>
           <p className="text-xs text-slate-500">Todo lo que se ha pedido a tus brókeres desde CRS, quién lo pidió y qué respondió el bróker.</p>
@@ -507,23 +507,18 @@ function ConnectModal({
       <div className="space-y-4 text-sm text-slate-700">
         <div>
           <div className="mb-1.5 text-xs font-medium text-slate-600">Entorno (no se puede cambiar después)</div>
-          <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-            {envs.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => {
-                  setEnvironment(e);
-                  setValues({});
-                  setUseServer(false);
-                  setError(null);
-                }}
-                className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium ${environment === e ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {e === "real" ? "Real (dinero de verdad)" : "Demo (dinero ficticio)"}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            full
+            label="Entorno"
+            value={environment}
+            onChange={(e) => {
+              setEnvironment(e);
+              setValues({});
+              setUseServer(false);
+              setError(null);
+            }}
+            options={envs.map((e) => ({ value: e, label: e === "real" ? "Real (dinero de verdad)" : "Demo (dinero ficticio)" }))}
+          />
         </div>
 
         {provider.serverCredentials && environment === "demo" && (

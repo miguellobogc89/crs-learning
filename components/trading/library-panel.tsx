@@ -4,7 +4,7 @@ import { History } from "lucide-react";
 import type { getLibrary } from "@/lib/trading/service";
 import { PatternSketch } from "./candle-chart";
 import { PATTERN_SHORT, api, dayFmt, errorText, int, num, panel, th, tone } from "./format";
-import { ErrorNote, LoadingCard } from "./ui";
+import { ErrorNote, LoadingCard, Segmented } from "./ui";
 import { AssetIcon } from "./asset-icon";
 
 type Library = Awaited<ReturnType<typeof getLibrary>>;
@@ -40,19 +40,8 @@ export function LibraryPanel() {
       <section className={panel}>
         <header className="border-b border-slate-100 px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900">Qué ha funcionado {market === "crypto" ? "en las criptomonedas" : "en el IBEX 35"}</h2>
-            <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-              {(["bolsa", "crypto"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMarket(m)}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium ${market === m ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-                >
-                  {m === "bolsa" ? "Bolsa" : "Crypto"}
-                </button>
-              ))}
-            </div>
+            <h2 className="text-[15px] font-semibold text-slate-900">Qué ha funcionado {market === "crypto" ? "en las criptomonedas" : "en el IBEX 35"}</h2>
+            <Segmented label="Mercado" value={market} onChange={setMarket} options={[{ value: "bolsa", label: "Bolsa" }, { value: "crypto", label: "Crypto" }]} />
           </div>
           <p className="text-xs text-slate-500">
             {bt
@@ -179,7 +168,7 @@ export function LibraryPanel() {
       {bt && bt.recent.length > 0 && (
         <section className={`${panel} overflow-x-auto`}>
           <header className="border-b border-slate-100 px-5 py-4">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
                 <History className="h-5 w-5 text-blue-600" /> Últimas operaciones del backtest
               </h2>
           </header>

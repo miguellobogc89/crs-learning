@@ -124,7 +124,7 @@ export function UniversePanel({ onSelect }: { onSelect?: (symbol: string) => voi
     <section className={panel}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
                 <ListChecks className="h-5 w-5 text-blue-600" /> Valores que se siguen
               </h2>
           <p className="text-xs text-slate-500">

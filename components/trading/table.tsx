@@ -122,13 +122,14 @@ export function Money({ v, digits, sign = false, className = "" }: { v: number |
 /** Pestañas segmentadas (como «Vivas / Historial»). */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { key: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
+    <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
       {options.map((o) => (
         <button
           key={o.key}
           type="button"
           onClick={() => onChange(o.key)}
-          className={`rounded-lg px-3 py-1.5 font-medium ${value === o.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+          aria-pressed={value === o.key}
+          className={`rounded-md px-3 py-1.5 transition-colors ${value === o.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
         >
           {o.label}
         </button>

@@ -7,7 +7,7 @@ import type { faroView } from "@/lib/trading/faro/engine";
 import { api, errorText, eur, pct } from "./format";
 import { DataTable, Money, useIsMobile, type Col, type TableSort } from "./table";
 import { ago } from "./home-panel";
-import { AgentAvatar, AVATAR, ErrorNote, LoadingCard, Modal, Pill, Rich } from "./ui";
+import { AgentAvatar, AVATAR, ErrorNote, LoadingCard, Modal, Pill, Rich, Segmented } from "./ui";
 import { useTradingRefresh, useWarmStart } from "./navigation";
 import { AssetIcon } from "./asset-icon";
 import { FaroAnalysis } from "./faro-analysis";
@@ -75,25 +75,9 @@ export function FaroPanel() {
   };
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex shrink-0 gap-1 self-start rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Oportunidades">
-        {(
-          [
-            ["ideas", "Ideas"],
-            ["analisis", "Análisis"],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={view === k}
-            onClick={() => go(k)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${view === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <span className="shrink-0 self-start">
+        <Segmented label="Oportunidades" value={view} onChange={go} options={[{ value: "ideas", label: "Ideas" }, { value: "analisis", label: "Análisis" }]} />
+      </span>
       <div className="min-h-0 flex-1">{view === "analisis" ? <div className="lg:h-full lg:overflow-y-auto lg:pr-1"><FaroAnalysis /></div> : <FaroIdeas />}</div>
     </div>
   );

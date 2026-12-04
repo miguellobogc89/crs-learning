@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Loader2, RefreshCw } from "lucide-react";
 import type { faroAnalysis } from "@/lib/trading/faro/engine";
 import { api, errorText, eur, int } from "./format";
-import { ErrorNote, LoadingCard } from "./ui";
+import { ErrorNote, LoadingCard, Segmented } from "./ui";
 import { useTradingRefresh } from "./navigation";
 
 type A = Awaited<ReturnType<typeof faroAnalysis>>;
@@ -66,18 +66,8 @@ export function FaroAnalysis() {
     <div className="space-y-4 pb-4">
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 [scrollbar-width:none]" role="group" aria-label="Qué ideas analizar">
-          {SEGMENTS.map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={segment === k}
-              onClick={() => setSegment(k)}
-              className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium sm:py-1 ${segment === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+          <Segmented label="Qué ideas analizar" value={segment} onChange={setSegment} options={SEGMENTS.map(([k, label]) => ({ value: k, label }))} />
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Actualizar
