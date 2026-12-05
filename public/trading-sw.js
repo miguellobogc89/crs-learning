@@ -30,7 +30,7 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of all) {
-        if (c.url.includes("/trading/") && "focus" in c) {
+        if ((c.url.includes("/trading/") || c.url.endsWith("/home")) && "focus" in c) {
           await c.focus();
           if ("navigate" in c) await c.navigate(url).catch(() => undefined);
           return;

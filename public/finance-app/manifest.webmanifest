@@ -3,7 +3,7 @@
   "short_name": "Finanzas",
   "description": "Tus cuentas, tus gastos, tu ahorro y tu copiloto financiero.",
   "start_url": "/finanzas/inicio",
-  "scope": "/finanzas/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",

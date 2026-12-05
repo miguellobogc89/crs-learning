@@ -3,7 +3,7 @@
   "short_name": "Trading",
   "description": "Tu dinero, tus oportunidades y tus agentes de inversión.",
   "start_url": "/trading/inicio",
-  "scope": "/trading/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
