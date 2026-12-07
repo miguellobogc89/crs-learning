@@ -66,7 +66,9 @@ function eventsIn(plan: Plan, mode: Mode, cats: (c: string) => boolean): EventLi
     if (!txs.length) return !e.txs.length && e.date >= range.start && e.date <= range.end && cats(e.category) ? [{ id: e.id, title: e.title, category: e.category, amount: 0, count: 0, left: 0 }] : [];
     const by = new Map<string, number>();
     for (const t of txs) by.set(t.category, (by.get(t.category) ?? 0) + t.amount);
-    const home = e.category.startsWith("ev_") ? [...by.entries()].sort((a, b) => b[1] - a[1])[0][0] : e.category;
+    // Con categoría de evento (Escapada…), va donde más se gastó, sin contar «Otros gastos» si hay algo más concreto.
+    const ranked = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const home = e.category.startsWith("ev_") ? ranked.find((c) => c !== "otros_gastos") ?? ranked[0] : e.category;
     if (!cats(home)) return [];
     return [{ id: e.id, title: e.title, category: e.category, amount: Math.round(txs.reduce((x, t) => x + t.amount, 0) * 100) / 100, count: txs.length, left: mode === "now" ? e.left : 0 }];
   });

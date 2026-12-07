@@ -551,7 +551,9 @@ export async function POST(req: Request, route: RouteContext) {
       const date = str("date");
       const category = str("category");
       if (!title) return fail("Ponle un nombre");
-      if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !isEventCategory(str("category")))) return fail("El importe debe ser mayor que cero");
+      // Sin importe (0) vale si es un evento o ya agrupa gastos (la visita de un amigo puesta en Restaurantes).
+      const grouping = amount === 0 && (isEventCategory(category) || (await prisma.finance_transactions.count({ where: { user_id: uid, planned_id: str("id") } })) > 0);
+      if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !grouping)) return fail("El importe debe ser mayor que cero");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Fecha no válida");
       if (!isCategory(category)) return fail("Categoría no válida");
       const at = new Date(`${date}T00:00:00Z`);
@@ -568,7 +570,9 @@ export async function POST(req: Request, route: RouteContext) {
       const date = str("date");
       const category = str("category");
       if (!title) return fail("Ponle un nombre");
-      if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !isEventCategory(str("category")))) return fail("El importe debe ser mayor que cero");
+      // Sin importe (0) vale si es un evento o ya agrupa gastos (la visita de un amigo puesta en Restaurantes).
+      const grouping = amount === 0 && (isEventCategory(category) || (await prisma.finance_transactions.count({ where: { user_id: uid, planned_id: str("id") } })) > 0);
+      if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !grouping)) return fail("El importe debe ser mayor que cero");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Fecha no válida");
       if (!isCategory(category)) return fail("Categoría no válida");
       const at = new Date(`${date}T00:00:00Z`);
