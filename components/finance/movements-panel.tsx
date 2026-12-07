@@ -3,8 +3,10 @@
 // categoría. Se buscan, filtran, agrupan y ordenan con la cabecera común; se cambian de uno en uno o varios a la
 // vez, y al corregir se puede aplicar a los parecidos: la app crea una regla y aprende.
 import { useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, ArrowLeftRight, CheckSquare2, ChevronDown, Filter, ListFilter, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowDownUp, ArrowLeftRight, Check as CheckIcon, CheckSquare2, ChevronDown, ListFilter, Loader2, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { CategoryIcon } from "./category-icon";
 import type { listTransactions } from "@/lib/finance/service";
 import { SELECTABLE_CATEGORIES, KINDS, KIND_LABEL, categoryOf, type Kind } from "@/lib/finance/categories";
 import { eur, panel, th } from "@/components/trading/format";
@@ -34,7 +36,7 @@ import {
 // subtotales y selección para cambiar varios a la vez.
 // ---------------------------------------------------------------------------------------------------------
 type Group = "none" | "bucket" | "category" | "kind" | "account";
-type Status = "all" | "revisar" | "usuario" | "extra";
+type Status = "all" | "revisar" | "usuario" | "extra" | "debe";
 type Sort = NonNullable<ToolbarSort>;
 
 const SORTS: { label: string; value: Sort }[] = [
@@ -196,8 +198,16 @@ export function MovementsPanel() {
   useResolveLogos();
   const params = useSearchParams();
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState("all");
-  const [category, setCategory] = useState(params.get("categoria") ?? "all");
+  // Filtros de varios valores (en el móvil se pueden marcar varios; en el ordenador, uno): vacío = todos.
+  const [kinds, setKinds] = useState<string[]>([]);
+  const [cats, setCats] = useState<string[]>(params.get("categoria") ? [params.get("categoria") as string] : []);
+  // Eventos: ids de los previstos; «__any» = cualquier evento.
+  const [events, setEvents] = useState<string[]>([]);
+  const kind = kinds.length === 1 ? kinds[0] : "all";
+  const category = cats.length === 1 ? cats[0] : "all";
+  const setKind = (v: string) => setKinds(v === "all" ? [] : [v]);
+  const setCategory = (v: string) => setCats(v === "all" ? [] : [v]);
+  const [sheet, setSheet] = useState<null | "filters" | "sort" | "cats">(null);
   const [status, setStatus] = useState<Status>(params.get("revisar") === "1" ? "revisar" : "all");
   // «Por revisar» mira todo el historial (no solo el periodo elegido): es lo que cuenta el aviso de Inicio.
   const { data, error, loading } = useFinance<List>(status === "revisar" ? "transactions?all=1" : "transactions");
@@ -205,7 +215,6 @@ export function MovementsPanel() {
   const [sort, setSort] = useState<Sort>(SORTS[0].value);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState(PAGE);
   // Detalle a pantalla completa (capa sobre la lista): por id, para mostrar siempre los datos al día.
@@ -225,7 +234,7 @@ export function MovementsPanel() {
     const t = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(t);
   }, [toast]);
-  useEffect(() => setShown(PAGE), [q, kind, category, status, group, sort, data?.from, data?.to]);
+  useEffect(() => setShown(PAGE), [q, kinds, cats, events, status, group, sort, data?.from, data?.to]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -259,10 +268,11 @@ export function MovementsPanel() {
       }
       return { ...t, alias: t.amount < 0 ? `De ${t.account} a otra cuenta tuya` : `A ${t.account} desde otra cuenta tuya` };
     };
-    const out = data.items.map((t) => (kind === "all" || kind === "interna" ? transfer(t) : t)).filter((t): t is Item => !!t).filter((t) =>
-      (kind === "all" || (t.kind === kind && !t.declined)) &&
-      (category === "all" || t.category === category) &&
-      (status === "all" || (status === "revisar" ? isReview(t) : status === "usuario" ? t.source === "usuario" : t.extraordinary)) &&
+    const out = data.items.map((t) => (!kinds.length || kinds.includes("interna") ? transfer(t) : t)).filter((t): t is Item => !!t).filter((t) =>
+      (!kinds.length || (kinds.includes(t.kind) && !t.declined)) &&
+      (!cats.length || cats.includes(t.category)) &&
+      (!events.length || (!!t.plannedId && (events.includes("__any") || events.includes(t.plannedId)))) &&
+      (status === "all" || (status === "revisar" ? isReview(t) : status === "usuario" ? t.source === "usuario" : status === "debe" ? (t.owed?.pending ?? 0) > 0 : t.extraordinary)) &&
       (!needle || fold(`${t.description} ${t.counterparty ?? ""} ${t.alias ?? ""} ${t.subcategory ?? ""} ${t.note ?? ""} ${t.account} ${Math.abs(t.amount).toFixed(2).replace(".", ",")}`).includes(needle)));
     const v = (t: Item): string | number => (sort.key === "date" ? t.date : sort.key === "abs" ? Math.abs(t.amount) : sort.key === "amount" ? t.amount : fold(label(t)));
     return [...out].sort((a, b) => {
@@ -270,7 +280,7 @@ export function MovementsPanel() {
       const c = typeof x === "string" && typeof y === "string" ? x.localeCompare(y, "es") : (x as number) - (y as number);
       return c === 0 ? b.date.localeCompare(a.date) : c * sort.dir;
     });
-  }, [data, q, kind, category, status, sort]);
+  }, [data, q, kinds, cats, events, status, sort]);
 
   const groups = useMemo(() => {
     if (group === "none") return [{ key: "all", title: "", rows }];
@@ -332,7 +342,23 @@ export function MovementsPanel() {
     return { ...g, open, visible: take };
   });
   const hiddenCount = groups.reduce((s, g) => s + (collapsed.has(g.key) ? 0 : g.rows.length), 0) - (shown - Math.max(0, budget));
-  const filters = Number(kind !== "all") + Number(category !== "all") + Number(status !== "all");
+  const filters = kinds.length + cats.length + events.length + Number(status !== "all");
+  const clearFilters = () => { setStatus("all"); setKinds([]); setCats([]); setEvents([]); };
+  // Eventos con movimientos en lo que se ve (para el filtro «Eventos»).
+  const eventList = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const t of data?.items ?? []) if (t.plannedId && t.plannedTitle) m.set(t.plannedId, t.plannedTitle);
+    return [...m].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title, "es"));
+  }, [data]);
+  const toggleIn = (xs: string[], v: string) => (xs.includes(v) ? xs.filter((x) => x !== v) : [...xs, v]);
+  const STATUS_LABEL: Record<Exclude<Status, "all">, string> = { revisar: "Por revisar", debe: "Te deben", extra: "Extraordinarios", usuario: "Corregidos por mí" };
+  // Chips de lo que está filtrado (se quitan de un toque).
+  const chips: { key: string; label: string; off: () => void }[] = [
+    ...(status !== "all" ? [{ key: "s", label: STATUS_LABEL[status], off: () => setStatus("all") }] : []),
+    ...kinds.map((k) => ({ key: `k:${k}`, label: KIND_LABEL[k as Kind] ?? k, off: () => setKinds((x) => x.filter((y) => y !== k)) })),
+    ...cats.map((c) => ({ key: `c:${c}`, label: categoryOf(c).label, off: () => setCats((x) => x.filter((y) => y !== c)) })),
+    ...events.map((e) => ({ key: `e:${e}`, label: e === "__any" ? "En un evento" : eventList.find((x) => x.id === e)?.title ?? "Evento", off: () => setEvents((x) => x.filter((y) => y !== e)) })),
+  ];
 
   const rowCells = (t: Item) => (
     <>
@@ -398,73 +424,120 @@ export function MovementsPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex h-11 shrink-0 items-center gap-1.5 md:hidden" role="toolbar" aria-label="Buscar y filtrar movimientos">
-        {mobileSearchOpen ? (
-          <>
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-slate-50 px-3">
-              <Search className="h-4 w-4 shrink-0 text-slate-500" />
-              <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setMobileSearchOpen(false); }} placeholder="Buscar movimientos" aria-label="Buscar movimientos" className="h-10 min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" />
-            </div>
-            <button type="button" onClick={() => setMobileSearchOpen(false)} aria-label="Cerrar búsqueda" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600"><X className="h-5 w-5" /></button>
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={() => setMobileSearchOpen(true)} aria-label="Buscar movimientos" title="Buscar" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
-              <Search className="h-5 w-5" />
-              {q && <span className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full bg-blue-600" />}
-            </button>
-            {data && <AccountDropdown accounts={data.accounts.filter((a) => a.included)} view={data.view} />}
-            {data && <PeriodPicker view={data.view} label={data.label} iconOnly className="h-10 px-2.5" />}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label="Filtrar movimientos" title="Filtrar" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
-                  <Filter className="h-5 w-5" />
-                  {filters > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] text-white">{filters}</span>}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
-                <div className="flex items-center justify-between px-2 py-1.5">
-                  <DropdownMenuLabel className="p-0">Filtros</DropdownMenuLabel>
-                  {filters > 0 && <button type="button" onClick={(e) => { e.preventDefault(); setStatus("all"); setKind("all"); setCategory("all"); }} className="text-xs font-medium text-blue-700">Limpiar</button>}
-                </div>
-                {[
-                  { title: "Estado", value: status, options: [{ value: "all", label: "Todos" }, { value: "revisar", label: "Por revisar" }, { value: "usuario", label: "Corregidos por mí" }, { value: "extra", label: "Extraordinarios" }], change: (v: string) => setStatus(v as Status) },
-                  { title: "Tipo", value: kind, options: [{ value: "all", label: "Todos los tipos" }, ...KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))], change: setKind },
-                  { title: "Categoría", value: category, options: [{ value: "all", label: "Todas las categorías" }, ...SELECTABLE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }))], change: setCategory },
-                ].map((f) => (
-                  <div key={f.title}>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs text-slate-500">{f.title}</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup value={f.value} onValueChange={f.change}>
-                      {f.options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value}>{o.label}</DropdownMenuRadioItem>)}
-                    </DropdownMenuRadioGroup>
-                  </div>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label="Ordenar y agrupar movimientos" title="Ordenar y agrupar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100"><ArrowDownUp className="h-5 w-5" /></button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[70dvh] w-56 overflow-y-auto">
-                <DropdownMenuLabel>Ordenar por</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={`${sort.key}:${sort.dir}`} onValueChange={(v) => { const option = SORTS.find((s) => `${s.value.key}:${s.value.dir}` === v); if (option) setSort(option.value); }}>
-                  {SORTS.map((s) => <DropdownMenuRadioItem key={s.label} value={`${s.value.key}:${s.value.dir}`}>{s.label}</DropdownMenuRadioItem>)}
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Agrupar por</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={group} onValueChange={(v) => setGroup(v as Group)}>
-                  {GROUPS.map((option) => <DropdownMenuRadioItem key={option.value} value={option.value}>{option.label}</DropdownMenuRadioItem>)}
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => { setSelectionMode((v) => !v); setSelected(new Set()); }}>
-                  <CheckSquare2 className="h-4 w-4" /> {selectionMode ? "Terminar selección" : "Seleccionar movimientos"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        )}
+      {/* Móvil: buscador siempre a la vista, filtros y ordenar (hojas desde abajo) y los filtros activos en chips. */}
+      <div className="mb-2 flex shrink-0 items-center gap-1.5 md:hidden" role="toolbar" aria-label="Buscar y filtrar movimientos">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-slate-100 px-3.5">
+          <Search className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar movimientos" aria-label="Buscar movimientos"
+            className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-slate-900 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden" />
+          {q && <button type="button" onClick={() => setQ("")} aria-label="Borrar búsqueda" className="-mr-1 flex h-7 w-7 items-center justify-center rounded-full text-slate-500"><X className="h-4 w-4" /></button>}
+        </div>
+        <button type="button" onClick={() => setSheet("filters")} aria-label={filters ? `Filtros (${filters})` : "Filtros"} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-700 active:bg-slate-100">
+          <SlidersHorizontal className="h-5 w-5" />
+          {filters > 0 && <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-semibold text-white">{filters}</span>}
+        </button>
+        <button type="button" onClick={() => setSheet("sort")} aria-label="Ordenar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-700 active:bg-slate-100">
+          <ArrowDownUp className="h-5 w-5" />
+        </button>
       </div>
+      {(chips.length > 0 || data) && (
+        <div className="-mx-1 mb-2 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-1 md:hidden [scrollbar-width:none]">
+          {data && <span className="flex h-8 shrink-0 items-center rounded-full bg-slate-50 px-3 text-[13px] text-slate-600">{data.label}</span>}
+          {chips.map((c) => (
+            <button key={c.key} type="button" onClick={c.off} className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-blue-50 pl-3 pr-2 text-[13px] font-medium text-blue-700">
+              {c.label}<X className="h-3.5 w-3.5" aria-label="Quitar" />
+            </button>
+          ))}
+        </div>
+      )}
+      <Sheet open={sheet === "filters"} onOpenChange={(o) => setSheet(o ? "filters" : null)}>
+        <SheetContent side="bottom" className="mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col gap-0 rounded-t-3xl p-0">
+          <div className="flex items-center justify-between px-5 pb-2 pt-5">
+            <SheetTitle>Filtros</SheetTitle>
+            {filters > 0 && <button type="button" onClick={clearFilters} className="text-sm font-medium text-blue-700">Limpiar</button>}
+          </div>
+          <SheetDescription className="sr-only">Elige qué movimientos ver</SheetDescription>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-4">
+            {data && (
+              <FilterSection title="Periodo"><PeriodPicker view={data.view} label={data.label} /></FilterSection>
+            )}
+            {data && data.accounts.filter((a) => a.included).length > 1 && (
+              <FilterSection title="Cuentas"><AccountChips accounts={data.accounts.filter((a) => a.included)} view={data.view} /></FilterSection>
+            )}
+            <FilterSection title="Tipo">
+              {KINDS.map((k) => <Chip key={k} on={kinds.includes(k)} onClick={() => setKinds((x) => toggleIn(x, k))}>{KIND_LABEL[k]}</Chip>)}
+            </FilterSection>
+            <FilterSection title="Categoría">
+              {cats.map((c) => <Chip key={c} on onClick={() => setCats((x) => x.filter((y) => y !== c))}>{categoryOf(c).label}</Chip>)}
+              <button type="button" onClick={() => setSheet("cats")} className="flex h-9 items-center rounded-full border border-dashed border-slate-300 px-3.5 text-sm font-medium text-slate-600">
+                {cats.length ? "Añadir otra" : "Elegir categorías"}
+              </button>
+            </FilterSection>
+            {eventList.length > 0 && (
+              <FilterSection title="Eventos">
+                <Chip on={events.includes("__any")} onClick={() => setEvents((x) => toggleIn(x, "__any"))}>Cualquier evento</Chip>
+                {eventList.map((e) => <Chip key={e.id} on={events.includes(e.id)} onClick={() => setEvents((x) => toggleIn(x, e.id))}>{e.title}</Chip>)}
+              </FilterSection>
+            )}
+            <FilterSection title="Estado">
+              {(["revisar", "debe", "extra", "usuario"] as const).map((k) => <Chip key={k} on={status === k} onClick={() => setStatus(status === k ? "all" : k)}>{STATUS_LABEL[k]}</Chip>)}
+            </FilterSection>
+          </div>
+          <div className="border-t border-slate-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+            <button type="button" onClick={() => setSheet(null)} className="w-full rounded-2xl bg-blue-600 py-3.5 text-[15px] font-semibold text-white active:bg-blue-700">
+              Ver {rows.length} {rows.length === 1 ? "movimiento" : "movimientos"}
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
+      <Sheet open={sheet === "cats"} onOpenChange={(o) => setSheet(o ? "cats" : "filters")}>
+        <SheetContent side="bottom" className="mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col gap-0 rounded-t-3xl p-0">
+          <div className="flex items-center justify-between px-5 pb-2 pt-5">
+            <SheetTitle>Categorías</SheetTitle>
+            <button type="button" onClick={() => setSheet("filters")} className="text-sm font-semibold text-blue-700">Listo</button>
+          </div>
+          <SheetDescription className="sr-only">Marca las categorías que quieres ver</SheetDescription>
+          <ul className="min-h-0 flex-1 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {SELECTABLE_CATEGORIES.map((c) => {
+              const on = cats.includes(c.key);
+              return (
+                <li key={c.key}>
+                  <button type="button" onClick={() => setCats((x) => toggleIn(x, c.key))} aria-pressed={on} className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left active:bg-slate-50">
+                    <CategoryIcon category={c.key} size="sm" variant="glossy" />
+                    <span className="min-w-0 flex-1 truncate text-[15px] text-slate-900">{c.label}</span>
+                    {on && <CheckIcon className="h-5 w-5 shrink-0 text-blue-600" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </SheetContent>
+      </Sheet>
+      <Sheet open={sheet === "sort"} onOpenChange={(o) => setSheet(o ? "sort" : null)}>
+        <SheetContent side="bottom" className="mx-auto w-full max-w-xl gap-0 rounded-t-3xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+          <SheetTitle className="px-2">Ordenar</SheetTitle>
+          <SheetDescription className="sr-only">Cómo ordenar y agrupar los movimientos</SheetDescription>
+          <ul className="mt-2">
+            {SORTS.map((o) => {
+              const on = o.value.key === sort.key && o.value.dir === sort.dir;
+              return (
+                <li key={o.label}>
+                  <button type="button" onClick={() => { setSort(o.value); setSheet(null); }} className="flex w-full items-center rounded-xl px-2 py-3 text-left text-[15px] text-slate-900 active:bg-slate-50">
+                    <span className="flex-1">{o.label}</span>{on && <CheckIcon className="h-5 w-5 text-blue-600" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 px-2 text-xs font-medium text-slate-500">Agrupar por</p>
+          <div className="mt-2 flex flex-wrap gap-2 px-2">
+            {GROUPS.map((o) => <Chip key={o.value} on={group === o.value} onClick={() => setGroup(o.value as Group)}>{o.label}</Chip>)}
+          </div>
+          <button type="button" onClick={() => { setSelectionMode((v) => !v); setSelected(new Set()); setSheet(null); }} className="mt-4 flex w-full items-center gap-2 rounded-xl px-2 py-3 text-left text-[15px] font-medium text-slate-700 active:bg-slate-50">
+            <CheckSquare2 className="h-5 w-5" /> {selectionMode ? "Terminar selección" : "Seleccionar movimientos"}
+          </button>
+        </SheetContent>
+      </Sheet>
       <div className="hidden md:block"><TableToolbar
         search={q}
         onSearchChange={setQ}
@@ -477,11 +550,7 @@ export function MovementsPanel() {
             { key: "category", label: "Categoría", value: category, allLabel: "Todas las categorías", allIcon: ListFilter, options: SELECTABLE_CATEGORIES.map((c) => ({ value: c.key, label: c.label })) },
           ],
           onChange: (key, value) => (key === "status" ? setStatus(value as Status) : key === "kind" ? setKind(value) : setCategory(value)),
-          onClear: () => {
-            setStatus("all");
-            setKind("all");
-            setCategory("all");
-          },
+          onClear: clearFilters,
         }}
         group={{ value: group, options: GROUPS, onChange: (v) => setGroup(v as Group) }}
         sort={{ value: sort, options: SORTS, onChange: (v) => v && setSort(v), textKeys: ["text"] }}
@@ -495,7 +564,7 @@ export function MovementsPanel() {
           <span>Gastos <b className="tabular-nums text-slate-900">{eur(total.expenses, 2)}</b></span>
           <span>Neto <b className={`tabular-nums ${total.net >= 0 ? "text-emerald-700" : "text-red-700"}`}>{eur(total.net, 2)}</b></span>
           {total.saved ? <span>A ahorro <b className="tabular-nums text-slate-900">{eur(total.saved, 2)}</b></span> : null}
-          {filters > 0 && <button type="button" onClick={() => { setStatus("all"); setKind("all"); setCategory("all"); }} className="text-xs font-medium text-blue-700 hover:underline">Quitar filtros</button>}
+          {filters > 0 && <button type="button" onClick={clearFilters} className="text-xs font-medium text-blue-700 hover:underline">Quitar filtros</button>}
           {status === "revisar" && rows.length > 0 && (
             <button type="button" onClick={() => void reclassify()} disabled={reclassifying} className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline disabled:opacity-50">
               {reclassifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Volver a intentarlo con la IA
@@ -567,5 +636,25 @@ export function MovementsPanel() {
       )}
       <MovementDetailSheet item={data?.items.find((t) => t.id === viewingId) ?? null} items={data?.items} onClose={() => setViewingId(null)} />
     </div>
+  );
+}
+
+/** Sección de la hoja de filtros: título pequeño y sus opciones en chips. */
+function FilterSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-semibold text-slate-500">{title}</h3>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </section>
+  );
+}
+
+/** Opción en forma de chip: marcada, en azul. */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className={`flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium transition-colors ${on ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 active:bg-slate-200"}`}>
+      {on && <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />}{children}
+    </button>
   );
 }
