@@ -25,6 +25,8 @@ const todayIso = () => {
 
 /** Una fila de previsto: al tocarla se abre su detalle; deslizándola a la izquierda aparece la papelera. */
 function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; onDelete: () => void }) {
+  // Con gastos incluidos: se enseña lo que llevas gastado (con o sin importe previsto).
+  const spent = (p.used ?? 0) > 0.005;
   const [dx, setDx] = useState(0);
   const start = useRef<{ x: number; y: number; base: number } | null>(null);
   const moved = useRef(false);
@@ -60,9 +62,14 @@ function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; o
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium text-slate-900">{p.title}</span>
-          <span className="block truncate text-xs text-blue-700">{p.used ? `Quedan de ${eur(p.total ?? 0, 0)}` : "Previsto"} · {longDay(p.date)} · {categoryOf(p.category).label}</span>
+          <span className="block truncate text-xs text-blue-700">{spent
+            ? `Llevas gastado${(p.total ?? 0) > 0 ? (p.amount > 0.005 ? ` · quedan ${eur(p.amount, 0)} de ${eur(p.total ?? 0, 0)}` : ` · previsto ${eur(p.total ?? 0, 0)}`) : ""}`
+            : (p.total ?? 0) === 0 ? "Sin gastos todavía" : "Previsto"} · {longDay(p.date)} · {categoryOf(p.category).label}</span>
         </span>
-        <span className="amount shrink-0 text-[15px] font-semibold tabular-nums text-blue-700">{p.total === 0 ? "Sin importe" : eur(-p.amount, 2)}</span>
+        {/* Con gastos, lo que llevas gastado (pase lo que pase con lo previsto); si no, lo previsto. */}
+        <span className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${spent ? ((p.total ?? 0) > 0 && (p.used ?? 0) > (p.total ?? 0) + 0.005 ? "text-amber-700" : "text-slate-900") : "text-blue-700"}`}>
+          {spent ? eur(-(p.used ?? 0), 2) : (p.total ?? 0) === 0 ? eur(0, 2) : eur(-p.amount, 2)}
+        </span>
       </button>
     </li>
   );

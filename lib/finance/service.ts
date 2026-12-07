@@ -327,7 +327,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
     count: rows.length,
     bucketLabels,
     /** Gastos previstos sin cumplir: arriba de la lista, en azul. */
-    planned: plannedOf(ctx.forecastItems, ctx.txs),
+    planned: plannedOf(ctx.forecastItems, ctx.txs, true),
     items: rows.slice(0, 5000).map((t) => {
       const acc = accById.get(t.accountId);
       return {
@@ -580,14 +580,16 @@ const DEFAULT_PLAN_GROUPS: { name: string; categories: string[]; fixed?: boolean
  * o se pasa, se da por cumplido y deja de salir.
  */
 export type Planned = { id: string; title: string; amount: number; date: string; category: string; total: number; used: number };
-const plannedOf = (items: ForecastItem[], txs: Tx[] = []): Planned[] => {
+// «keepSpent» (lista de Movimientos): también los que ya tienen gastos aunque se haya gastado todo lo previsto, para
+// ver siempre lo que llevas gastado en cada evento.
+const plannedOf = (items: ForecastItem[], txs: Tx[] = [], keepSpent = false): Planned[] => {
   const used = new Map<string, number>();
   for (const t of txs) if (t.plannedId) used.set(t.plannedId, (used.get(t.plannedId) ?? 0) - t.amount);
   return items
     .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId)
     .map((i) => { const u = round2(used.get(i.id) ?? 0); return { id: i.id, title: i.title, amount: round2(i.amount - u), date: i.startDate, category: i.category as string, total: i.amount, used: u }; })
     // Un evento sin importe (solo agrupa gastos) sigue aunque no quede nada; uno con importe, mientras quede algo.
-    .filter((p) => p.amount > 0.005 || p.total <= 0.005)
+    .filter((p) => p.amount > 0.005 || p.total <= 0.005 || (keepSpent && p.used > 0.005))
     .sort((a, b) => b.date.localeCompare(a.date));
 };
 
