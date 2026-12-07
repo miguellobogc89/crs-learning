@@ -160,7 +160,7 @@ function NewGroupSheet({ open, onClose, onCreate, editing = null, onDelete }: {
         <form className="space-y-4 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-800">Nombre</span>
-            <input value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} placeholder="Tabaco, Gasolina, Gimnasio…" maxLength={40} className="w-full rounded-xl border border-slate-200 px-3 py-3 text-base text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+            <input value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} placeholder="Nombre de la categoría" maxLength={40} className="w-full rounded-xl border border-slate-200 px-3 py-3 text-base text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-800">Objetivo al mes <span className="font-normal text-slate-400">(opcional)</span></span>

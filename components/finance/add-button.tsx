@@ -7,7 +7,6 @@ import { CalendarClock, CalendarPlus, ChevronRight, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AddExpenseSheet, type Planned } from "./planned";
 import { IncludeSheet } from "./movement-detail";
-import { fapi, refreshFinance } from "./api";
 
 export function AddButton() {
   const [menu, setMenu] = useState(false);
@@ -16,14 +15,13 @@ export function AddButton() {
   // Un evento sin presupuesto se llena justo después de crearlo: si no se le incluye ningún gasto, no se guarda.
   const [filling, setFilling] = useState<Planned | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const doneFilling = async (included: number) => {
+  // Si no le incluyes ningún gasto todavía, el evento se queda igual (sale en Inicio «Sin gastos todavía»).
+  const doneFilling = (included: number) => {
     const p = filling;
     setFilling(null);
     if (p && included === 0) {
-      await fapi("planned/delete", { id: p.id }).catch(() => undefined);
-      refreshFinance();
-      setNote(`«${p.title}» no se ha guardado: un evento sin presupuesto necesita al menos un gasto.`);
-      window.setTimeout(() => setNote(null), 5000);
+      setNote(`«${p.title}» creado. Añade sus gastos cuando quieras desde el evento.`);
+      window.setTimeout(() => setNote(null), 4000);
     }
   };
   return (
@@ -66,7 +64,7 @@ export function AddButton() {
       </Sheet>
       <AddExpenseSheet open={expense} onClose={() => setExpense(false)} />
       <AddExpenseSheet open={event} onClose={() => setEvent(false)} asEvent onCreated={(p) => { if (!p.amount) setFilling(p); }} />
-      {filling && <IncludeSheet open onClose={(n) => void doneFilling(n)} planned={filling} intro={`Marca los gastos de «${filling.title}»`} />}
+      {filling && <IncludeSheet open onClose={(n) => doneFilling(n)} planned={filling} intro={`Marca los gastos de «${filling.title}»`} />}
       {note && (
         <div role="status" className="fixed inset-x-4 bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] z-[70] mx-auto max-w-md rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">{note}</div>
       )}

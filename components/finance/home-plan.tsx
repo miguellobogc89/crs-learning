@@ -36,7 +36,7 @@ type Plan = {
   loans?: { key: string; name: string; owed: number }[];
   lineLogo?: Record<string, string>;
   money?: { prev: { start: string; end: string }; cur: { start: string; end: string } };
-  events?: { id: string; title: string; category: string; total: number; left: number; txs: { id: string; date: string; amount: number; category: string }[] }[];
+  events?: { id: string; title: string; date: string; category: string; total: number; left: number; txs: { id: string; date: string; amount: number; category: string }[] }[];
   next?: { cycle: { start: string; end: string; label: string }; items: NextItem[]; cancelled: Cancel[] };
 };
 // Lo que Inicio recuerda en esta sesión al ir a una hoja y volver: el mes que se miraba y, de cada mes, qué grupo
@@ -62,7 +62,8 @@ function eventsIn(plan: Plan, mode: Mode, cats: (c: string) => boolean): EventLi
   if (!range) return [];
   return (plan.events ?? []).flatMap((e) => {
     const txs = e.txs.filter((t) => t.date >= range.start && t.date <= range.end);
-    if (!txs.length) return [];
+    // Un evento recién creado, sin gastos todavía: sale en su mes (por su fecha), a 0 €, para poder abrirlo.
+    if (!txs.length) return !e.txs.length && e.date >= range.start && e.date <= range.end && cats(e.category) ? [{ id: e.id, title: e.title, category: e.category, amount: 0, count: 0, left: 0 }] : [];
     const by = new Map<string, number>();
     for (const t of txs) by.set(t.category, (by.get(t.category) ?? 0) + t.amount);
     const home = e.category.startsWith("ev_") ? [...by.entries()].sort((a, b) => b[1] - a[1])[0][0] : e.category;
@@ -82,7 +83,7 @@ function EventRow({ e, onOpen, big = false }: { e: EventLine; onOpen?: () => voi
         </span>
         <span className="min-w-0 flex-1">
           <span className={`block truncate ${big ? "text-[15px] font-semibold text-slate-900" : "text-[13.5px] text-slate-800"}`}>{e.title}</span>
-          <span className="block truncate text-xs text-blue-700">{e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
+          <span className="block truncate text-xs text-blue-700">{e.count === 0 ? "Sin gastos todavía" : e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
         </span>
         <span className={`amount shrink-0 font-semibold tabular-nums text-slate-900 ${big ? "text-[15px]" : "text-[13.5px]"}`}>{eur(e.amount, big ? 0 : 2)}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />

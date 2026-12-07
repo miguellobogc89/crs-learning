@@ -735,7 +735,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
               <SheetTitle>Dividir el gasto</SheetTitle>
               <SheetDescription className="mt-1 text-sm text-slate-500">Su parte no cuenta como gasto tuyo hasta que te la pague.</SheetDescription>
               <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-by">¿Quién te lo debe?</label>
-              <input id="split-by" value={splitBy} onChange={(e) => setSplitBy(e.target.value)} placeholder="Javi" autoComplete="off"
+              <input id="split-by" value={splitBy} onChange={(e) => setSplitBy(e.target.value)} placeholder="Nombre" autoComplete="off"
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px] outline-none focus:border-blue-500" />
               <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-amt">¿Cuánto?</label>
               <div className="mt-1 flex items-center gap-2">

@@ -851,7 +851,8 @@ export async function planView(userId: string) {
     events: ctx.forecastItems.filter((i) => i.source === "previsto" && i.kind === "gasto").flatMap((i) => {
       // Sus gastos y lo que te devolvieron por ellos (el Bizum de un amigo por su parte), que resta.
       const txs = ctx.txs.filter((t) => t.plannedId === i.id && (isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0)));
-      if (!txs.length) return [];
+      // Sin gastos todavía: solo si no tiene presupuesto (con presupuesto ya sale como previsto).
+      if (!txs.length && Number(i.amount) > 0) return [];
       const used = round2(txs.reduce((x, t) => x - t.amount, 0));
       // En la lista, cada gasto con su parte (lo devuelto ya restado): las devoluciones imputadas no van aparte.
       const back = new Map<string, number>();
