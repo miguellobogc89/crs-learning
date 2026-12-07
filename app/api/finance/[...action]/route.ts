@@ -211,6 +211,18 @@ export async function POST(req: Request, route: RouteContext) {
       // Logos de comercios: la IA dice la marca de los aún no mirados y Brandfetch confirma su web (se guarda para todos).
       return ok(await resolveLogos(uid));
     }
+    if (action === "transaction/owed") {
+      // «Dividir» un gasto: lo que te debe otra persona (no computa como gasto tuyo hasta que te lo paga o lo asumes).
+      // amount null (o 0) = quitarlo («Lo asumo yo»).
+      const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true } });
+      if (!tx || Number(tx.amount) >= 0) return fail("Gasto no encontrado", 404);
+      const amt = body.amount === null || body.amount === undefined ? 0 : Number(body.amount);
+      const by = typeof body.by === "string" ? body.by.trim().slice(0, 60) : "";
+      if (amt > 0 && (!Number.isFinite(amt) || amt > -Number(tx.amount) + 0.005)) return fail("La parte que te deben no puede ser mayor que el gasto", 400);
+      if (amt > 0 && !by) return fail("Di quién te lo debe", 400);
+      await prisma.finance_transactions.update({ where: { id: tx.id }, data: amt > 0 ? { owed_amount: Math.round(amt * 100) / 100, owed_by: by, updated_at: new Date() } : { owed_amount: null, owed_by: null, updated_at: new Date() } });
+      return ok({ ok: true });
+    }
     if (action === "transaction/refund") {
       // Devolución de un gasto concreto: el dinero que entra (un Bizum por tu parte) resta de ese gasto. Pasa a ser
       // devolución con la categoría del gasto y, si el gasto está en un evento, entra en el evento. null = desligar.

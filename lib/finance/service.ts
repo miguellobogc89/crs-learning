@@ -7,6 +7,7 @@ import {
   addDays, affordability, cashflowPeriods, cycleFor, daysBetween, detectAlerts, detectRecurring, forecastCashflow, forecastCycleWeeks, insuranceForecastCandidates, isForecastOverride, liquiditySeries, merchantKey, personKey, personName, personTokens, samePerson, round2, median,
   expenseHistoryByCycle, normalize, paydaysFrom, projectCycle, projectSavings, resolvePeriod, summarize, todayIso,
   type Alert, type CycleRule, type CycleSummary, type ForecastItem, type Tx,
+  withOwed,
 } from "./logic";
 import { familyOf } from "./categories";
 import { getAccounts, getBudgets, getDismissed, getForecastItems, getSettings, getWishlist, loadTxs } from "./store";
@@ -22,7 +23,7 @@ export async function financeContext(userId: string) {
   const [settings, accounts, txs, budgets, { dismissed, cancelled, skippedOccurrences, recurringOn, recurringOff }, forecastItems] = await Promise.all([
     getSettings(userId),
     getAccounts(userId),
-    loadTxs(userId),
+    loadTxs(userId).then(withOwed),
     getBudgets(userId),
     getDismissed(userId),
     getForecastItems(userId),
@@ -345,6 +346,8 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         // «Incluido en»: el nombre del previsto al que se ha incluido este gasto (sale en azul debajo).
         plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
         refunds: refundsOf.get(t.id) ?? [],
+        // «Dividir»: lo que te debe alguien de este gasto y lo que aún falta por cobrar (no computa como gasto tuyo).
+        owed: t.owedAmount && t.amount < 0 ? { by: t.owedBy ?? "", amount: t.owedAmount, pending: Math.max(0, Math.round((Math.min(t.owedAmount, -t.amount) - (refundsOf.get(t.id) ?? []).reduce((x, r) => x + r.amount, 0)) * 100) / 100) } : null,
         refundOfTitle: t.refundOf ? (byId.get(t.refundOf) ? label(byId.get(t.refundOf) as Tx) : "un gasto") : null,
         logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logoOf(t),
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,

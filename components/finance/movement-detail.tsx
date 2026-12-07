@@ -166,6 +166,19 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   const [similar, setSimilar] = useState<{ count: number; differ: number; label: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
+  // «Dividir»: con quién y cuánto te debe de este gasto.
+  const [split, setSplit] = useState(false);
+  const [splitBy, setSplitBy] = useState("");
+  const [splitAmt, setSplitAmt] = useState("");
+  const saveOwed = async (amount: number | null, by = "") => {
+    if (!item) return;
+    setErr(null);
+    try {
+      await fapi("transaction/owed", { id: item.id, amount, by });
+      setSplit(false);
+      refreshFinance();
+    } catch (e) { setErr(errorText(e)); }
+  };
   const [err, setErr] = useState<string | null>(null);
   // Préstamos temporales abiertos (lo que debes a cada persona), para reconocer una devolución.
   const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number }[] }>("plan").data;
@@ -414,13 +427,14 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
               {v.kind === "interna" ? <CategoryIcon category="transferencia_interna" size="lg" /> : <MerchantLogo domain={item.logo} category={v.category} size="lg" variant="glossy" />}
               <span className="min-w-0 flex-1" />
               {(() => {
-                const back = item.amount < 0 ? (item.refunds ?? []).reduce((x, r) => x + r.amount, 0) : 0;
-                // Con devoluciones, en grande tu parte; el cargo del banco y lo devuelto, debajo.
+                const owedLeft = item.owed?.pending ?? 0;
+                const back = item.amount < 0 ? (item.refunds ?? []).reduce((x, r) => x + r.amount, 0) + owedLeft : 0;
+                // Con devoluciones (o una parte que te deben), en grande tu parte; el cargo del banco y lo demás, debajo.
                 if (back > 0) return (
                   <span className="shrink-0 text-right">
                     <span className="block text-xs text-slate-500">Tu parte</span>
                     <span className="amount block text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{eur(Math.min(0, item.amount + back), 2)}</span>
-                    <span className="amount block text-[11px] tabular-nums text-slate-400">El banco cargó {eur(-item.amount, 2)} · te devolvieron {eur(back, 2)}</span>
+                    <span className="amount block text-[11px] tabular-nums text-slate-400">El banco cargó {eur(-item.amount, 2)}{back - owedLeft > 0 ? ` · te devolvieron ${eur(back - owedLeft, 2)}` : ""}{owedLeft > 0 ? ` · te deben ${eur(owedLeft, 2)}` : ""}</span>
                   </span>
                 );
                 return (
@@ -564,6 +578,27 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
               )}
               {spend && item.amount < 0 && (
                 <li className="py-3">
+                  {item.owed ? (
+                    <>
+                      <p className="text-[15px] text-slate-800">
+                        {item.owed.by} te debe {eur(item.owed.amount, 2)}
+                        <span className={`ml-2 text-sm font-medium ${item.owed.pending > 0 ? "text-blue-700" : "text-emerald-700"}`}>{item.owed.pending > 0 ? (item.owed.pending < item.owed.amount ? `Faltan ${eur(item.owed.pending, 2)}` : "Pendiente") : "Pagado"}</span>
+                      </p>
+                      <p className="text-xs text-slate-400">No cuenta como gasto tuyo. Cuando te lo pague, enlaza su Bizum con «Te devolvieron una parte».</p>
+                      <div className="mt-1 flex gap-4">
+                        <button type="button" onClick={() => { setSplitBy(item.owed!.by); setSplitAmt(String(item.owed!.amount).replace(".", ",")); setSplit(true); }} className="py-1 text-sm font-semibold text-blue-700">Cambiar</button>
+                        {item.owed.pending > 0 && <button type="button" onClick={() => void saveOwed(null)} className="py-1 text-sm font-semibold text-slate-600">Lo asumo yo</button>}
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => { setSplitBy(""); setSplitAmt(""); setSplit(true); }} className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-blue-700">
+                      <Plus className="h-4 w-4" />Dividir con alguien
+                    </button>
+                  )}
+                </li>
+              )}
+              {spend && item.amount < 0 && (
+                <li className="py-3">
                   {!!item.refunds?.length && (
                     <>
                       <p className="text-[15px] text-slate-800">Te devolvieron {eur(item.refunds.reduce((t, r) => t + r.amount, 0), 2)} · tu parte, {eur(Math.max(0, -item.amount - item.refunds.reduce((t, r) => t + r.amount, 0)), 2)}</p>
@@ -692,6 +727,28 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             ]}
             onPick={(k) => void linkRefund(item.id, k === "__none" ? null : k)}
           />
+          <Sheet open={split} onOpenChange={(o) => { if (!o) setSplit(false); }}>
+            <SheetContent side="bottom" className="mx-auto w-full max-w-xl gap-0 rounded-t-3xl px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+              <SheetTitle>Dividir el gasto</SheetTitle>
+              <SheetDescription className="mt-1 text-sm text-slate-500">Su parte no cuenta como gasto tuyo hasta que te la pague.</SheetDescription>
+              <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-by">¿Quién te lo debe?</label>
+              <input id="split-by" value={splitBy} onChange={(e) => setSplitBy(e.target.value)} placeholder="Javi" autoComplete="off"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px] outline-none focus:border-blue-500" />
+              <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-amt">¿Cuánto?</label>
+              <div className="mt-1 flex items-center gap-2">
+                <input id="split-amt" value={splitAmt} onChange={(e) => setSplitAmt(e.target.value)} inputMode="decimal" placeholder="0,00"
+                  className="amount w-32 rounded-xl border border-slate-200 px-3 py-2.5 text-[15px] tabular-nums outline-none focus:border-blue-500" />
+                <span className="text-sm text-slate-500">€</span>
+                <button type="button" onClick={() => setSplitAmt((Math.round((-item.amount / 2) * 100) / 100).toFixed(2).replace(".", ","))} className="ml-auto rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 active:bg-slate-200">
+                  A medias ({eur(-item.amount / 2, 2)})
+                </button>
+              </div>
+              <button type="button" disabled={!splitBy.trim() || !(Number(splitAmt.replace(",", ".")) > 0)}
+                onClick={() => void saveOwed(Number(splitAmt.replace(",", ".")), splitBy)}
+                className="mt-6 w-full rounded-2xl bg-blue-600 py-3.5 text-[15px] font-semibold text-white disabled:opacity-40">Guardar</button>
+              {err && <p className="mt-2 text-sm text-rose-700">{err}</p>}
+            </SheetContent>
+          </Sheet>
           <PickSheet
             open={sheet === "addRefund"}
             onClose={() => setSheet(null)}

@@ -461,3 +461,14 @@ test("misma persona aunque el nombre venga distinto en cada Bizum", () => {
   assert.ok(!L2.samePerson(["palma", "g", "c"], ["palma", "r", "c"]));
   assert.ok(!L2.samePerson(["ana", "lopez"], ["palma", "lopez"]));
 });
+
+test("withOwed: la parte que te deben cuenta como devuelta hasta que llega el Bizum", async () => {
+  const { withOwed } = L;
+  const cena = { id: "c", accountId: "a", date: "2026-12-05", amount: -60, description: "Cena", category: "restaurantes", kind: "gasto", owedAmount: 30, owedBy: "Javi" };
+  const v = withOwed([cena]).find((t) => t.virtual);
+  assert.equal(v.amount, 30);
+  assert.equal(v.refundOf, "c");
+  const bizum = { id: "b", accountId: "a", date: "2026-12-06", amount: 20, description: "Bizum Javi", category: "restaurantes", kind: "devolucion", refundOf: "c" };
+  assert.equal(withOwed([cena, bizum]).find((t) => t.virtual).amount, 10);
+  assert.equal(withOwed([cena, { ...bizum, amount: 30 }]).some((t) => t.virtual), false);
+});

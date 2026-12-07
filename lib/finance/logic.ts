@@ -28,6 +28,11 @@ export type Tx = {
   plannedId?: string | null;
   /** Devolución de un gasto concreto (id del gasto). */
   refundOf?: string | null;
+  /** «Dividir»: lo que te debe otra persona de este gasto, y quién. */
+  owedAmount?: number | null;
+  owedBy?: string | null;
+  /** Movimiento calculado, no del banco (la parte que te deben, mientras no te la pagan). */
+  virtual?: boolean;
 };
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1166,4 +1171,23 @@ export function detectAlerts(opts: { txs: Tx[]; today: string; recurring: Recurr
 
   const order = { importante: 0, aviso: 1, info: 2 } as const;
   return alerts.sort((a, b) => order[a.level] - order[b.level]);
+}
+
+/**
+ * «Dividir» (07/12/2026): la parte de un gasto que te debe otra persona no computa como gasto tuyo. Para no tocar cada
+ * cálculo, se añade como una devolución calculada (virtual) de lo que aún falta por cobrar: cuando llega su Bizum y se
+ * enlaza al gasto, es una devolución real y la calculada baja en lo mismo. Solo para cálculos, nunca en listas.
+ */
+export function withOwed(txs: Tx[]): Tx[] {
+  const got = new Map<string, number>();
+  for (const t of txs) if (t.refundOf && t.amount > 0) got.set(t.refundOf, (got.get(t.refundOf) ?? 0) + t.amount);
+  const extra: Tx[] = [];
+  for (const t of txs) {
+    if (!t.owedAmount || t.owedAmount <= 0 || t.amount >= 0) continue;
+    const left = round2(Math.min(t.owedAmount, -t.amount) - (got.get(t.id) ?? 0));
+    if (left <= 0.005) continue;
+    extra.push({ ...t, id: `owed:${t.id}`, amount: left, kind: "devolucion", refundOf: t.id, transferPairId: null, owedAmount: null, owedBy: null, pending: false, virtual: true,
+      description: `${t.owedBy ?? "Alguien"} te debe`, counterparty: t.owedBy ?? null, alias: null });
+  }
+  return extra.length ? [...txs, ...extra] : txs;
 }

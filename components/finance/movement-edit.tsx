@@ -37,7 +37,8 @@ export function Amount({ t }: { t: Item }) {
   // Devolución imputada a un gasto: ya resta de él, no es un ingreso más (gris).
   if (t.refundOf) return <span className="amount whitespace-nowrap font-semibold tabular-nums text-slate-400">+{eur(t.amount, 2)}</span>;
   // Gasto con devoluciones: lo que se ve es tu parte; el cargo del banco, debajo y en pequeño.
-  const back = t.amount < 0 ? (t.refunds ?? []).reduce((x, r) => x + r.amount, 0) : 0;
+  // Lo que te debe alguien («Dividir») tampoco es tuyo: cuenta como si ya te lo hubieran devuelto.
+  const back = t.amount < 0 ? (t.refunds ?? []).reduce((x, r) => x + r.amount, 0) + (t.owed?.pending ?? 0) : 0;
   if (back > 0) return (
     <span className="shrink-0 text-right">
       <span className="amount block whitespace-nowrap font-semibold tabular-nums text-slate-900">{eur(Math.min(0, t.amount + back), 2)}</span>
