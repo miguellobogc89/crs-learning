@@ -184,7 +184,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   };
   const [err, setErr] = useState<string | null>(null);
   // Préstamos temporales abiertos (lo que debes a cada persona), para reconocer una devolución.
-  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number }[] }>("plan").data;
+  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number; closed?: boolean }[] }>("plan").data;
   const loans = planData?.loans ?? [];
   // Previstos con algo pendiente y eventos ya gastados del todo (la comida de empresa): se puede incluir en cualquiera.
   const previstos = [
