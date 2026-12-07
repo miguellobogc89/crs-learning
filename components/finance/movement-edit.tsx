@@ -9,6 +9,7 @@ import { Pill } from "@/components/trading/ui";
 import { shortDay } from "./api";
 import { MerchantLogo } from "./merchant-logo";
 import { CategoryIcon } from "./category-icon";
+import { Layers } from "lucide-react";
 
 export type List = Awaited<ReturnType<typeof listTransactions>>;
 export type Item = List["items"][number];
@@ -80,7 +81,7 @@ export function MovementRowButton({ t, onClick }: { t: Item; onClick: () => void
           <span className={`truncate text-[15px] font-medium ${t.kind === "interna" || t.refundOf ? "text-slate-600" : "text-slate-900"}`}>{label(t)}</span>
         </span>
         <span className="mt-0.5 block truncate text-xs text-slate-500">
-          {t.refundOf ? <>Imputado a «{t.refundOfTitle ?? "un gasto"}»</> : t.plannedTitle ? <span className="font-medium text-blue-700">{t.plannedTitle}</span> : <>{t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""}</>} · {shortDay(t.date)}
+          {t.refundOf ? <>Imputado a «{t.refundOfTitle ?? "un gasto"}»</> : t.plannedTitle ? <span className="inline-flex items-center gap-1 font-medium text-indigo-700"><Layers className="h-3 w-3 shrink-0" aria-hidden="true" />{t.plannedTitle}</span> : <>{t.kind === "gasto" || t.kind === "devolucion" ? categoryOf(t.category).label : KIND_LABEL[t.kind]}{t.subcategory ? ` · ${t.subcategory}` : ""}</>} · {shortDay(t.date)}
           {t.pending && <span className="text-amber-700"> · Retenido</span>}
           {t.extraordinary && <span className="text-amber-700"> · Extraordinario</span>}
           {t.imputedDate && t.imputedDate.slice(0, 7) !== t.date.slice(0, 7) && (

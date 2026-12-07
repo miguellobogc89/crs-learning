@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Plus, Layers } from "lucide-react";
 import { categoryLabel } from "@/lib/finance/categories";
 import { cumulative, deviationOf, groupSummary, isGradual, subKey, type GroupCycleTotals } from "@/lib/finance/plan";
 import { card, eur, flat } from "@/components/trading/format";
@@ -81,11 +81,12 @@ function EventRow({ e, onOpen, big = false }: { e: EventLine; onOpen?: () => voi
       <button type="button" onClick={onOpen} className={`flex w-full items-center gap-3 text-left outline-none focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500 ${big ? "py-3.5" : "py-2.5"}`}>
         <span className="relative">
           <CategoryIcon category={e.category} variant={big ? ICON_STYLE.parent : ICON_STYLE.child} size={big ? "md" : "sm"} />
-          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true"><Layers className="h-2.5 w-2.5 text-white" /></span>
+          {e.left > 0.005 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className={`block truncate ${big ? "text-[15px] font-semibold text-slate-900" : "text-[13.5px] text-slate-800"}`}>{e.title}</span>
-          <span className="block truncate text-xs text-blue-700">{e.count === 0 ? "Sin gastos todavía" : e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
+          <span className="block truncate text-xs text-indigo-700">{e.count === 0 ? "Sin gastos todavía" : e.count === 1 ? "1 gasto" : `${e.count} gastos`}{e.left > 0.005 ? ` · quedan ${eur(e.left, 0)} previstos` : ""}</span>
         </span>
         <span className={`amount shrink-0 font-semibold tabular-nums text-slate-900 ${big ? "text-[15px]" : "text-[13.5px]"}`}>{eur(e.amount, big ? 0 : 2)}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />

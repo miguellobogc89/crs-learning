@@ -583,6 +583,12 @@ export async function POST(req: Request, route: RouteContext) {
       if (!r.count) return fail("Previsto no encontrado", 404);
       return ok({ ok: true });
     }
+    if (action === "planned/close") {
+      // Cerrar (o reabrir) un evento: deja de ser previsto y de ofrecerse en «Incluir en…»; lo gastado se queda.
+      const r = await prisma.finance_forecast_items.updateMany({ where: { id: str("id"), user_id: uid, source: "previsto" }, data: { closed_at: body.closed === false ? null : new Date() } });
+      if (!r.count) return fail("Evento no encontrado", 404);
+      return ok({ ok: true });
+    }
     if (action === "planned/delete") {
       await prisma.finance_forecast_items.deleteMany({ where: { id: str("id"), user_id: uid, source: "previsto" } });
       return ok({ ok: true });

@@ -5,7 +5,7 @@
 // uno se abre su detalle (la misma pantalla que un movimiento, marcada «Previsto, sin pagar»); deslizando a la
 // izquierda aparece la papelera.
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, ChevronRight, Repeat2, Trash2 } from "lucide-react";
+import { CalendarClock, ChevronRight, Repeat2, Trash2, Layers } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { categoryOf, isEventCategory } from "@/lib/finance/categories";
 import { eur } from "@/components/trading/format";
@@ -27,6 +27,8 @@ const todayIso = () => {
 function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; onDelete: () => void }) {
   // Con gastos incluidos: se enseña lo que llevas gastado (con o sin importe previsto).
   const spent = (p.used ?? 0) > 0.005;
+  const isEvent = spent || (p.total ?? 0) === 0 || p.category.startsWith("ev_");
+  const pendingMoney = (p.total ?? 0) > 0 && p.amount > 0.005;
   const [dx, setDx] = useState(0);
   const start = useRef<{ x: number; y: number; base: number } | null>(null);
   const moved = useRef(false);
@@ -54,11 +56,11 @@ function PlannedRow({ p, onOpen, onDelete }: { p: Planned; onOpen: () => void; o
         onTouchEnd={() => { if (start.current && moved.current) setDx((v) => (v < -REVEAL / 2 ? -REVEAL : 0)); start.current = null; }}
         style={{ transform: `translateX(${dx}px)` }}
         className="relative flex w-full items-center gap-3 bg-blue-50 px-3 py-3 text-left transition-transform duration-150 ease-out active:bg-blue-100/70">
+        {/* Evento (agrupa gastos): marca de paquete. Previsto (falta dinero por llegar): marca de reloj. Pueden ir juntas. */}
         <span className="relative">
           <CategoryIcon category={p.category} />
-          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true">
-            <CalendarClock className="h-2.5 w-2.5 text-white" />
-          </span>
+          {isEvent && <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 ring-2 ring-white" aria-hidden="true"><Layers className="h-2.5 w-2.5 text-white" /></span>}
+          {pendingMoney && <span className={`absolute flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white ${isEvent ? "-right-1 -top-1" : "-bottom-1 -right-1"}`} aria-hidden="true"><CalendarClock className="h-2.5 w-2.5 text-white" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium text-slate-900">{p.title}</span>
@@ -129,7 +131,6 @@ export function PlannedList({ items, repeats = [], cancelled = [], onOpenRepeat,
     <>
       {(shown.length > 0 || repeats.length > 0 || cancelled.length > 0) && (
         <section className={className} aria-label="Gastos previstos">
-          <p className="px-1 pb-1 pt-2 text-xs font-medium text-blue-700">Previstos</p>
           <ul className="space-y-1.5">
             {/* Del más lejano al más cercano: previstos y lo que se repite, juntos por fecha. */}
             {[...shown.map((p) => ({ date: p.date, el: <PlannedRow key={p.id} p={p} onOpen={() => setEditing(p)} onDelete={() => void remove(p)} /> })),

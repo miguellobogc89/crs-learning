@@ -2774,6 +2774,8 @@ model finance_forecast_items {
   category    String?
   /// Movimiento real con el que se cumplió (al llegar el cargo del banco deja de contar como previsto).
   matched_tx_id String? @db.Uuid
+  /// Evento cerrado (07/12/2026): ya no es previsto ni se ofrece en «Incluir en…».
+  closed_at     DateTime? @db.Timestamptz(6)
   created_at  DateTime @default(now()) @db.Timestamptz(6)
 
   @@unique([user_id, source_key])

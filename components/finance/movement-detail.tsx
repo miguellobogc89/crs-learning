@@ -189,7 +189,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   // Previstos con algo pendiente y eventos ya gastados del todo (la comida de empresa): se puede incluir en cualquiera.
   const previstos = [
     ...(planData?.planned ?? []),
-    ...(planData?.events ?? []).filter((e) => !(planData?.planned ?? []).some((p) => p.id === e.id)).map((e) => ({ id: e.id, title: e.title, amount: 0, date: e.date, category: e.category, total: e.total, used: e.used })),
+    ...(planData?.events ?? []).filter((e) => !e.closed && !(planData?.planned ?? []).some((p) => p.id === e.id)).map((e) => ({ id: e.id, title: e.title, amount: 0, date: e.date, category: e.category, total: e.total, used: e.used })),
   ];
   const [lender, setLender] = useState("");
   const id = item?.id;
@@ -901,7 +901,7 @@ export function IncludeSheet({ open, onClose, planned, intro }: { open: boolean;
 }
 
 /** Un previsto con gastos incluidos: un evento (la comida de empresa) y lo que se gastó en él. */
-export type PlannedEvent = { id: string; title: string; date: string; category: string; total: number; used: number; left: number; txs: { id: string; title: string; date: string; amount: number; category: string }[] };
+export type PlannedEvent = { id: string; title: string; date: string; category: string; total: number; used: number; left: number; closed?: boolean; txs: { id: string; title: string; date: string; amount: number; category: string }[] };
 
 export type PlannedItem = { id: string; title: string; amount: number; date: string; category: string; total?: number; used?: number };
 /** Para editar un previsto se usa su importe entero, no lo que queda tras los cargos enlazados. */
@@ -1039,6 +1039,13 @@ export function PlannedDetailSheet({ item, onClose, onDelete }: { item: PlannedI
               <Plus className="h-4 w-4" />Incluir gastos
             </button>
             {err && <p className="mt-4 text-sm text-red-600">{err}</p>}
+            {/* Un evento se cierra cuando ya terminó: deja de ser previsto y de ofrecerse en «Incluir en…». */}
+            {ev && (
+              <button type="button" onClick={() => { void fapi("planned/close", { id: v.id, closed: !ev.closed }).then(() => { refreshFinance(); setToast({ text: ev.closed ? "Evento reabierto" : "Evento cerrado" }); }).catch((e) => setErr(errorText(e))); }}
+                className="mt-6 w-full rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200">
+                {ev.closed ? "Reabrir evento" : "Cerrar evento"}
+              </button>
+            )}
             <button type="button" onClick={() => (confirmDelete ? onDelete(v) : setConfirmDelete(true))}
               className={`mt-6 w-full rounded-xl py-3 text-sm font-semibold ${confirmDelete ? "bg-red-600 text-white" : "text-red-600 active:bg-red-50"}`}>
               {confirmDelete ? "Sí, borrar este previsto" : "Borrar previsto"}

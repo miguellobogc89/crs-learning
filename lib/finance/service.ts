@@ -586,7 +586,7 @@ const plannedOf = (items: ForecastItem[], txs: Tx[] = [], keepSpent = false): Pl
   const used = new Map<string, number>();
   for (const t of txs) if (t.plannedId) used.set(t.plannedId, (used.get(t.plannedId) ?? 0) - t.amount);
   return items
-    .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId)
+    .filter((i) => i.source === "previsto" && i.kind === "gasto" && i.category && !i.matchedTxId && !i.closed)
     .map((i) => { const u = round2(used.get(i.id) ?? 0); return { id: i.id, title: i.title, amount: round2(i.amount - u), date: i.startDate, category: i.category as string, total: i.amount, used: u }; })
     // Un evento sin importe (solo agrupa gastos) sigue aunque no quede nada; uno con importe, mientras quede algo.
     .filter((p) => p.amount > 0.005 || p.total <= 0.005 || (keepSpent && p.used > 0.005))
@@ -854,12 +854,13 @@ export async function planView(userId: string) {
       // Sus gastos y lo que te devolvieron por ellos (el Bizum de un amigo por su parte), que resta.
       const txs = ctx.txs.filter((t) => t.plannedId === i.id && (isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0)));
       // Sin gastos todavía: solo si no tiene presupuesto (con presupuesto ya sale como previsto).
-      if (!txs.length && Number(i.amount) > 0) return [];
+      if (!txs.length && (Number(i.amount) > 0 || i.closed)) return [];
       const used = round2(txs.reduce((x, t) => x - t.amount, 0));
       // En la lista, cada gasto con su parte (lo devuelto ya restado): las devoluciones imputadas no van aparte.
       const back = new Map<string, number>();
       for (const t of txs) if (t.refundOf) back.set(t.refundOf, (back.get(t.refundOf) ?? 0) + t.amount);
-      return [{ id: i.id, title: i.title, date: i.startDate, category: (i.category as string) ?? "otros_gastos", total: i.amount, used, left: round2(Math.max(0, i.amount - used)),
+      // Cerrado: ya no queda nada previsto; se conserva lo gastado.
+      return [{ id: i.id, title: i.title, date: i.startDate, category: (i.category as string) ?? "otros_gastos", total: i.amount, used, left: i.closed ? 0 : round2(Math.max(0, i.amount - used)), closed: !!i.closed,
         txs: txs.filter((t) => !t.refundOf).map((t) => ({ id: t.id, title: t.alias?.trim() || t.counterparty || t.description, date: t.date, amount: round2(-t.amount - (back.get(t.id) ?? 0)), category: t.category })).sort((a, b) => b.date.localeCompare(a.date)) }];
     }),
     pending: pend.items.map(withLogo), cancelledNow: pend.cancelled.map(withLogo),
