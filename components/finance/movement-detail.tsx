@@ -170,12 +170,15 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   const [split, setSplit] = useState(false);
   const [splitBy, setSplitBy] = useState("");
   const [splitAmt, setSplitAmt] = useState("");
+  // Con el teclado abierto, la hoja se apoya encima (si no, el iPhone desplaza toda la pantalla y la deja movida).
+  const splitInset = useKeyboardInset(split);
+  const closeSplit = () => { setSplit(false); if (typeof window !== "undefined") window.setTimeout(() => window.scrollTo(0, 0), 50); };
   const saveOwed = async (amount: number | null, by = "") => {
     if (!item) return;
     setErr(null);
     try {
       await fapi("transaction/owed", { id: item.id, amount, by });
-      setSplit(false);
+      closeSplit();
       refreshFinance();
     } catch (e) { setErr(errorText(e)); }
   };
@@ -727,8 +730,8 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             ]}
             onPick={(k) => void linkRefund(item.id, k === "__none" ? null : k)}
           />
-          <Sheet open={split} onOpenChange={(o) => { if (!o) setSplit(false); }}>
-            <SheetContent side="bottom" className="mx-auto w-full max-w-xl gap-0 rounded-t-3xl px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
+          <Sheet open={split} onOpenChange={(o) => { if (!o) closeSplit(); }}>
+            <SheetContent side="bottom" style={aboveKeyboard(splitInset, false)} className="mx-auto w-full max-w-xl gap-0 overflow-y-auto rounded-t-3xl px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
               <SheetTitle>Dividir el gasto</SheetTitle>
               <SheetDescription className="mt-1 text-sm text-slate-500">Su parte no cuenta como gasto tuyo hasta que te la pague.</SheetDescription>
               <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-by">¿Quién te lo debe?</label>
