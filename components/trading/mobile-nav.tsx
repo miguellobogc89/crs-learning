@@ -1,6 +1,6 @@
 "use client";
 // Navegación de Trading en el móvil (< 768 px), como una app:
-// - barra inferior solo con iconos: Inicio, Oportunidades, Agentes y Mi cartera;
+// - barra inferior solo con iconos: Inicio, Mercado, Agentes y Mi cartera;
 // - menú (hamburguesa) estilo app de exchange: tu nombre arriba y, por grupos, Conexiones y lo que
 //   llegará más adelante (en gris, sin enlace), con «Cerrar sesión» al final;
 // - arrastrar hacia abajo desde arriba del todo para actualizar la pantalla (con efecto muelle).
@@ -8,7 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, Bell, Bot, ChevronRight, Flame, Gift, Home, LifeBuoy, LogOut, PiggyBank, Plug, RefreshCw, UserCircle, UserCog, Wallet, X } from "lucide-react";
+import { Activity, ArrowLeft, Bell, Bot, ChevronRight, Gift, Home, LifeBuoy, LogOut, PiggyBank, Plug, RefreshCw, UserCircle, UserCog, Wallet, X } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { moduleHref } from "@/lib/app/module-domains";
 import { useModuleHostname } from "@/lib/app/use-module-hostname";
@@ -17,7 +17,7 @@ import type { TradingProfile } from "./navigation";
 
 const TABS = [
   { href: "/trading/inicio", label: "Inicio", icon: Home },
-  { href: "/trading/oportunidades", label: "Oportunidades", icon: Flame },
+  { href: "/trading/mercado", label: "Mercado", icon: Activity },
   { href: "/trading/agentes", label: "Agentes", icon: Bot },
   { href: "/trading/cartera", label: "Mi cartera", icon: Wallet },
 ] as const;

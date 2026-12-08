@@ -3,11 +3,11 @@ import { useRouter } from "next/navigation";
 import type { getOverview } from "@/lib/trading/service";
 import { CarteraPanel } from "./cartera-panel";
 import { AgentsPanel } from "./agents-panel";
-import { FaroPanel } from "./faro-panel";
 import { HomePanel } from "./home-panel";
 import { IntegrationsPanel } from "./integrations-panel";
 import { MarketsPanel } from "./markets-panel";
 import { PortfolioPanel } from "./portfolio-panel";
+import { PulsePanel } from "./pulse-panel";
 import { PushSettingsPanel } from "./push-settings";
 import { ShellMeta } from "./shell";
 import { VIRTUAL_PORTFOLIO_TITLE, isFittedTab, type TradingTab } from "./tabs";
@@ -18,7 +18,7 @@ export function TradingWorkspace({ tab, virtual = false }: { tab: TradingTab; vi
   const router = useRouter();
   let body: React.ReactNode = null;
   if (tab === "inicio") body = <HomePanel />;
-  else if (tab === "oportunidades") body = <FaroPanel />;
+  else if (tab === "mercado") body = <PulsePanel tabs={null} chart />;
   else if (tab === "cartera") {
     body = virtual ? (
       <>

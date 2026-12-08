@@ -20,6 +20,8 @@ export type BtcPulse = {
   volume24hEur: number | null;
   history: { t: number; c: number; ma200: number | null }[];
   rsiHistory: Point[];
+  /** Velas diarias cerradas (hasta 400) para el gráfico de la página Mercado. */
+  candles?: { day: string; o: number; h: number; l: number; c: number; v: number }[];
 };
 
 export type FearGreed = { value: number; label: string; yesterday: number | null; weekAgo: number | null; monthAgo: number | null; history: Point[] };
@@ -35,7 +37,7 @@ const chg = (now: number, before: number | undefined | null) => (before && befor
 
 /** Velas diarias cerradas (t, cierre, volumen en BTC) + precio y volumen de ahora → todo lo de Bitcoin. */
 export function btcPulse(
-  closed: { t: number; c: number; v: number }[],
+  closed: { t: number; c: number; v: number; o?: number; h?: number; l?: number }[],
   now: { price: number; open24h: number | null; volume24hEur: number | null },
 ): BtcPulse {
   const list = [...closed].sort((a, b) => a.t - b.t);
@@ -64,6 +66,9 @@ export function btcPulse(
     volume24hEur: now.volume24hEur,
     history,
     rsiHistory,
+    candles: list
+      .filter((x) => x.o && x.h && x.l)
+      .map((x) => ({ day: new Date(x.t).toISOString().slice(0, 10), o: x.o!, h: x.h!, l: x.l!, c: x.c, v: x.v })),
   };
 }
 

@@ -45,7 +45,7 @@ export function healthProblems(i: HealthInput): Problem[] {
       level: "error",
       title: "FARO no está analizando",
       body: m === null ? "No hay ningún análisis terminado." : `Su último análisis fue hace ${ago(m)}: no salen oportunidades nuevas.`,
-      href: "/trading/oportunidades",
+      href: "/trading/mercado",
     });
   }
   for (const b of i.brokers.filter((x) => x.error)) {

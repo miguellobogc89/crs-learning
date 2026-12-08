@@ -23,18 +23,18 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 export default async function Page({ params, searchParams }: PageProps) {
   const { tab } = await params;
   // Mantener los enlaces existentes: todas las pantallas antiguas aterrizan en su nueva ubicación.
-  if (tab === "hoy") redirect("/trading/oportunidades");
+  // Oportunidades (ideas de FARO) se quitó del menú el 8/12/2026: su sitio lo ocupa Mercado.
+  if (tab === "hoy" || tab === "oportunidades") redirect("/trading/mercado");
   if (tab === "simulador" || tab === "comite") redirect("/trading/agentes");
   if (tab === "reglas") redirect("/trading/cartera");
   if (tab === "noticias") redirect("/trading/mercados?tab=noticias");
   if (tab === "patrones") redirect("/trading/mercados?tab=aprende");
-  if (tab === "valores" || tab === "mercado") {
+  // Enlaces antiguos a un valor (/trading/mercado?symbol=…) siguen yendo a su gráfico en Valores.
+  const legacySymbol = tab === "mercado" ? (await searchParams).symbol : undefined;
+  if (tab === "valores" || legacySymbol) {
     const query = new URLSearchParams({ tab: "valores" });
-    if (tab === "mercado") {
-      const { symbol } = await searchParams;
-      const selected = Array.isArray(symbol) ? symbol[0] : symbol;
-      if (selected) query.set("symbol", selected);
-    }
+    const selected = Array.isArray(legacySymbol) ? legacySymbol[0] : legacySymbol;
+    if (selected) query.set("symbol", selected);
     redirect(`/trading/mercados?${query.toString()}`);
   }
   if (!isTradingTab(tab)) notFound();

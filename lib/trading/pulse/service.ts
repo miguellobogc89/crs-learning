@@ -49,7 +49,7 @@ async function btc(): Promise<BtcPulse> {
   ]);
   const today = Math.floor(Date.now() / 86_400_000) * 86_400_000;
   const closed = (Array.isArray(rows) ? rows : [])
-    .map((r) => ({ t: Number(r[0]), c: Number(r[4]), v: Number(r[5]) }))
+    .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[5]) }))
     .filter((x) => x.t < today && x.c > 0);
   const price = num(t?.last);
   if (!price || closed.length < 30) throw new Error("Bitvavo: sin datos de Bitcoin");

@@ -22,6 +22,7 @@ import {
 import { api, errorText, eur, pct } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
 import { ErrorNote, LoadingCard, ReturnPill } from "./ui";
+import { CandleChart } from "./candle-chart";
 
 // ---------------------------------------------------------------------------
 // Formato
@@ -230,7 +231,31 @@ function Small({ label, children }: { label: string; children: ReactNode }) {
 // ---------------------------------------------------------------------------
 // Panel
 // ---------------------------------------------------------------------------
-export function PulsePanel({ tabs }: { tabs: ReactNode }) {
+/** Media simple de n velas (null mientras no hay suficientes). */
+function sma(values: number[], n: number) {
+  let sum = 0;
+  return values.map((v, i) => {
+    sum += v;
+    if (i >= n) sum -= values[i - n];
+    return i >= n - 1 ? sum / n : null;
+  });
+}
+
+/** Página Mercado: Bitcoin con sus velas diarias y las medias de 50 y 200 días. */
+function BtcChart({ candles }: { candles: NonNullable<NonNullable<Pulse["btc"]>["candles"]> }) {
+  const closes = candles.map((c) => c.c);
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-3">
+        <h2 className="text-[15px] font-semibold text-slate-900">Bitcoin · velas diarias</h2>
+        <span className="text-xs text-slate-500">Medias de 50 y 200 días: por debajo de la de 200, tendencia bajista</span>
+      </header>
+      <CandleChart candles={candles} sma50={sma(closes, 50)} sma200={sma(closes, 200)} height={380} defaultRange="1A" />
+    </section>
+  );
+}
+
+export function PulsePanel({ tabs, chart = false }: { tabs: ReactNode; chart?: boolean }) {
   const [data, setData] = useState<Pulse | null>(null);
   useWarmStart<Pulse>("pulse", setData);
   const [error, setError] = useState<string | null>(null);
@@ -262,16 +287,17 @@ export function PulsePanel({ tabs }: { tabs: ReactNode }) {
           </button>
         )}
       </div>
-      {!data ? error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard /> : <Body p={data} />}
+      {!data ? error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard /> : <Body p={data} chart={chart} />}
     </div>
   );
 }
 
-function Body({ p }: { p: Pulse }) {
+function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
   const b = p.btc;
   const fg = p.fearGreed;
   return (
     <>
+      {chart && b?.candles && b.candles.length > 30 && <BtcChart candles={b.candles} />}
       {/* Resumen */}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0">
