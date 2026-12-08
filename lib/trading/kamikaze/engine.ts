@@ -20,7 +20,7 @@ import { dayDate } from "../sync";
 import { boardIdeas, faroTick, lastMarketView, noiseScan, setLive } from "../faro/engine";
 import { chooseIdea, trailingStop, type BoardIdea } from "../faro/logic";
 import { allInQuantity, exitNow, noiseLevels, noiseStop, positionBudget, protectedStop, type Ticker } from "./logic";
-import { dailyCloses, eurPairs, hourly, hourlyN, priceEur, tickers } from "./market";
+import { barsSince, dailyCloses, eurPairs, hourly, hourlyN, priceEur, tickers } from "./market";
 import { KAMIKAZES, kamikazeByKey, type KamikazeDef } from "./roster";
 import { CARTA, isCartaKind, noiseIdea, refuerzoStop } from "../carta";
 import { attackDays } from "../lab/swarm";
@@ -266,6 +266,32 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
   }
 }
 
+/** Variación de Bitcoin en las últimas 24 h (velas de 1 h), para el contexto de cada entrada. */
+async function btcChange24h(): Promise<number | null> {
+  const bars = await hourly("BTCEUR").catch(() => []);
+  const last = bars[bars.length - 1]?.c, prev = bars[bars.length - 25]?.c;
+  return last && prev ? Math.round((last / prev - 1) * 10_000) / 100 : null;
+}
+
+/** Precio al que el stop de Kraken cerró la copia real de una entrada (misma moneda, abierta a la vez), si la cerró. */
+async function realStopFor(symbol: string, openedAt: Date, signalKey: string | null): Promise<number | null> {
+  const legs = await prisma.trading_mirror_legs.findMany({
+    where: {
+      mode: "real", symbol, status: "cerrada", note: "Cerrado en Kraken por su stop",
+      opened_at: { gte: new Date(openedAt.getTime() - 10 * 60_000), lte: new Date(openedAt.getTime() + 10 * 60_000) },
+    },
+    select: { exit_price: true, source_position_id: true },
+  });
+  // Solo la misma señal (ENJAMBRE con ENJAMBRE, no un REBOTE de la misma moneda a la misma hora).
+  const family = (signalKey ?? "").split(":")[0];
+  for (const l of legs) {
+    if (!l.exit_price || !l.source_position_id) continue;
+    const src = await prisma.trading_positions.findUnique({ where: { id: l.source_position_id }, select: { signal_key: true } });
+    if (family && (src?.signal_key ?? "").split(":")[0] === family) return l.exit_price;
+  }
+  return null;
+}
+
 /**
  * ENJAMBRE (cortos): la regla probada en el laboratorio (lib/trading/lab/swarm.ts, side «short»).
  *  - Cada revisión (5 min): stop de cada corto; si no salta, baja detrás del precio a medio rango.
@@ -280,17 +306,32 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
   // 1) Vigilancia.
   let state = await accountState(WS, def.key);
   for (const pos of state.positions.filter((p) => p.status === "abierta" && p.direction === "short")) {
-    const price = await priceEur(pairFor(pos.symbol, rules));
+    const pair = pairFor(pos.symbol, rules);
+    const price = await priceEur(pair);
     if (!price) continue;
     const inst = await prisma.market_instruments.findUnique({ where: { symbol: pos.symbol }, select: { id: true } });
     if (inst) await setLive(inst.id, price);
-    if (price >= pos.stop) {
+    const meta = await prisma.trading_positions.findUnique({ where: { id: pos.id }, select: { signal_key: true, created_at: true, updated_at: true } });
+    if (!meta) continue;
+    // Si la copia real de esta misma entrada ya la cerró el stop de Kraken, la virtual se cierra igual y al mismo
+    // precio: es lo que pasó de verdad (un tirón entre dos revisiones que aquí no se vio).
+    const realStop = await realStopFor(pos.symbol, meta.created_at, meta.signal_key);
+    if (realStop) {
+      await closePosition(WS, pos.id, def.key, "stop", realStop);
+      actions.push(`${pos.symbol}: stop (como su copia en Kraken)`);
+      continue;
+    }
+    // El precio solo se mira cada 5 min: también cuenta el máximo de las velas de 5 min desde que se fijó el stop
+    // (con el stop de Kraken un tirón entre revisiones lo saca, y la virtual tiene que contarlo igual).
+    const since = Math.max(meta.updated_at.getTime(), Date.now() - 15 * 60_000);
+    const wick = Math.max(price, ...(await barsSince(pair, since).catch(() => [])).filter((b) => b.t >= since - 5 * 60_000).map((b) => b.h));
+    if (wick >= pos.stop) {
       // La copia real tiene su stop puesto en Kraken: sale en el stop, no en el precio de esta revisión.
       await closePosition(WS, pos.id, def.key, "stop", pos.stop);
       actions.push(`${pos.symbol}: stop`);
       continue;
     }
-    const trail = Number((await prisma.trading_positions.findUnique({ where: { id: pos.id }, select: { signal_key: true } }))?.signal_key?.split(":")[2]);
+    const trail = Number(meta.signal_key?.split(":")[2]);
     if (trail > 0 && price + trail < pos.stop) {
       await prisma.trading_positions.update({ where: { id: pos.id }, data: { stop: price + trail, updated_at: new Date() } });
       actions.push(`${pos.symbol}: stop baja a ${(price + trail).toFixed(4)}`);
@@ -360,7 +401,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
             engine: def.engine,
             leverage: def.leverage ?? 1,
             rangeWidthPct: r.width,
-            btcCh24hLive: market.find((x) => x.base === "BTC" && x.pair.endsWith("EUR"))?.ch24h ?? null,
+            btcCh24hLive: await btcChange24h(),
             posInRange: w > 0 ? (px - lo) / w : null,
             stopPct: ((stop - px) / px) * 100,
             coinCh24h: t.ch24h,
@@ -444,7 +485,7 @@ async function reboteScan(
             engine: def.engine,
             leverage: def.leverage ?? 1,
             bouncePct: r.bouncePct,
-            btcCh24hLive: market.find((x) => x.base === "BTC" && x.pair.endsWith("EUR"))?.ch24h ?? null,
+            btcCh24hLive: await btcChange24h(),
             stopPct: ((r.stop - px) / px) * 100,
             coinCh24h: t.ch24h,
             coinVolume24h: t.volume24h,
