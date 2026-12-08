@@ -90,8 +90,12 @@ function TextSheet({ open, onClose, title, initial, placeholder, multiline, sugg
 }
 
 /** Lista de opciones con icono (categorías) o sin él (tipo). Tocar una la elige y cierra. */
-function PickSheet({ open, onClose, title, subtitle, options, current, onPick, searchable, icons, header }: {
+function PickSheet({ open, onClose, title, subtitle, options, current, onPick, searchable, icons, header, loading, empty }: {
   open: boolean; onClose: () => void; title: string; subtitle?: string; options: { key: string; label: string; hint?: string }[]; current: string; onPick: (k: string) => void; searchable?: boolean; icons?: boolean; header?: ReactNode;
+  /** Mientras se cargan las opciones (para no decir «Sin resultados» antes de tiempo). */
+  loading?: boolean;
+  /** Qué decir si no hay ninguna opción. */
+  empty?: string;
 }) {
   const [q, setQ] = useState("");
   useEffect(() => { if (open) setQ(""); }, [open]);
@@ -118,7 +122,7 @@ function PickSheet({ open, onClose, title, subtitle, options, current, onPick, s
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="py-8 text-center text-sm text-slate-400">Sin resultados.</li>}
+        {shown.length === 0 && <li className="px-1 py-8 text-center text-sm text-slate-400">{loading ? "Cargando…" : q.trim() || !empty ? "Sin resultados." : empty}</li>}
       </ul>
     </BottomSheet>
   );
@@ -587,7 +591,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                         {item.owed.by} te debe {eur(item.owed.amount, 2)}
                         <span className={`ml-2 text-sm font-medium ${item.owed.pending > 0 ? "text-blue-700" : "text-emerald-700"}`}>{item.owed.pending > 0 ? (item.owed.pending < item.owed.amount ? `Faltan ${eur(item.owed.pending, 2)}` : "Pendiente") : "Pagado"}</span>
                       </p>
-                      <p className="text-xs text-slate-400">No cuenta como gasto tuyo. Cuando te lo pague, enlaza su Bizum con «Te devolvieron una parte».</p>
+                      <p className="text-xs text-slate-400">No cuenta como gasto tuyo. Cuando te lo pague, enlaza su Bizum con «Te lo devolvieron».</p>
                       <div className="mt-1 flex gap-4">
                         <button type="button" onClick={() => { setSplitBy(item.owed!.by); setSplitAmt(String(item.owed!.amount).replace(".", ",")); setSplit(true); }} className="py-1 text-sm font-semibold text-blue-700">Cambiar</button>
                         {item.owed.pending > 0 && <button type="button" onClick={() => void saveOwed(null)} className="py-1 text-sm font-semibold text-slate-600">Lo asumo yo</button>}
@@ -619,7 +623,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
                     </>
                   )}
                   <button type="button" onClick={() => setSheet("addRefund")} className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-blue-700">
-                    <Plus className="h-4 w-4" />{item.refunds?.length ? "Añadir otra devolución" : "Te devolvieron una parte"}
+                    <Plus className="h-4 w-4" />{item.refunds?.length ? "Añadir otra devolución" : "Te lo devolvieron"}
                   </button>
                 </li>
               )}
@@ -756,8 +760,10 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
             open={sheet === "addRefund"}
             onClose={() => setSheet(null)}
             title="¿Qué te devolvieron?"
-            subtitle="Lo que te ha entrado después de este gasto (Bizums, transferencias)."
+            subtitle="Elige el Bizum o la transferencia con que te lo devolvieron."
             current="__none"
+            loading={!all.data}
+            empty="Aún no vemos ningún Bizum ni transferencia que te haya llegado después de este gasto. Cuando llegue (a veces tarda un día en aparecer), vuelve aquí y enlázalo."
             options={(all.data?.items ?? []).filter((t) => t.amount > 0 && ["devolucion", "ingreso", "regalo"].includes(t.kind) && t.category !== "nomina" && !t.refundOf && t.date >= addDaysIso(item.date, -3) && t.date <= addDaysIso(item.date, 45))
               .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 80)
               .map((t) => ({ key: t.id, label: t.alias || t.counterparty || t.description, hint: `+${eur(t.amount, 2)} · ${longDay(t.date)}` }))}
