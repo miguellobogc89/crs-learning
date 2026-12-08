@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   const btcPair = usdt ? "BTCUSDT" : market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
   // «regla=rebotes»: cortos en el rebote de una caída; necesitan 20 días de velas antes para su media.
   const rebotes = q.get("regla") === "rebotes";
-  const warmup = (rebotes || q.get("regla") === "detector" ? 21 * 24 : 24) * HOUR;
+  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < bases.length; i += 8) {
@@ -101,7 +101,18 @@ export async function GET(req: Request) {
   const ej = (name: string, o: Partial<SwarmVariant>): SwarmVariant => ({ key: name, name, side: "short", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 5, ...o });
   // «regla=funding»: ENJAMBRE x5 sin abrir cortos cuando todo el mundo ya está en corto (funding negativo) o tras una capitulación.
   const fundingRule = q.get("regla") === "funding";
-  const variants: SwarmVariant[] = fundingRule
+  // «regla=apalancamiento»: ENJAMBRE con apalancamiento según la volatilidad frente a x5 fijo.
+  const levRule = q.get("regla") === "apalancamiento";
+  const variants: SwarmVariant[] = levRule
+    ? [
+        ej("x5 fijo, máx. 3/h (como ahora)", { maxPerHour: 3 }),
+        ej("x2-x5 según volatilidad de BTC (base x4)", { maxPerHour: 3, dynamicLeverage: { base: 4, min: 2, max: 5, basis: "btc" } }),
+        ej("x2-x5 según volatilidad de cada moneda (base x4)", { maxPerHour: 3, dynamicLeverage: { base: 4, min: 2, max: 5, basis: "coin" } }),
+        ej("x3-x7 según volatilidad de BTC (base x5)", { maxPerHour: 3, dynamicLeverage: { base: 5, min: 3, max: 7, basis: "btc" } }),
+        ej("x3-x7 según volatilidad de cada moneda (base x5)", { maxPerHour: 3, dynamicLeverage: { base: 5, min: 3, max: 7, basis: "coin" } }),
+        ej("x3 fijo, máx. 3/h (referencia)", { maxPerHour: 3, leverage: 3 }),
+      ]
+    : fundingRule
     ? [
         ej("ENJAMBRE 5x (sin límite por hora)", {}),
         ej("5x · máx. 3 por hora (como ahora)", { maxPerHour: 3 }),
@@ -185,6 +196,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
