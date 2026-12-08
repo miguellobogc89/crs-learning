@@ -21,6 +21,8 @@ Base ya en marcha: versión (`FARO_VERSION`), foto completa del mercado en cada 
 - [ ] Repetir la prueba a ciegas (`scripts/trading/faro-ciego.mjs`) con 100+ ideas de días distintos.
 
 ## 3. Agentes y carta
+- [ ] **Detector de defensa «bajo la media de 200» para ENJAMBRE** (laboratorio `…/lab/swarm?regla=detector`, 8/12/2026). ENJAMBRE x5: 2022 +32 %, 2023 −7 %, 2024 +14 %, último año +23 % (el actual: +30 %, −12 %, −16 %, +66 %). Más estable y no pierde en años alcistas, pero gana mucho menos en años muy bajistas. Decidido mantener el actual mientras el año siga claramente bajista; volver a plantearlo cuando el mercado se recupere. Solo para ENJAMBRE (a REBOTE no le conviene; CAMALEÓN no probado).
+- [ ] **ENJAMBRE FUNDING** (virtual desde el 8/12/2026): comparar con ENJAMBRE x3 tras unas semanas; Kraken solo tiene funding del último año, así que el laboratorio no lo puede confirmar en otros años.
 - [ ] Salida parcial (mitad en el primer objetivo) en tendencia y ruptura: necesita cierres parciales en las cuentas.
 - [ ] Límite de concentración cuando el mercado está en defensa.
 - [ ] Familia de bolsa: FARO también en el IBEX; vigilancia de acciones con su horario en los agentes de ideas; los 3 niveles de riesgo en bolsa; ATLAS global (detector con el índice de la bolsa de cada acción).
