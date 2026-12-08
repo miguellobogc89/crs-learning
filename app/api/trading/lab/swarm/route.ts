@@ -160,7 +160,7 @@ export async function GET(req: Request) {
     : variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
   // Con los rebotes: cuánto se parece cada variante a ENJAMBRE (si gana y pierde los mismos días, no aporta).
   const ref = rebotes ? sims[sims.length - 1] : null;
-  const results = sims.map((r) => ({ ...r, daily: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null }));
+  const results = sims.map((r) => ({ ...r, daily: undefined, list: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null }));
   const window = [...attack.entries()].filter(([d]) => d >= new Date(from).toISOString().slice(0, 10));
   const btcFrom = btc.find((b) => b.t >= from)?.o ?? null;
   const summary = {

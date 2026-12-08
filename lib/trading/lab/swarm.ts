@@ -119,7 +119,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   let cash = startCash;
   let pos: Pos[] = [];
   let orders: Order[] = [];
-  const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa" }[] = [];
+  const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa"; openedAt: number; entry: number; exitPrice: number }[] = [];
   let peak = startCash, maxDd = 0;
   const monthly = new Map<string, { start: number; end: number }>();
   const daily = new Map<string, { start: number; end: number }>();
@@ -135,7 +135,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         lossStreak = 0;
       }
     }
-    trades.push({ base: p.base, pct: (got / p.cost - 1) * 100, exit, at, phase: attack?.get(new Date(p.openedAt).toISOString().slice(0, 10)) ? "ataque" : "defensa" });
+    trades.push({ base: p.base, pct: (got / p.cost - 1) * 100, exit, at, phase: attack?.get(new Date(p.openedAt).toISOString().slice(0, 10)) ? "ataque" : "defensa", openedAt: p.openedAt, entry: p.entry, exitPrice: price });
   };
   const barAt = (b: string, t: number) => {
     const i = idx.get(b)?.get(t);
@@ -352,6 +352,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     exits: { objetivo: trades.filter((x) => x.exit === "objetivo").length, stop: trades.filter((x) => x.exit === "stop").length, tiempo: trades.filter((x) => x.exit === "tiempo").length },
     monthly: [...monthly.entries()].map(([m, v]) => ({ m, pct: r2((v.end / v.start - 1) * 100) })),
     daily: [...daily.entries()].map(([d, v]) => ({ d, pct: Math.round((v.end / v.start - 1) * 1e5) / 1e3 })),
+    /** Operaciones una a una (para contrastar con las reales); las rutas que guardan resultados la quitan. */
+    list: trades,
   };
 }
 
