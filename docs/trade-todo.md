@@ -21,7 +21,7 @@ Base ya en marcha: versión (`FARO_VERSION`), foto completa del mercado en cada 
 - [ ] Repetir la prueba a ciegas (`scripts/trading/faro-ciego.mjs`) con 100+ ideas de días distintos.
 
 ## 3. Agentes y carta
-- [ ] **Detector de defensa «bajo la media de 200» para ENJAMBRE** (laboratorio `…/lab/swarm?regla=detector`, 8/12/2026). ENJAMBRE x5: 2022 +32 %, 2023 −7 %, 2024 +14 %, último año +23 % (el actual: +30 %, −12 %, −16 %, +66 %). Más estable y no pierde en años alcistas, pero gana mucho menos en años muy bajistas. Decidido mantener el actual mientras el año siga claramente bajista; volver a plantearlo cuando el mercado se recupere. Solo para ENJAMBRE (a REBOTE no le conviene; CAMALEÓN no probado).
+- [x] ~~Detector de defensa «bajo la media de 200» para ENJAMBRE~~ — descartado el 8/12/2026 al repetirlo con datos completos (velas USDT, las 12 monedas en todos los años). ENJAMBRE x5 máx. 3/h: detector actual 2022 +136 %, 2023 +6 %, 2024 −10 %, último año +59 %; «bajo 200» +136 %, −20 %, +16 %, +25 %; «cruce» +116 %, −20 %, +18 %, −5 %. Ninguno mejora al actual en el conjunto: cada alternativa arregla 2024 pero rompe otro año. La primera conclusión salió de datos USDC incompletos (8-9 monedas en 2022-2023).
 - [ ] **ENJAMBRE FUNDING** (virtual desde el 8/12/2026): comparar con ENJAMBRE x3 tras unas semanas; Kraken solo tiene funding del último año, así que el laboratorio no lo puede confirmar en otros años.
 - [ ] Salida parcial (mitad en el primer objetivo) en tendencia y ruptura: necesita cierres parciales en las cuentas.
 - [ ] Límite de concentración cuando el mercado está en defensa.
