@@ -38,6 +38,10 @@ export type SwarmVariant = {
   streakPause?: { stops: number; hours: number };
   /** Cortos de ENJAMBRE: solo abre si Bitcoin también está en el tercio bajo de su rango de 24 h. */
   btcConfirm?: boolean;
+  /** Cortos de ENJAMBRE: no abre si el funding de las últimas 24 h es negativo (todo el mundo en corto): de Bitcoin o de la moneda. */
+  fundingFilter?: "btc" | "coin";
+  /** Cortos de ENJAMBRE: no abre si Bitcoin ha caído más de este % en las últimas 72 h (capitulación: suele venir rebote). */
+  capitulationPct?: number;
   /** Como mucho tantas posiciones abiertas (o pendientes) a la vez, en vez de 10. */
   maxOpen?: number;
 };
@@ -211,12 +215,25 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const lo = Math.min(...win.map((x) => x.l)), hi = Math.max(...win.map((x) => x.h));
       if (!(hi > lo) || (btc[bi].c - lo) / (hi - lo) > 1 / 3) continue;
     }
+    if (variant.capitulationPct && bi >= 72 && (btc[bi].c / btc[bi - 72].c - 1) * 100 < -variant.capitulationPct) continue;
+    const funding24 = (base: string) => {
+      const m = funding?.get(base);
+      if (!m) return undefined;
+      let sum = 0, n = 0;
+      for (let k = 0; k < 24; k++) {
+        const f = m.get(t - k * HOUR);
+        if (f !== undefined) { sum += f; n++; }
+      }
+      return n ? sum : undefined;
+    };
+    if (variant.fundingFilter === "btc" && (funding24("BTC") ?? 0) < 0) continue;
     let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
     for (const b of coins) {
       if (pos.length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
+      if (variant.fundingFilter === "coin" && (funding24(b) ?? 0) < 0) continue;
       const i = idx.get(b)?.get(t);
       if (i === undefined || i < 24) continue;
       if (rebound) {
