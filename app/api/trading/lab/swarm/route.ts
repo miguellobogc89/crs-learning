@@ -51,19 +51,27 @@ export async function GET(req: Request) {
   const pool = market.filter((t) => (!revx || revx.has(t.base)) && t.volume24h >= 200_000 && t.price > 0).sort((a, b) => b.volume24h - a.volume24h)
     .filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i)
     .slice(0, 40);
-  const btcPair = market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
+  // Fuente de velas: USDT por defecto (historial completo y lo que mejor reproduce lo real: contraste del 8/12/2026,
+  // +5,7 % simulado frente a +5,8 % real); «fuente=usdc» para los pares del escáner en vivo (en Binance les falta
+  // historial: en 2022-2023 solo había 8-9 de las 12 monedas grandes).
+  const usdt = q.get("fuente") !== "usdc";
+  const bases = [...new Set([...pool.map((t) => t.base), ...BIG_COINS])];
+  const pairOf = (base: string) => (usdt ? `${base}USDT` : pool.find((t) => t.base === base)?.pair ?? null);
+  const btcPair = usdt ? "BTCUSDT" : market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
   // «regla=rebotes»: cortos en el rebote de una caída; necesitan 20 días de velas antes para su media.
   const rebotes = q.get("regla") === "rebotes";
   const warmup = (rebotes || q.get("regla") === "detector" ? 21 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
-  for (let i = 0; i < pool.length; i += 8) {
-    await Promise.all(pool.slice(i, i + 8).map(async (t) => {
+  for (let i = 0; i < bases.length; i += 8) {
+    await Promise.all(bases.slice(i, i + 8).map(async (base) => {
+      const pair = pairOf(base);
+      if (!pair) return;
       try {
-        const bars = await klines(t.pair, from - warmup, to);
-        if (bars.length > 48) series.set(t.base, bars);
+        const bars = await klines(pair, from - warmup, to);
+        if (bars.length > 48) series.set(base, bars);
       } catch {
-        failed.push(t.base);
+        failed.push(base);
       }
     }));
   }
@@ -165,6 +173,7 @@ export async function GET(req: Request) {
   const btcFrom = btc.find((b) => b.t >= from)?.o ?? null;
   const summary = {
     ...(detector ? { detectorDays } : {}),
+    fuente: usdt ? "usdt" : "usdc",
     until: q.get("hasta"),
     days,
     from: new Date(from).toISOString(),
@@ -176,6 +185,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla") })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
