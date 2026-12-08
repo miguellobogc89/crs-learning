@@ -76,6 +76,8 @@ export type KamikazeDef = {
   engine?: "enjambre-corto" | "avalancha" | "rebote";
   /** Apalancamiento de los cortos del ENJAMBRE (el tamaño de cada corto se multiplica por esto). */
   leverage?: number;
+  /** ENJAMBRE: no abre cortos en monedas cuyo funding de Kraken de las últimas 24 h es negativo (ya está todo el mundo en corto). */
+  fundingFilter?: "coin";
 };
 
 /** Capital igual para todos los agentes desde el 16/11/2026: así su rentabilidad se compara limpia. */
@@ -322,6 +324,23 @@ ALL_KAMIKAZES.push(
     leverage: 3,
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
     tagline: "El ENJAMBRE con apalancamiento x3: mismas operaciones, cada corto 3 veces más grande. Gana y pierde unas 3 veces más (simulado en un año: +52 % con caída máxima del −18 %).",
+  }),
+  // ENJAMBRE FUNDING (8/12/2026): ENJAMBRE x3 que no abre cortos en monedas con funding negativo en 24 h.
+  // Laboratorio (…/lab/swarm?regla=funding): en el último año +81 % y caída máx. −23 % (frente a +70 % y −31 %),
+  // pero Kraken no tiene funding de años anteriores para confirmarlo: se evalúa en virtual, sin copia real.
+  crypto({
+    key: "enjambre-funding",
+    name: "ENJAMBRE FUNDING",
+    label: "Defensa x3 · funding",
+    color: "violet",
+    sizeOfEquityPct: 10,
+    slots: 10,
+    coins: BIG_COINS,
+    engine: "enjambre-corto",
+    leverage: 3,
+    fundingFilter: "coin",
+    settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
+    tagline: "El ENJAMBRE x3, pero no se apunta a cortos en monedas donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h): ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE

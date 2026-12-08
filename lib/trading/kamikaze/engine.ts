@@ -266,6 +266,21 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
   }
 }
 
+/** Suma del funding de Kraken (perpetuo PF_<moneda>USD) en las últimas 24 h; null si no hay datos. Negativo: los cortos pagan. */
+async function krakenFunding24h(base: string): Promise<number | null> {
+  try {
+    const sym = `PF_${base === "BTC" ? "XBT" : base}USD`;
+    const res = await fetch(`https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=${sym}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { rates?: { timestamp: string; relativeFundingRate: number }[] };
+    const since = Date.now() - 24 * HOUR;
+    const last = (j.rates ?? []).filter((r) => Date.parse(r.timestamp) >= since);
+    return last.length ? last.reduce((s, r) => s + (Number(r.relativeFundingRate) || 0), 0) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Variación de Bitcoin en las últimas 24 h (velas de 1 h), para el contexto de cada entrada. */
 async function btcChange24h(): Promise<number | null> {
   const bars = await hourly("BTCEUR").catch(() => []);
@@ -359,6 +374,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     .filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i)
     .sort((a, b) => b.volume24h - a.volume24h);
   const entered: string[] = [];
+  const skippedFunding: string[] = [];
   // Como mucho 3 cortos nuevos por escaneo (uno por hora): las monedas se mueven juntas y abrir 6 u 8 a la vez
   // hace que un tirón al alza los cierre todos de golpe. En la simulación de 6 meses sale algo mejor que sin límite.
   const maxNew = 3;
@@ -369,6 +385,14 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     const px = (await priceEur(t.pair).catch(() => null)) ?? null;
     if (!px) continue;
     const r = noiseIdea(bars, px);
+    // ENJAMBRE FUNDING: si en esta moneda ya está casi todo el mundo en corto, no se apunta.
+    if (r && def.fundingFilter === "coin") {
+      const f = await krakenFunding24h(t.base);
+      if (f !== null && f < 0) {
+        skippedFunding.push(t.base);
+        continue;
+      }
+    }
     if (!r || r.entry < px) continue; // no está en la parte baja de un rango
     const w = (r.target - r.invalidation) / 1.1;
     const lo = r.invalidation + 0.3 * w;
@@ -420,7 +444,8 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     }
   }
   if (entered.length) actions.push(`Entró en corto en ${entered.join(", ")}`);
-  await note(entered.length ? `Abre cortos en ${entered.join(", ")}` : "En defensa, pero ninguna moneda grande está ahora en la parte baja de un rango");
+  const fundingNote = skippedFunding.length ? ` (descarta ${skippedFunding.join(", ")}: funding negativo, ya está todo el mundo en corto)` : "";
+  await note((entered.length ? `Abre cortos en ${entered.join(", ")}` : "En defensa, pero ninguna moneda grande está ahora en la parte baja de un rango") + fundingNote);
 }
 
 /**

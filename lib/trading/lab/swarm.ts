@@ -67,6 +67,29 @@ export function attackDays(daily: { t: number; c: number }[]) {
   return out;
 }
 
+/**
+ * Detectores de fase alternativos (para el laboratorio): true = ataque, false = defensa, con el cierre de ayer.
+ *  - "actual": el de hoy (Detector B: ataque si BTC > media 200, > media 50 y > hace 10 días).
+ *  - "bajo200": defensa solo si BTC está por debajo de su media de 200 días.
+ *  - "bajo200-bajando": defensa si BTC está bajo su media de 200 días y esa media baja (vs hace 20 días).
+ *  - "cruce": defensa si BTC está bajo su media de 200 días y la media de 50 está bajo la de 200 (cruce de la muerte).
+ */
+export type PhaseRule = "actual" | "bajo200" | "bajo200-bajando" | "cruce";
+export function phaseDays(daily: { t: number; c: number }[], rule: PhaseRule) {
+  if (rule === "actual") return attackDays(daily);
+  const out = new Map<string, boolean>();
+  const avgAt = (i: number, n: number) => daily.slice(i - n + 1, i + 1).reduce((s, d) => s + d.c, 0) / n;
+  for (let i = 220; i < daily.length; i++) {
+    const p = daily[i].c;
+    const ma200 = avgAt(i, 200);
+    let defense = p < ma200;
+    if (rule === "bajo200-bajando") defense = defense && ma200 < avgAt(i - 20, 200);
+    if (rule === "cruce") defense = defense && avgAt(i, 50) < ma200;
+    out.set(new Date(daily[i].t + 86_400_000).toISOString().slice(0, 10), !defense);
+  }
+  return out;
+}
+
 /** Funding por moneda: hora (ms) → tasa relativa del periodo (positiva: los largos pagan a los cortos). */
 export type Funding = Map<string, Map<number, number>>;
 

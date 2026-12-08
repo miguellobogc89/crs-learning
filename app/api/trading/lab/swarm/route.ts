@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { tickers } from "@/lib/trading/kamikaze/market";
 import { venueCoverage } from "@/lib/trading/agents/venues";
 import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
-import { attackDays, dailyCorrelation, simulateSwarm, type Funding, type HBar, type SwarmVariant } from "@/lib/trading/lab/swarm";
+import { attackDays, dailyCorrelation, phaseDays, simulateSwarm, type Funding, type HBar, type PhaseRule, type SwarmVariant } from "@/lib/trading/lab/swarm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
   const btcPair = market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
   // «regla=rebotes»: cortos en el rebote de una caída; necesitan 20 días de velas antes para su media.
   const rebotes = q.get("regla") === "rebotes";
-  const warmup = (rebotes ? 21 * 24 : 24) * HOUR;
+  const warmup = (rebotes || q.get("regla") === "detector" ? 21 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < pool.length; i += 8) {
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
   }
   const btc = series.get("BTC") ?? (await klines(btcPair, from - warmup, to));
   // Fase del mercado de cada día (Detector B con Bitcoin diario: hacen falta 200 días previos).
-  const daily = await klines(btcPair, from - 230 * 24 * HOUR, to, "1d");
+  const daily = await klines(btcPair, from - 250 * 24 * HOUR, to, "1d");
   const attack = attackDays(daily);
   // Funding histórico de Kraken (perpetuos PF_<moneda>USD; Bitcoin es XBT) de las monedas con datos.
   const funding: Funding = new Map();
@@ -146,13 +146,25 @@ export async function GET(req: Request) {
     kraken: true,
     leverage,
   }));
-  const sims = variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
+  // «regla=detector»: ENJAMBRE x5 (como ahora) con cada detector de fase, y cuántos días marca defensa cada uno.
+  const detector = q.get("regla") === "detector";
+  const rules: PhaseRule[] = ["actual", "bajo200", "bajo200-bajando", "cruce"];
+  const fromDay = new Date(from).toISOString().slice(0, 10);
+  const phases = detector ? rules.map((rule) => ({ rule, map: phaseDays(daily, rule) })) : [];
+  const detectorDays = phases.map(({ rule, map }) => ({ rule, defenseDays: [...map.entries()].filter(([d, on]) => d >= fromDay && on === false).length }));
+  const sims = detector
+    ? phases.flatMap(({ rule, map }) => [
+        simulateSwarm(series, btc, { ...ej(`Detector «${rule}» · ENJAMBRE 5x máx. 3/h`, { maxPerHour: 3 }), key: `det-${rule}` }, from, 1000, map, funding),
+        simulateSwarm(series, btc, { key: `reb-${rule}`, name: `Detector «${rule}» · REBOTE 1x`, side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, split: true }, from, 1000, map, funding),
+      ])
+    : variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
   // Con los rebotes: cuánto se parece cada variante a ENJAMBRE (si gana y pierde los mismos días, no aporta).
   const ref = rebotes ? sims[sims.length - 1] : null;
   const results = sims.map((r) => ({ ...r, daily: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null }));
   const window = [...attack.entries()].filter(([d]) => d >= new Date(from).toISOString().slice(0, 10));
   const btcFrom = btc.find((b) => b.t >= from)?.o ?? null;
   const summary = {
+    ...(detector ? { detectorDays } : {}),
     until: q.get("hasta"),
     days,
     from: new Date(from).toISOString(),
@@ -164,6 +176,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla") })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla") })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
