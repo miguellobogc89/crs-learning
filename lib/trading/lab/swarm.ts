@@ -88,8 +88,15 @@ export type SwarmVariant = {
   /** Segunda oportunidad: si un corto sale por el stop y en las `hours` horas siguientes la moneda cierra por debajo
    * del mínimo que llegó a marcar, vuelve a entrar (a mercado, con el mismo riesgo y el mismo stop que baja). */
   reentry?: { hours: number };
+  /**
+   * Stop con espacio al principio (9/12/2026). La distancia base del stop (y la de su «stop que baja») es la de la
+   * regla o, con `atr`, atr·ATR de 1 h (14 velas). Arranca a `mul` veces esa distancia y, si se da `decay`, a las
+   * `hours` horas pasa a `to` veces (de golpe o, con `linear`, poco a poco). El tamaño de la posición se reduce en la
+   * misma proporción que se ensancha el stop inicial frente a la regla: se arriesgan los mismos euros.
+   */
+  wideStop?: { mul: number; atr?: number; decay?: { hours: number; to: number; linear?: boolean } };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -238,6 +245,13 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         else if (p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
         else {
           p.low = Math.min(p.low ?? p.entry, bar.l);
+          // Stop con espacio al principio: con el paso de las horas, la distancia vuelve a la normal.
+          const ws = variant.wideStop;
+          if (ws?.decay && p.trailBase) {
+            const hrs = (t + HOUR - p.openedAt) / HOUR;
+            const f = ws.decay.linear ? Math.min(1, hrs / ws.decay.hours) : hrs >= ws.decay.hours ? 1 : 0;
+            p.trail = p.trailBase * (ws.mul + (ws.decay.to - ws.mul) * f);
+          }
           p.stop = Math.min(p.stop, p.low + p.trail!);
           // Gestión del stop con ganancia (se aplica desde la vela siguiente: sin mirar dentro de la vela).
           const sr = variant.stopRule;
@@ -305,6 +319,32 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (bar && bar.h >= o.entry) {
           const ol = o.lev ?? lev;
           const p: Pos = { base: o.base, qty: (o.budget * ol * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry, lev: ol, risk: o.stop - o.entry };
+          const ws = variant.wideStop;
+          if (ws && p.risk! > 0) {
+            // Distancia base: la de la regla o la del ATR; arranca a ws.mul veces. Mismo riesgo en euros que la regla.
+            let base = p.risk!;
+            let trailBase = p.trail!;
+            if (ws.atr) {
+              const ai = idx.get(o.base)?.get(t);
+              const sb = series.get(o.base)!;
+              if (ai !== undefined && ai >= 15) {
+                let tr = 0;
+                for (let j = ai - 13; j <= ai; j++) tr += Math.max(sb[j].h - sb[j].l, Math.abs(sb[j].h - sb[j - 1].c), Math.abs(sb[j].l - sb[j - 1].c));
+                const d = (ws.atr * tr) / 14;
+                trailBase = trailBase * (d / base);
+                base = d;
+              }
+            }
+            const dist = base * ws.mul;
+            p.qty = p.qty * Math.min(1, p.risk! / dist);
+            p.stop = p.entry + dist;
+            p.trailBase = trailBase;
+            p.trail = trailBase * ws.mul;
+            p.risk = base;
+            if (bar.h >= p.stop) close(p, p.stop, exitFee, "stop", t);
+            else pos.push(p);
+            continue;
+          }
           const sc = variant.scalp;
           if (sc && p.risk! > 0) {
             // Tiro corto: stop y objetivo fijos, sin stop que baja.

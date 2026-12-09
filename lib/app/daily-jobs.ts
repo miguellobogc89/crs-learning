@@ -22,6 +22,8 @@ export const DAILY_JOBS: Job[] = [
   { name: "lab-anadir-2022", path: "/api/trading/lab/swarm?regla=anadir&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-mas-365", path: "/api/trading/lab/swarm?regla=mas&dias=365", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-mas-2022", path: "/api/trading/lab/swarm?regla=mas&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
+  { name: "lab-tiempo-365", path: "/api/trading/lab/swarm?regla=tiempo&dias=365", at: "00:00", onDay: "2026-12-09" },
+  { name: "lab-tiempo-2022", path: "/api/trading/lab/swarm?regla=tiempo&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 
