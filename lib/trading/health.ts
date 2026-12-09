@@ -62,7 +62,7 @@ export function healthProblems(i: HealthInput): Problem[] {
       key: "ia-limite",
       level: "aviso",
       title: "Límite diario de IA alcanzado",
-      body: `Se han hecho ${i.ai.calls} llamadas hoy (el tope es ${i.ai.limit}). FARO no propondrá ideas nuevas hasta mañana.`,
+      body: `Se han hecho ${i.ai.calls} llamadas hoy (el tope es ${i.ai.limit}). No habrá análisis nuevos con IA hasta mañana.`,
     });
   }
   for (const m of i.mirrorErrors) {

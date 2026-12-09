@@ -1,6 +1,6 @@
 // lib/trading/agents/spec.ts
 // Ficha estándar de un agente: lo mismo para todos, en lenguaje claro. Todos toman de la misma carta:
-//   - ideas de compra: las que publica FARO (su IA propone y su filtro decide) y el escáner de rupturas
+//   - ideas de compra: las que publica el analista de IA (su IA propone y su filtro decide) y el escáner de rupturas
 //     de 20 días (reglas, sin IA);
 //   - contexto del mercado: la fase (ataque o defensa) y lo que se ve en Panorama.
 // Un agente es una combinación de esa carta y su forma de gestionar el dinero. Ninguno decide con IA.
@@ -27,26 +27,26 @@ export type AgentSpec = {
 const STYLE_LABEL: Record<KamikazeDef["style"], string> = { impulso: "Impulso", rupturas: "Rupturas", rebotes: "Rebotes", selectivo: "Selectivo" };
 const nf = (v: number) => new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(v);
 
-/** Agentes que toman las ideas que publica FARO. */
+/** Agentes que toman las ideas que publica el analista de IA. */
 export function kamikazeSpec(k: KamikazeDef): AgentSpec {
   const chase = k.maxChasePct ?? MAX_CHASE_PCT;
   const slots = k.slots ?? 1;
   const what =
     k.style === "impulso"
-      ? "Las de impulso que publica FARO: monedas que ya suben con fuerza y volumen."
+      ? "Las de impulso que publica el analista de IA: monedas que ya suben con fuerza y volumen."
       : k.style === "rupturas"
-        ? "Las de ruptura o noticia que publica FARO: monedas que rompen su máximo reciente o tienen una noticia que las puede disparar."
+        ? "Las de ruptura o noticia que publica el analista de IA: monedas que rompen su máximo reciente o tienen una noticia que las puede disparar."
         : k.style === "selectivo" && (k.minConviction ?? 4) <= 1
-          ? "Todas las que publica FARO en cripto, sea cual sea su tipo."
+          ? "Todas las que publica el analista de IA en cripto, sea cual sea su tipo."
           : k.style === "selectivo"
-          ? `Cualquiera de las que publica FARO, pero solo con convicción alta (${k.minConviction ?? 4} o más de 5).`
-          : "Las de rebote que publica FARO.";
+          ? `Cualquiera de las que publica el analista de IA, pero solo con convicción alta (${k.minConviction ?? 4} o más de 5).`
+          : "Las de rebote que publica el analista de IA.";
   const stop = k.stopMode === "idea" ? "su stop (justo donde la idea deja de valer)" : "su stop (donde la idea deja de valer, entre un 5 % y un 40 % por debajo)";
   if (k.engine === "rebote")
     return {
       market: "Cripto",
       style: k.label ?? "Rebotes",
-      ideas: "No usa las ideas de FARO: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que van cayendo (por debajo de su media de 20 días) y rebotan.",
+      ideas: "No usa las ideas del analista de IA: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que van cayendo (por debajo de su media de 20 días) y rebotan.",
       when: `Solo con el mercado en defensa. Cuando la moneda ha rebotado entre un ${nf(REBOTE.minBouncePct)} % y un ${nf(REBOTE.maxBouncePct)} % desde su mínimo de 3 días sin recuperar la media, y el rebote se gira (una hora cierra por debajo de la anterior). Revisa cada hora; tras cerrar una moneda, espera ${nf(REBOTE.cooldownHours)} h para volver a ella.`,
       size: `Vende en corto un ${nf(k.sizeOfEquityPct ?? 10)} % de su dinero en cada moneda, hasta ${slots} a la vez (empezó con ${nf(k.capital)} €). Sin apalancamiento.`,
       exit: "Stop justo encima del máximo del rebote (si lo supera, el rebote era de verdad). Sin objetivo ni plazo: el stop baja detrás del precio a esa misma distancia y deja correr la caída.",
@@ -55,7 +55,7 @@ export function kamikazeSpec(k: KamikazeDef): AgentSpec {
     return {
       market: "Cripto",
       style: k.label ?? "Caídas bruscas",
-      ideas: "No usa las ideas de FARO: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que caen con fuerza junto con todo el mercado.",
+      ideas: "No usa las ideas del analista de IA: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que caen con fuerza junto con todo el mercado.",
       when: `Cuando Bitcoin cae al menos un ${nf(AVALANCHA.btcDropPct)} % en 24 h y la moneda lleva entre un ${nf(AVALANCHA.minDropPct)} % y un ${nf(AVALANCHA.maxDropPct)} % abajo en el día y acaba de marcar un mínimo nuevo. En cualquier fase del mercado. Revisa cada hora; tras cerrar una moneda, espera ${nf(AVALANCHA.cooldownHours)} h para volver a ella.`,
       size: `Vende en corto un ${nf(k.sizeOfEquityPct ?? 10)} % de su dinero en cada moneda, hasta ${slots} a la vez (empezó con ${nf(k.capital)} €). Sin apalancamiento.`,
       exit: `Stop a ${String(AVALANCHA.atrMult).replace(".", ",")} veces lo que se mueve de media en una hora por encima de la entrada. Sin objetivo ni plazo: el stop baja detrás del precio a esa distancia y deja correr la caída.`,
@@ -64,7 +64,7 @@ export function kamikazeSpec(k: KamikazeDef): AgentSpec {
     return {
       market: "Cripto",
       style: k.label ?? "Defensa",
-      ideas: "No usa las ideas de FARO: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que llevan 24 h de lado en un rango estrecho y están perdiendo su suelo.",
+      ideas: "No usa las ideas del analista de IA: busca él mismo las monedas grandes (Bitcoin, Ethereum, Solana…) que llevan 24 h de lado en un rango estrecho y están perdiendo su suelo.",
       when: "Solo con el mercado en defensa (Bitcoin por debajo de sus medias de 50 y 200 días o de su precio de hace 10 días). Revisa cada hora y abre como mucho 3 cortos nuevos en cada revisión (las monedas se mueven juntas); en ataque no abre nada.",
       size: (k.leverage ?? 1) > 1
         ? `Pone un ${nf(k.sizeOfEquityPct ?? 10)} % de su dinero como garantía de cada corto, con apalancamiento x${k.leverage} (cada corto vale ${nf((k.sizeOfEquityPct ?? 10) * (k.leverage ?? 1))} % de su dinero). Hasta ${slots} a la vez (empezó con ${nf(k.capital)} €).`

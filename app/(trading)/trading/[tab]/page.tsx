@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ tab: string }>;
-  searchParams: Promise<{ symbol?: string | string[]; modo?: string | string[] }>;
+  searchParams: Promise<{ symbol?: string | string[]; modo?: string | string[]; tab?: string | string[] }>;
 };
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
@@ -27,15 +27,17 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (tab === "hoy" || tab === "oportunidades") redirect("/trading/mercado");
   if (tab === "simulador" || tab === "comite") redirect("/trading/agentes");
   if (tab === "reglas") redirect("/trading/cartera");
-  if (tab === "noticias") redirect("/trading/mercados?tab=noticias");
-  if (tab === "patrones") redirect("/trading/mercados?tab=aprende");
-  // Enlaces antiguos a un valor (/trading/mercado?symbol=…) siguen yendo a su gráfico en Valores.
-  const legacySymbol = tab === "mercado" ? (await searchParams).symbol : undefined;
-  if (tab === "valores" || legacySymbol) {
-    const query = new URLSearchParams({ tab: "valores" });
-    const selected = Array.isArray(legacySymbol) ? legacySymbol[0] : legacySymbol;
+  if (tab === "noticias") redirect("/trading/mercado?tab=noticias");
+  if (tab === "patrones") redirect("/trading/mercado?tab=aprende");
+  // Valores, Noticias y Aprende viven ahora dentro de Mercado (9/12/2026): /trading/mercados y los enlaces
+  // antiguos a un valor (/trading/valores, /trading/mercado?symbol=… sin pestaña) van a su sitio.
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  if (tab === "mercados" || tab === "valores" || (tab === "mercado" && one(sp.symbol) && !one(sp.tab))) {
+    const query = new URLSearchParams({ tab: tab === "mercados" ? one(sp.tab) ?? "valores" : "valores" });
+    const selected = one(sp.symbol);
     if (selected) query.set("symbol", selected);
-    redirect(`/trading/mercados?${query.toString()}`);
+    redirect(`/trading/mercado?${query.toString()}`);
   }
   if (!isTradingTab(tab)) notFound();
   const ctx = await connectorContext();

@@ -109,7 +109,7 @@ function List({ data, onNavigate }: { data: Data | null; onNavigate: () => void 
       <div className="flex flex-col items-center gap-2 px-5 py-16 text-center">
         <CircleCheck className="h-10 w-10 text-emerald-500" />
         <b className="text-slate-800">Sin avisos</b>
-        <span className="text-sm text-slate-500">Aquí verás tus compras, ventas y movimientos del stop, y si algo deja de funcionar (FARO, los agentes, un exchange o una copia).</span>
+        <span className="text-sm text-slate-500">Aquí verás tus compras, ventas y movimientos del stop, y si algo deja de funcionar (los agentes, un exchange o una copia).</span>
       </div>
     );
   return (
@@ -162,8 +162,9 @@ export function NotificationsScreen({ open, onClose, data, markRead }: { open: b
         aria-modal="true"
         aria-label="Notificaciones"
         aria-hidden={!open}
-        className={`fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white pt-[env(safe-area-inset-top)] shadow-2xl transition-transform duration-300 ease-out md:max-w-md ${
-          open ? "translate-x-0" : "pointer-events-none translate-x-full"
+        className={`fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white pt-[env(safe-area-inset-top)] transition-[transform,box-shadow] duration-300 ease-out md:max-w-md ${
+          // La sombra solo con el panel abierto: cerrado queda fuera de la pantalla y su sombra asomaba por el borde derecho.
+          open ? "translate-x-0 shadow-2xl" : "pointer-events-none translate-x-full shadow-none"
         }`}
       >
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/70 px-2">

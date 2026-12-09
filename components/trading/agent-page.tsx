@@ -231,7 +231,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
                 <p className="mt-1 max-w-xl text-sm text-slate-600">{a.tagline}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <Creator mine={a.mine} /> · {runningFor(a.startedAt)}
-                  {a.lastRun && <> · última decisión {when(a.lastRun.at)}</>}
+                  {a.lastMovementAt ? <> · última operación {when(a.lastMovementAt)}</> : <> · aún no ha operado</>}
                 </div>
               </div>
             </div>
@@ -345,13 +345,13 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
                 {a.lastRun ? (
                   <>
                     <p>
-                      Última decisión: <b className="font-semibold text-slate-700">{when(a.lastRun.at)}</b>.{" "}
+                      Revisó el mercado por última vez el <b className="font-semibold text-slate-700">{when(a.lastRun.at)}</b>.{" "}
                       {a.chip ? (a.chip.mode === "defensa" ? "Está en modo defensa: se queda en efectivo." : "Está en modo ataque, esperando una ruptura para entrar.") : "No propuso nada: prefirió esperar."}
                     </p>
                     <p className="mt-1 text-xs">Aquí aparecerán sus compras y ventas, con el porqué de cada una.</p>
                   </>
                 ) : (
-                  "Todavía no ha tomado ninguna decisión."
+                  "Todavía no ha revisado el mercado."
                 )}
               </div>
             ) : (

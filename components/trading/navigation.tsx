@@ -246,7 +246,7 @@ export function TradingNavigation({ user, large = false, onNavigate }: { user: T
                 return (
                   <Link
                     key={t.key}
-                    href={moduleHref(t.key === "mercados" ? "/trading/mercados?tab=valores" : `/trading/${t.key}`, hostname)}
+                    href={moduleHref(`/trading/${t.key}`, hostname)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center rounded-xl ${large ? "gap-3 px-4 py-3.5 text-base" : "gap-2 px-3 py-2 text-sm"} ${active ? "bg-blue-50 font-semibold text-blue-600" : "text-slate-600 hover:bg-slate-50 active:bg-slate-100"}`}
                   >
@@ -405,8 +405,9 @@ function MoneyPanel({ status, syncing, msg, onSync, onNavigate }: { status: Trad
 
 const days = (n: number) => `${Math.round(n)} ${Math.round(n) === 1 ? "día" : "días"}`;
 
-/** Indicador siempre visible: ¿el mercado está en ataque o en defensa (detector de CAMALEÓN)? */
+/** Indicador siempre visible: ¿el mercado está en ataque o en defensa? Lleva a la página Mercado. */
 function PhaseCard() {
+  const hostname = useModuleHostname();
   const [phase, setPhase] = useState<MarketPhase | null | undefined>(undefined);
   const load = useCallback(() => {
     api<MarketPhase | null>("phase").then(setPhase, () => setPhase(null));
@@ -424,9 +425,9 @@ function PhaseCard() {
   const crossed = attack ? phase.flipPct >= 0 : phase.flipPct <= 0;
   return (
     <Link
-      href="/trading/agentes/camaleon?from=cartera"
+      href={moduleHref("/trading/mercado", hostname)}
       className={`mt-3 block rounded-xl border p-3 transition hover:shadow-sm ${attack ? "border-emerald-100 bg-emerald-50/60" : "border-amber-100 bg-amber-50/60"}`}
-      title="Detector de CAMALEÓN: ataque si Bitcoin está sobre sus medias de 200 y 50 días y por encima de hace 10 días. Se decide al cierre de cada día."
+      title="Ataque si Bitcoin está sobre sus medias de 200 y 50 días y por encima de hace 10 días. Se decide al cierre de cada día."
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Mercado</span>

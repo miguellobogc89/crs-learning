@@ -91,6 +91,11 @@ export const primary =
   "inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/30 hover:bg-blue-700 disabled:opacity-50 disabled:shadow-none";
 /** Tarjeta de Inicio. */
 export const card = "rounded-2xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]";
+/** Bloque de pantalla: en el móvil sin tarjeta (el contenido va directo sobre el fondo); desde sm, en tarjeta. */
+const asCard = (c: string) => c.split(" ").map((x) => `sm:${x}`).join(" ");
+export const panel = `min-w-0 ${asCard(card)} sm:px-5 sm:py-4`;
+/** Igual que panel, sin relleno (para cabeceras que ocupan todo el ancho). */
+export const panelFlush = `min-w-0 ${asCard(card)}`;
 /** Tarjeta con contenido a sangre (tablas, listas con separadores). */
 export const panel = `${card} overflow-hidden`;
 /**

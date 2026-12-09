@@ -37,7 +37,7 @@ export function SpecSheet({ spec }: { spec: AgentSpec | null }) {
         ))}
       </dl>
       <p className="mt-2 text-xs leading-relaxed text-slate-400">
-        Todos los agentes toman de la misma carta: las ideas que publica FARO, el escáner de rupturas de 20 días y el contexto del mercado (la fase). Ninguno decide con
+        Todos los agentes toman de la misma carta: las ideas que publica el analista de IA, el escáner de rupturas de 20 días y el contexto del mercado (la fase). Ninguno decide con
         IA: cada uno aplica siempre sus reglas, así que cada operación se puede explicar y comparar. Todos empezaron con 1.000 €.
       </p>
     </div>

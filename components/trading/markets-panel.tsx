@@ -10,10 +10,15 @@ import { MarketPanel } from "./market-panel";
 import { NewsPanel } from "./news-panel";
 import { LibraryPanel } from "./library-panel";
 import { ErrorNote, LoadingCard, PageTabs } from "./ui";
+import { PulsePanel } from "./pulse-panel";
 import type { Overview } from "./trading-workspace";
 
-type MarketTab = "valores" | "noticias" | "aprende";
+// Mercado (9/12/2026): el resumen del mercado y, en pestañas, el buscador de valores, noticias y aprende
+// (antes «Valores» era otra entrada del menú).
+type MarketTab = "resumen" | "valores" | "noticias" | "aprende";
+const BASE = "/trading/mercado";
 const TABS: { key: MarketTab; label: string }[] = [
+  { key: "resumen", label: "Resumen" },
   { key: "valores", label: "Valores" },
   { key: "noticias", label: "Noticias" },
   { key: "aprende", label: "Aprende" },
@@ -23,7 +28,7 @@ export function MarketsPanel() {
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get("tab");
-  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "valores";
+  const active: MarketTab = TABS.some((t) => t.key === requested) ? (requested as MarketTab) : "resumen";
   const symbol = active === "valores" ? params.get("symbol") : null;
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,16 +53,18 @@ export function MarketsPanel() {
   useTradingRefresh(loadOverview);
 
   const openChart = (selected: string) => {
-    router.push(`/trading/mercados?tab=valores&symbol=${encodeURIComponent(selected)}`);
+    router.push(`${BASE}?tab=valores&symbol=${encodeURIComponent(selected)}`);
   };
-  const backToValues = () => router.push("/trading/mercados?tab=valores");
+  const backToValues = () => router.push(`${BASE}?tab=valores`);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <PageTabs label="Vistas de Mercados" value={active} href={(k) => `/trading/mercados?tab=${k}`} tabs={TABS.map((t) => ({ value: t.key, label: t.label }))} />
+      <PageTabs label="Vistas de Mercado" value={active} href={(k) => (k === "resumen" ? BASE : `${BASE}?tab=${k}`)} tabs={TABS.map((t) => ({ value: t.key, label: t.label }))} />
 
       <div className="pb-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-        {active === "noticias" ? (
+        {active === "resumen" ? (
+          <PulsePanel tabs={null} chart />
+        ) : active === "noticias" ? (
           <NewsPanel />
         ) : active === "aprende" ? (
           <LibraryPanel />

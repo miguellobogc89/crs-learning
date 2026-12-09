@@ -9,7 +9,7 @@ import type { getPortfolio } from "@/lib/trading/agents/copy";
 import type { manualView } from "@/lib/trading/manual/service";
 import type { mirrorView } from "@/lib/trading/mirror/service";
 import Link from "next/link";
-import { api, card, eur, errorText, flat } from "./format";
+import { api, eur, errorText, panel, panelFlush } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
 import { ErrorNote, LoadingCard, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";
@@ -40,10 +40,6 @@ const PERIODS = [
   { key: "todo", label: "Todo", ms: 0 },
 ] as const;
 type PeriodKey = (typeof PERIODS)[number]["key"];
-/** En el móvil, sin tarjetas (el contenido va directo sobre el fondo); en web, en tarjeta. */
-const asCard = (c: string) => c.split(" ").map((x) => `sm:${x}`).join(" ");
-const panel = `min-w-0 ${asCard(card)} sm:px-5 sm:py-4`;
-const panelFlush = `min-w-0 ${asCard(card)}`;
 const STATUS: Record<string, string> = { abierta: "abierta", cerrada: "cerrada", abriendo: "abriendo", vendiendo: "cerrando" };
 
 

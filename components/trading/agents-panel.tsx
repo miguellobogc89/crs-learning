@@ -172,7 +172,7 @@ export function AgentsPanel() {
         filters={{
           groups: [
             { key: "kind", label: "Tipo de agente", value: kindFilter === "todos" ? "all" : kindFilter, allLabel: "Todos los tipos", options: [
-              { value: "agente", label: "Agentes" }, { value: "chip", label: "Chip" }, { value: "kamikaze", label: "Kamikaze" },
+              { value: "agente", label: "Con IA" }, { value: "chip", label: "Reglas fijas" }, { value: "kamikaze", label: "Rápidos" },
             ] },
             { key: "activity", label: "Actividad", value: activityFilter === "todos" ? "all" : activityFilter, allLabel: "Toda la actividad", options: [
               { value: "operaron", label: "Con operaciones" }, { value: "copiados", label: "Mis copias" },

@@ -541,7 +541,7 @@ function ManageModal({ r, funds, onClose }: { r: Row; funds: Mirrors["funds"]["k
   );
 }
 
-const KIND_TEXT: Record<string, string> = { agente: "Comité de IA", kamikaze: "Kamikaze", chip: "Reglas fijas" };
+const KIND_TEXT: Record<string, string> = { agente: "Con IA", kamikaze: "Rápidos", chip: "Reglas fijas" };
 
 /** Catálogo de la plataforma: eliges uno y pasa a «Tus agentes» (luego le das dinero desde «Gestionar»). */
 function AddAgentModal({ agents, onClose, onAdded }: { agents: Agent[]; onClose: () => void; onAdded: (key: string) => void }) {

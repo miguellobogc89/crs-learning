@@ -19,8 +19,8 @@ import { prefetchTrading } from "./format";
 import { BottomTabs, MobileMenu, PullToRefresh } from "./mobile-nav";
 import { BellButton, NotificationsScreen, useNotifications } from "./notifications";
 
-// Lo que leen Inicio (Operadores y Actividad), Oportunidades, Mi cartera y Agentes.
-const PREFETCH = ["summary", "notifications", "pulse", "portfolio", "agents", "faro", "mine", "mirror", "wallets?history=1", "manual"];
+// Lo que leen Inicio, Mercado, Mi cartera y Agentes (Oportunidades/FARO está oculta: no se precarga).
+const PREFETCH = ["summary", "notifications", "pulse", "portfolio", "agents", "mine", "mirror", "wallets?history=1", "manual"];
 import { isFittedTab, isTradingTab, TRADING_TABS } from "./tabs";
 
 /** Lo que una pantalla «hija» (la página de un agente) le dice a la estructura: su título y a dónde volver. */
@@ -39,7 +39,7 @@ export function ShellMeta({ title, back, color }: Meta) {
   return null;
 }
 
-const hrefOf = (key: string) => (key === "mercados" ? "/trading/mercados?tab=valores" : `/trading/${key}`);
+const hrefOf = (key: string) => `/trading/${key}`;
 
 /**
  * Va en el layout de /trading: se queda montada al cambiar de sección (el menú, Mi dinero y la barra no
@@ -71,11 +71,15 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
   const unread = notes.data?.unread ?? 0;
   // Tras la primera carga, el resto de pantallas se va leyendo en segundo plano.
   useEffect(() => prefetchTrading(PREFETCH), []);
-  // Al navegar, el menú se cierra solo.
-  useEffect(() => setOpen(false), [pathname]);
+  // Al navegar, el menú se cierra solo y la pantalla nueva empieza arriba (el contenedor del scroll es el mismo
+  // para todas las secciones: sin esto, una pantalla se abría a la altura donde se dejó la anterior).
+  useEffect(() => {
+    setOpen(false);
+    scroller.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
-    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-white text-foreground">
+    <div className="trading-shell flex h-dvh min-h-0 w-full overflow-hidden bg-white text-foreground">
       {/* Ordenador y tablet en horizontal: barra lateral completa. */}
       <aside className="hidden w-72 shrink-0 border-r border-slate-200/70 bg-slate-50/40 lg:block">
         <TradingNavigation user={user} />

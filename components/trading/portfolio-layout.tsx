@@ -1,14 +1,13 @@
 import { Segmented, Stat } from "./ui";
 import type { ReactNode } from "react";
-import { Layers, RefreshCw, TrendingUp, Users, Wallet } from "lucide-react";
-import { eur, flat, tone } from "./format";
-import { card, ReturnPill } from "./ui";
+import { RefreshCw, Users } from "lucide-react";
+import { eur, panel, tone } from "./format";
 import { EquityChart } from "./equity-chart";
 
 type Period = { key: string; label: string };
 
 export function PortfolioBalance<T extends string>({
-  title, total, available, working, opportunities, earned, earnedParts, earnedSince, returnPct, points, initial, intraday,
+  total, available, working, earned, earnedSince, points, initial, intraday,
   periods, period, onPeriodChange, refreshing, onRefresh, note, empty, setup, venues,
 }: {
   /** Etiqueta pequeña sobre el saldo («Saldo total», «Dinero virtual»…). El título de la página ya dice dónde estás. */
@@ -38,57 +37,46 @@ export function PortfolioBalance<T extends string>({
   /** Desglose por exchange (Mi cartera). */
   venues?: ReactNode;
 }) {
-  // Saldo = Disponible + Invertido (lo que tienen tus agentes) y Ganancia sin contar ingresos.
+  // Mismo orden y estilo que Inicio: saldo, gráfica, periodo a todo el ancho y, debajo, las cifras.
   const kpis = [
-    { icon: Wallet, label: "Disponible", value: available, tip: "Sin repartir: ni en agentes ni en operaciones tuyas", sub: "Sin repartir", result: false },
-    { icon: Layers, label: "Invertido", value: working, tip: "Lo que tienen tus agentes", sub: "En tus agentes", result: false },
-    { icon: TrendingUp, label: earnedSince ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(earnedSince))}` : "Ganancia o pérdida", value: earned, tip: "Resultado de tus agentes, cerrado y abierto, sin contar ingresos", sub: "", result: true },
+    { label: "Disponible", value: available, tip: "Sin repartir: ni en agentes ni en operaciones tuyas", result: false },
+    { label: "En agentes", value: working, tip: "Lo que tienen tus agentes", result: false },
+    { label: earnedSince ? `Ganancia · desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(earnedSince))}` : "Ganancia", value: earned, tip: "Resultado de tus agentes, cerrado y abierto, sin contar ingresos", result: true },
   ];
 
   return (
-    <section className={`${card} ${flat} px-4 pb-4 pt-4 sm:px-6 sm:pt-5`}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</span>
-        {!setup && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            title="Actualizar saldo, gráfica y oportunidades"
-            aria-label="Actualizar"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          </button>
-        )}
-      </div>
+    <section className={panel}>
       {setup ?? (
         <>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:items-center">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-5xl">{eur(total, 2)}</span>
-              {returnPct !== null && <ReturnPill value={returnPct} big />}
-            </div>
-            <div className="grid grid-cols-3 gap-3 sm:gap-2">
-              {kpis.map((kpi) => (
-                <Stat
-                  key={kpi.label}
-                  title={kpi.tip}
-                  label={kpi.label}
-                  value={`${kpi.result && kpi.value >= 0 ? "+" : ""}${eur(kpi.value, 2)}`}
-                  valueClass={kpi.result ? tone(kpi.value) : "text-slate-900"}
-                  sub={kpi.sub}
-                />
-              ))}
-            </div>
+          <div className="flex items-end justify-between gap-3">
+            <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(total, 2)}</span>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              title="Actualizar saldo y gráfica"
+              aria-label="Actualizar"
+              className="mb-1 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
           </div>
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <span title={note}>
-              <Segmented label="Periodo del gráfico" value={period} onChange={onPeriodChange} options={periods.map(({ key, label }) => ({ value: key, label }))} />
-            </span>
-          </div>
-          <div className="mt-1">
+          <div className="mt-4" title={note}>
             <EquityChart points={points} initial={initial} height={170} ranges={false} intraday={intraday} balanceOnly flush empty={empty} />
+          </div>
+          <div className="mt-3">
+            <Segmented full="always" label="Periodo del gráfico" value={period} onChange={onPeriodChange} options={periods.map(({ key, label }) => ({ value: key, label }))} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-2">
+            {kpis.map((kpi) => (
+              <Stat
+                key={kpi.label}
+                title={kpi.tip}
+                label={kpi.label}
+                value={`${kpi.result && kpi.value >= 0 ? "+" : ""}${eur(kpi.value, 2)}`}
+                valueClass={kpi.result ? tone(kpi.value) : "text-slate-900"}
+              />
+            ))}
           </div>
           {venues && <div className="mt-4 border-t border-slate-100 pt-3">{venues}</div>}
         </>
@@ -109,7 +97,7 @@ export function PortfolioColumns({ opportunities, agents }: { opportunities: Rea
 
 export function PortfolioAgents({ count, children }: { count?: string; children: ReactNode }) {
   return (
-    <section className={`${card} ${flat} min-w-0 px-4 py-4 lg:self-start`}>
+    <section className={`${panel} lg:self-start`}>
       <h2 className="flex items-center gap-2 px-1 pb-2 text-[15px] font-semibold text-slate-900">
         <Users className="h-4 w-4 text-slate-500" /> Tus agentes
         {count && <span className="font-normal text-slate-400">· {count}</span>}
@@ -120,5 +108,5 @@ export function PortfolioAgents({ count, children }: { count?: string; children:
 }
 
 export function PortfolioOpportunities({ children }: { children: ReactNode }) {
-  return <section className={`${card} ${flat} flex min-w-0 flex-col px-4 py-4`}>{children}</section>;
+  return <section className={`${panel} flex flex-col`}>{children}</section>;
 }

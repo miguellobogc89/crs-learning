@@ -341,7 +341,7 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
       >
         <Activity className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          <b>FARO {p.faro2.paused ? "en pausa" : "publicando"}.</b>{" "}
+          <b>Ideas de IA {p.faro2.paused ? "en pausa" : "activas"}.</b>{" "}
           {p.faro2.paused
             ? `Con Bitcoin cayendo más de un ${Math.abs(p.faro2.btc24hLimit)} % en 24 h, su filtro no publica ninguna compra nueva: con el mercado así, casi todo cae a la vez.`
             : `Publica ideas mientras Bitcoin no caiga más de un ${Math.abs(p.faro2.btc24hLimit)} % en 24 h (es una de las reglas de su filtro). Los agentes solo ven lo que publica.`}
@@ -440,8 +440,8 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
                 suele frenar.
               </p>
               <p>
-                Ojo: en una tendencia bajista, lo sobrevendido puede seguir cayendo. Por eso se mira junto a la tendencia, nunca solo. Comprar solo porque está sobrevendido es
-                lo que hacían los «rebotes» de FARO, y no funcionó.
+                Ojo: en una tendencia bajista, lo sobrevendido puede seguir cayendo. Por eso se mira junto a la tendencia, nunca solo. Comprar solo porque está sobrevendido
+                lo hemos probado y no funcionó.
               </p>
             </>
           }
@@ -546,7 +546,7 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
 
       {p.phase && (
         <section className="border-t border-slate-100 pt-4 text-sm text-slate-600">
-          <h3 className="text-[15px] font-semibold text-slate-900">Fase del mercado (detector de CAMALEÓN)</h3>
+          <h3 className="text-[15px] font-semibold text-slate-900">Fase del mercado</h3>
           <p className="mt-1">
             El mercado está en <b className="text-slate-900">modo {p.phase.mode}</b> desde hace {p.phase.days} {p.phase.days === 1 ? "día" : "días"}
             {p.phase.typicalDays !== null && p.phase.samples >= 5 ? ` (estas fases suelen durar unos ${p.phase.typicalDays} días)` : ""}. Cambiaría si Bitcoin cierra el día
@@ -564,7 +564,7 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
             es muy distinto que lo mismo con el precio por debajo.
           </li>
           <li>Describen cómo está el mercado, no lo que va a hacer. No son una recomendación de compra o venta.</li>
-          <li>Guardamos su valor cada día para medir, con las ideas de FARO, cuáles ayudan de verdad a acertar. Los que demuestren servir pasarán a sus reglas.</li>
+          <li>Guardamos su valor cada día para medir cuáles ayudan de verdad a acertar. Los que demuestren servir pasan a las reglas de los agentes.</li>
         </ul>
         <p className="mt-3 text-xs text-slate-400">
           Fuentes: Bitvavo (Bitcoin en euros), alternative.me (miedo y codicia), CoinGecko (mercado total), Binance u OKX (funding) y Yahoo Finance (índice del dólar).

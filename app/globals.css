@@ -1091,3 +1091,10 @@ body {
 @keyframes finance-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .finance-rise { animation: finance-rise 400ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .finance-msg, .finance-msg-stay, .finance-rise { animation: none; } }
+
+/* Trading (app instalada): el fondo de la página, que asoma tras la barra de estado y bajo la barra de iconos,
+   es el mismo blanco que la app; con el gris azulado general se veían franjas arriba y abajo. */
+html:has(.trading-shell),
+html:has(.trading-shell) body {
+  background-color: #ffffff;
+}

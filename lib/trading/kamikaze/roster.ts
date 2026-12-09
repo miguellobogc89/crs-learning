@@ -166,7 +166,7 @@ export const ALL_KAMIKAZES: KamikazeDef[] = [
     name: "VÉRTIGO",
     profile: "kamikaze",
     style: "selectivo",
-    tagline: "Selectivo: solo las ideas de FARO de convicción alta (4 o 5 de 5), de cualquier tipo. Pocas veces, pero todo a una carta. Meta: ×3, sin plazo.",
+    tagline: "Selectivo: solo las ideas del analista de IA de convicción alta (4 o 5 de 5), de cualquier tipo. Pocas veces, pero todo a una carta. Meta: ×3, sin plazo.",
     persona: "VÉRTIGO no decide con IA: toma la idea de FARO de más convicción si llega a 4 de 5.",
     capital: KAMIKAZE_CAPITAL,
     multiple: 3,
