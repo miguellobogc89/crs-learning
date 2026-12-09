@@ -314,6 +314,10 @@ async function realStopFor(symbol: string, openedAt: Date, signalKey: string | n
  *    de lado en un rango estrecho y ya están en su parte baja, abre un corto con un 10 % del dinero (hasta 10).
  *    Stop inicial a mitad del rango; sin objetivo ni límite de tiempo.
  */
+/** Marcas en signal_key de OLEADA: el corto añadido y el corto al que ya se le añadió. */
+const ADDED = ":anadido";
+const DID_ADD = ":anadio";
+
 async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticker[], rules: Map<string, unknown>, actions: string[]) {
   await prisma.trading_accounts.updateMany({ where: { id: accountId, allow_short: false }, data: { allow_short: true } });
   let row = await stateRow(def);
@@ -332,7 +336,8 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     // precio: es lo que pasó de verdad (un tirón entre dos revisiones que aquí no se vio).
     const realStop = await realStopFor(pos.symbol, meta.created_at, meta.signal_key);
     if (realStop) {
-      await closePosition(WS, pos.id, def.key, "stop", realStop);
+      // OLEADA mueve su stop por su cuenta (a la entrada al añadir): si el suyo estaba más abajo, salió antes, en el suyo.
+      await closePosition(WS, pos.id, def.key, "stop", def.pyramid ? Math.min(realStop, pos.stop) : realStop);
       actions.push(`${pos.symbol}: stop (como su copia en Kraken)`);
       continue;
     }
@@ -351,6 +356,43 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
       await prisma.trading_positions.update({ where: { id: pos.id }, data: { stop: price + trail, updated_at: new Date() } });
       actions.push(`${pos.symbol}: stop baja a ${(price + trail).toFixed(4)}`);
     }
+    // OLEADA: añadir a la que funciona (lib/trading/lab/swarm.ts, «pyramid»). Al ganar armR veces lo que arriesgaba
+    // (R = entrada → stop inicial), otro corto igual en la misma moneda; el stop de los dos, a la entrada del primero.
+    const key = meta.signal_key ?? "";
+    const entry = pos.entryPrice;
+    const risk = entry ? pos.initialStop - entry : 0;
+    if (def.pyramid && entry && risk > 0 && !key.endsWith(ADDED) && !key.endsWith(DID_ADD) && entry - price >= def.pyramid.armR * risk) {
+      const safe = Math.min(pos.stop, price + (trail > 0 ? trail : Infinity), entry * (1 - 0.001));
+      await prisma.trading_positions.update({ where: { id: pos.id }, data: { stop: safe, signal_key: `${key}${DID_ADD}`, updated_at: new Date() } });
+      const st = await accountState(WS, def.key);
+      const budget = Math.min(st.summary.available, st.summary.equity * ((def.sizeOfEquityPct ?? 10) / 100));
+      const [fam, base, trailText] = key.split(":");
+      if (budget >= 10 && safe > price) {
+        try {
+          await placeOrder(
+            WS,
+            null,
+            {
+              symbol: pos.symbol,
+              direction: "short",
+              quantity: allInQuantity(budget * (def.leverage ?? 1), price, costOf(st.account)),
+              stop: safe,
+              target: price * 0.5,
+              execution: "now",
+              maxHoldDays: null,
+              notes: `${def.name}: el corto en ${base} ya gana lo que arriesgaba. Añade otro igual y pone el stop de los dos en la entrada del primero: si se da la vuelta, el primero sale a cero.`,
+              source: "agente",
+              signalKey: `${fam}:${base}:${trailText}:${Date.now()}${ADDED}`,
+              features: { engine: def.engine, leverage: def.leverage ?? 1, addTo: pos.id, gainR: (entry - price) / risk },
+            },
+            def.key,
+          );
+          actions.push(`${pos.symbol}: añade otro corto (el primero, a salvo)`);
+        } catch (e) {
+          actions.push(`${pos.symbol}: no pudo añadir (${e instanceof Error ? e.message.slice(0, 100) : "error"})`);
+        }
+      }
+    }
   }
   state = await accountState(WS, def.key);
   await snapshotEquity(accountId, state.summary.equity, state.summary.cash, state.summary.invested);
@@ -366,7 +408,9 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
   }
   if (def.engine === "rebote") return reboteScan(def, state, market, actions, note);
   const open = state.positions.filter((p) => p.status === "abierta" || p.status === "pendiente");
-  let free = (def.slots ?? 10) - open.length;
+  // Los añadidos de OLEADA no ocupan hueco: son parte de su corto.
+  const adds = def.pyramid ? await prisma.trading_positions.count({ where: { id: { in: open.map((p) => p.id) }, signal_key: { endsWith: ADDED } } }) : 0;
+  let free = (def.slots ?? 10) - (open.length - adds);
   if (free <= 0) return note(null).then(() => undefined);
   const held = new Set(open.map((p) => p.symbol.replace(/-EUR$/, "")));
   const pool = market

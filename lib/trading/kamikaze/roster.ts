@@ -78,6 +78,9 @@ export type KamikazeDef = {
   leverage?: number;
   /** ENJAMBRE: no abre cortos en monedas cuyo funding de Kraken de las últimas 24 h es negativo (ya está todo el mundo en corto). */
   fundingFilter?: "coin";
+  /** ENJAMBRE: añadir a la que funciona. Al ganar armR veces lo que arriesgaba, abre otro corto igual en la misma
+   * moneda y pone el stop de los dos en la entrada del primero (una vez por operación). */
+  pyramid?: { armR: number };
 };
 
 /** Capital igual para todos los agentes desde el 16/11/2026: así su rentabilidad se compara limpia. */
@@ -341,6 +344,24 @@ ALL_KAMIKAZES.push(
     fundingFilter: "coin",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
     tagline: "El ENJAMBRE x3, pero no se apunta a cortos en monedas donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h): ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
+  }),
+  // OLEADA (9/12/2026): ENJAMBRE que añade a la que funciona, con x2 para no arriesgar más que ENJAMBRE x3.
+  // Laboratorio (…/lab/swarm?regla=anadir): último año +53 % y caída máx. −16 % (ENJAMBRE x3: +38 % y −18 %), 10 de 13
+  // meses en positivo (7 de 13); 2022: +86 % y −16 % (+72 % y −17 %). En evaluación, solo virtual.
+  crypto({
+    key: "oleada",
+    name: "OLEADA",
+    label: "Defensa x2 · añade",
+    color: "blue",
+    sizeOfEquityPct: 10,
+    slots: 10,
+    coins: BIG_COINS,
+    engine: "enjambre-corto",
+    leverage: 2,
+    pyramid: { armR: 1 },
+    // Hasta 10 cortos más su añadido cada uno.
+    settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
+    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE x3. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
