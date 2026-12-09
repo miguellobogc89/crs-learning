@@ -38,11 +38,31 @@ export type SwarmVariant = {
   streakPause?: { stops: number; hours: number };
   /** Cortos de ENJAMBRE: solo abre si Bitcoin también está en el tercio bajo de su rango de 24 h. */
   btcConfirm?: boolean;
+  /** Cortos de ENJAMBRE: no abre si el funding de las últimas 24 h es negativo (todo el mundo en corto): de Bitcoin o de la moneda. */
+  fundingFilter?: "btc" | "coin";
+  /** Cortos de ENJAMBRE: no abre si Bitcoin ha caído más de este % en las últimas 72 h (capitulación: suele venir rebote). */
+  capitulationPct?: number;
   /** Como mucho tantas posiciones abiertas (o pendientes) a la vez, en vez de 10. */
   maxOpen?: number;
+  /**
+   * Cortos de ENJAMBRE: apalancamiento según la volatilidad (objetivo de volatilidad). En cada entrada:
+   * x = base · (volatilidad de 30 días / volatilidad de las últimas 24 h), entre min y max. Mercado nervioso →
+   * menos apalancamiento; tranquilo → más. «btc»: volatilidad de Bitcoin; «coin»: la de cada moneda.
+   */
+  dynamicLeverage?: { base: number; min: number; max: number; basis: "btc" | "coin" };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number };
-type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number };
+type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
+
+/** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
+function hourlyVol(bars: HBar[], i: number, n: number) {
+  if (i - n < 0) return null;
+  const r: number[] = [];
+  for (let k = i - n + 1; k <= i; k++) if (bars[k - 1].c > 0 && bars[k].c > 0) r.push(Math.log(bars[k].c / bars[k - 1].c));
+  if (r.length < n / 2) return null;
+  const m = r.reduce((a, x) => a + x, 0) / r.length;
+  return Math.sqrt(r.reduce((a, x) => a + (x - m) ** 2, 0) / r.length);
+}
 
 const HOUR = 3_600_000;
 const TAKER = 0.0009;
@@ -59,6 +79,29 @@ export function attackDays(daily: { t: number; c: number }[]) {
     const p = daily[i].c;
     // Vale para el día siguiente (se decide con el cierre de ayer: sin mirar el futuro).
     out.set(new Date(daily[i].t + 86_400_000).toISOString().slice(0, 10), p > avg(200) && p > avg(50) && p > daily[i - 10].c);
+  }
+  return out;
+}
+
+/**
+ * Detectores de fase alternativos (para el laboratorio): true = ataque, false = defensa, con el cierre de ayer.
+ *  - "actual": el de hoy (Detector B: ataque si BTC > media 200, > media 50 y > hace 10 días).
+ *  - "bajo200": defensa solo si BTC está por debajo de su media de 200 días.
+ *  - "bajo200-bajando": defensa si BTC está bajo su media de 200 días y esa media baja (vs hace 20 días).
+ *  - "cruce": defensa si BTC está bajo su media de 200 días y la media de 50 está bajo la de 200 (cruce de la muerte).
+ */
+export type PhaseRule = "actual" | "bajo200" | "bajo200-bajando" | "cruce";
+export function phaseDays(daily: { t: number; c: number }[], rule: PhaseRule) {
+  if (rule === "actual") return attackDays(daily);
+  const out = new Map<string, boolean>();
+  const avgAt = (i: number, n: number) => daily.slice(i - n + 1, i + 1).reduce((s, d) => s + d.c, 0) / n;
+  for (let i = 220; i < daily.length; i++) {
+    const p = daily[i].c;
+    const ma200 = avgAt(i, 200);
+    let defense = p < ma200;
+    if (rule === "bajo200-bajando") defense = defense && ma200 < avgAt(i - 20, 200);
+    if (rule === "cruce") defense = defense && avgAt(i, 50) < ma200;
+    out.set(new Date(daily[i].t + 86_400_000).toISOString().slice(0, 10), !defense);
   }
   return out;
 }
@@ -82,6 +125,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   let pausedUntil = 0;
   const lev = short ? Math.max(1, variant.leverage ?? 1) : 1;
   let liquidations = 0;
+  const levUsed: number[] = [];
   const breakout = variant.side === "breakout";
   // Índice por hora de cada moneda.
   const idx = new Map<string, Map<number, number>>();
@@ -92,7 +136,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   let cash = startCash;
   let pos: Pos[] = [];
   let orders: Order[] = [];
-  const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa" }[] = [];
+  const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa"; openedAt: number; entry: number; exitPrice: number }[] = [];
   let peak = startCash, maxDd = 0;
   const monthly = new Map<string, { start: number; end: number }>();
   const daily = new Map<string, { start: number; end: number }>();
@@ -108,7 +152,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         lossStreak = 0;
       }
     }
-    trades.push({ base: p.base, pct: (got / p.cost - 1) * 100, exit, at, phase: attack?.get(new Date(p.openedAt).toISOString().slice(0, 10)) ? "ataque" : "defensa" });
+    trades.push({ base: p.base, pct: (got / p.cost - 1) * 100, exit, at, phase: attack?.get(new Date(p.openedAt).toISOString().slice(0, 10)) ? "ataque" : "defensa", openedAt: p.openedAt, entry: p.entry, exitPrice: price });
   };
   const barAt = (b: string, t: number) => {
     const i = idx.get(b)?.get(t);
@@ -131,7 +175,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
           fundingTotal += f;
         }
         // Liquidación (margen aislado): subida de ~1/apalancamiento menos el margen de mantenimiento (0,5 %).
-        const liq = lev > 1 ? p.entry * (1 + 1 / lev - 0.005) : Infinity;
+        const pl = p.lev ?? lev;
+        const liq = pl > 1 ? p.entry * (1 + 1 / pl - 0.005) : Infinity;
         if (liq < p.stop && bar.h >= liq) {
           liquidations++;
           close(p, liq, exitFee, "stop", t);
@@ -166,7 +211,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const bar = barAt(o.base, t);
       if (short) {
         if (bar && bar.h >= o.entry) {
-          const p: Pos = { base: o.base, qty: (o.budget * lev * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry };
+          const ol = o.lev ?? lev;
+          const p: Pos = { base: o.base, qty: (o.budget * ol * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry, lev: ol };
           if (bar.h >= o.stop) close(p, o.stop, exitFee, "stop", t);
           else pos.push(p);
         } else cash += o.budget; // no se llenó en su hora: se cancela
@@ -211,12 +257,25 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const lo = Math.min(...win.map((x) => x.l)), hi = Math.max(...win.map((x) => x.h));
       if (!(hi > lo) || (btc[bi].c - lo) / (hi - lo) > 1 / 3) continue;
     }
+    if (variant.capitulationPct && bi >= 72 && (btc[bi].c / btc[bi - 72].c - 1) * 100 < -variant.capitulationPct) continue;
+    const funding24 = (base: string) => {
+      const m = funding?.get(base);
+      if (!m) return undefined;
+      let sum = 0, n = 0;
+      for (let k = 0; k < 24; k++) {
+        const f = m.get(t - k * HOUR);
+        if (f !== undefined) { sum += f; n++; }
+      }
+      return n ? sum : undefined;
+    };
+    if (variant.fundingFilter === "btc" && (funding24("BTC") ?? 0) < 0) continue;
     let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
     for (const b of coins) {
       if (pos.length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
+      if (variant.fundingFilter === "coin" && (funding24(b) ?? 0) < 0) continue;
       const i = idx.get(b)?.get(t);
       if (i === undefined || i < 24) continue;
       if (rebound) {
@@ -272,9 +331,18 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (r.entry < price) continue;
         const w = (r.target - r.invalidation) / 1.1; // ancho del rango (objetivo − stop = 1,1 rangos)
         const lo = r.invalidation + 0.3 * w;
+        let orderLev: number | undefined;
+        if (variant.dynamicLeverage) {
+          const dl = variant.dynamicLeverage;
+          const ref = dl.basis === "btc" ? btc : series.get(b)!;
+          const ri = dl.basis === "btc" ? bi : i;
+          const now = hourlyVol(ref, ri, 24), month = hourlyVol(ref, ri, 720);
+          orderLev = now && month ? Math.min(dl.max, Math.max(dl.min, dl.base * (month / now))) : dl.base;
+          levUsed.push(orderLev);
+        }
         cash -= budget;
         openedNow++;
-        orders.push({ base: b, entry: price, stop: lo + 0.5 * w, target: 0.5 * w, until: t + 2 * HOUR, budget });
+        orders.push({ base: b, entry: price, stop: lo + 0.5 * w, target: 0.5 * w, until: t + 2 * HOUR, budget, lev: orderLev });
         continue;
       }
       const target = variant.targetFraction ? r.entry + (r.target - r.entry) * variant.targetFraction : r.target;
@@ -304,6 +372,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     avgLossPct: r2(avg(losses.map((x) => x.pct))),
     fundingEur: r2(fundingTotal),
     leverage: lev,
+    avgLeverage: levUsed.length ? r2(levUsed.reduce((a, x) => a + x, 0) / levUsed.length) : lev,
     liquidations,
     byPhase: (["ataque", "defensa"] as const).map((ph) => {
       const xs = trades.filter((x) => x.phase === ph);
@@ -312,6 +381,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     exits: { objetivo: trades.filter((x) => x.exit === "objetivo").length, stop: trades.filter((x) => x.exit === "stop").length, tiempo: trades.filter((x) => x.exit === "tiempo").length },
     monthly: [...monthly.entries()].map(([m, v]) => ({ m, pct: r2((v.end / v.start - 1) * 100) })),
     daily: [...daily.entries()].map(([d, v]) => ({ d, pct: Math.round((v.end / v.start - 1) * 1e5) / 1e3 })),
+    /** Operaciones una a una (para contrastar con las reales); las rutas que guardan resultados la quitan. */
+    list: trades,
   };
 }
 
