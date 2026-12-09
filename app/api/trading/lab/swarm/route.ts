@@ -117,7 +117,23 @@ export async function GET(req: Request) {
   // «regla=ideas» (9/12/2026): ideas para sacar más de las caídas buenas y entrar menos en las falsas.
   const ideasRule = q.get("regla") === "ideas";
   const x3 = (name: string, o: Partial<SwarmVariant> = {}) => ej(name, { leverage: 3, maxPerHour: 3, ...o });
-  const variants: SwarmVariant[] = ideasRule
+  // «regla=anadir» (9/12/2026): «añadir a la que funciona» a igualdad de riesgo (menos apalancamiento) y sus ajustes.
+  const addRule = q.get("regla") === "anadir";
+  const variants: SwarmVariant[] = addRule
+    ? [
+        x3("x3 · como ahora"),
+        x3("x4 · como ahora (más apalancamiento, para comparar)", { leverage: 4 }),
+        x3("x3 · añadir al ganar 1 R", { pyramid: { armR: 1 } }),
+        x3("x2,5 · añadir al ganar 1 R", { leverage: 2.5, pyramid: { armR: 1 } }),
+        x3("x2 · añadir al ganar 1 R", { leverage: 2, pyramid: { armR: 1 } }),
+        x3("x3 · añadir la mitad al ganar 1 R", { pyramid: { armR: 1, sizeFactor: 0.5 } }),
+        x3("x3 · añadir al ganar 0,75 R", { pyramid: { armR: 0.75 } }),
+        x3("x3 · añadir al ganar 1,5 R", { pyramid: { armR: 1.5 } }),
+        x3("x3 · añadir dos veces (1 R y 2 R)", { pyramid: { armR: 1, maxAdds: 2 } }),
+        x3("x2 · añadir dos veces (1 R y 2 R)", { leverage: 2, pyramid: { armR: 1, maxAdds: 2 } }),
+        x3("x3 · añadir dos veces, la mitad cada vez", { pyramid: { armR: 1, maxAdds: 2, sizeFactor: 0.5 } }),
+      ]
+    : ideasRule
     ? [
         x3("x3 · como ahora"),
         x3("1 · Añadir a la que funciona (al ganar 1 R)", { pyramid: { armR: 1 } }),
@@ -258,6 +274,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

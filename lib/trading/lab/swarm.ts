@@ -67,7 +67,7 @@ export type SwarmVariant = {
   // --- Ideas del 9/12/2026 para sacar más de las caídas buenas y entrar menos en las falsas (cortos de ENJAMBRE) ---
   /** Añadir a la que funciona: al ganar armR·R abre otro corto igual en la misma moneda y el stop de los dos pasa a
    * la entrada del primero (el riesgo total no crece). Una sola vez por operación. */
-  pyramid?: { armR: number };
+  pyramid?: { armR: number; /** Cuántas veces (a armR, 2·armR…). Por defecto 1. */ maxAdds?: number; /** Tamaño de cada añadido frente al normal (por defecto 1). */ sizeFactor?: number };
   /** Dejar correr: al ganar armR·R, el stop sigue al mínimo a trailR·R (más lejos que a medio rango). */
   letRun?: { armR: number; trailR: number };
   /** Salir en el pánico: cierra si la moneda cae más de este % en 24 h. */
@@ -83,7 +83,7 @@ export type SwarmVariant = {
   /** Solo abre en esas horas (UTC, desde-hasta) y, si weekdays, de lunes a viernes. */
   activeHours?: { from: number; to: number; weekdays?: boolean };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -254,10 +254,12 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
             continue;
           }
           // Añadir a la que funciona: otro corto igual al nivel de armR·R; el stop de los dos, a la entrada del primero.
-          if (variant.pyramid && !p.added && p.risk && gR >= variant.pyramid.armR) {
-            p.added = true;
-            const addAt = p.entry - variant.pyramid.armR * p.risk;
-            const budget = Math.min(cash, lastEquity * (variant.size ?? SIZE));
+          const py = variant.pyramid;
+          const nextAdd = (p.adds ?? 0) + 1;
+          if (py && !p.added && p.risk && nextAdd <= (py.maxAdds ?? 1) && gR >= py.armR * nextAdd) {
+            p.adds = nextAdd;
+            const addAt = p.entry - py.armR * nextAdd * p.risk;
+            const budget = Math.min(cash, lastEquity * (variant.size ?? SIZE) * (py.sizeFactor ?? 1));
             if (budget >= 10) {
               cash -= budget;
               const pl2 = p.lev ?? lev;
