@@ -114,7 +114,33 @@ export async function GET(req: Request) {
     { ...e3(`Stop ${stopR} R · objetivo ${targetR} R (prudente)`), scalp: { stopR, targetR } },
     { ...e3(`Stop ${stopR} R · objetivo ${targetR} R (optimista)`), scalp: { stopR, targetR, optimistic: true } },
   ];
-  const variants: SwarmVariant[] = scalpRule
+  // «regla=ideas» (9/12/2026): ideas para sacar más de las caídas buenas y entrar menos en las falsas.
+  const ideasRule = q.get("regla") === "ideas";
+  const x3 = (name: string, o: Partial<SwarmVariant> = {}) => ej(name, { leverage: 3, maxPerHour: 3, ...o });
+  const variants: SwarmVariant[] = ideasRule
+    ? [
+        x3("x3 · como ahora"),
+        x3("1 · Añadir a la que funciona (al ganar 1 R)", { pyramid: { armR: 1 } }),
+        x3("1 · Añadir a la que funciona (al ganar 2 R)", { pyramid: { armR: 2 } }),
+        x3("2 · Dejar correr (desde 3 R, stop a 2 R del mínimo)", { letRun: { armR: 3, trailR: 2 } }),
+        x3("2 · Dejar correr (desde 2 R, stop a 1,5 R del mínimo)", { letRun: { armR: 2, trailR: 1.5 } }),
+        x3("3 · Salir en el pánico (moneda −12 % en 24 h)", { panicExitPct: 12 }),
+        x3("3 · Salir en el pánico (moneda −18 % en 24 h)", { panicExitPct: 18 }),
+        x3("4 · Las más débiles primero", { weakest: true }),
+        x3("4 · Las 3 más débiles, 20 % cada una", { weakest: true, maxOpen: 3, size: 0.2 }),
+        x3("4 · Las 2 más débiles, 30 % cada una", { weakest: true, maxOpen: 2, size: 0.3 }),
+        x3("5 · Solo si 3+ monedas rompen a la vez", { breadth: 3 }),
+        x3("5 · Solo si 4+ monedas rompen a la vez", { breadth: 4 }),
+        x3("5 · Solo si 6+ monedas rompen a la vez", { breadth: 6 }),
+        x3("8 · Todos fuera si Bitcoin rebota +3 % del mínimo", { groupExitPct: 3 }),
+        x3("8 · Todos fuera si Bitcoin rebota +5 % del mínimo", { groupExitPct: 5 }),
+        x3("9 · Solo de 13 a 21 h UTC, entre semana", { activeHours: { from: 13, to: 21, weekdays: true } }),
+        x3("9 · Sin fines de semana", { activeHours: { from: 0, to: 24, weekdays: true } }),
+        x3("1+5 · Añadir (1 R) + 4+ monedas", { pyramid: { armR: 1 }, breadth: 4 }),
+        x3("1+4 · Añadir (1 R) + las más débiles", { pyramid: { armR: 1 }, weakest: true }),
+        x3("4+5 · Las 3 más débiles (20 %) + 4+ monedas", { weakest: true, maxOpen: 3, size: 0.2, breadth: 4 }),
+      ]
+    : scalpRule
     ? [
         e3("x3 · como ahora"),
         e3("Stop a la entrada nada más ir ganando (0,25 R)", { breakeven: { armR: 0.25 } }),
@@ -232,6 +258,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

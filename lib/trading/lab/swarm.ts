@@ -64,8 +64,26 @@ export type SwarmVariant = {
    * misma hora se tocan los dos: «optimistic» cuenta el objetivo; si no, el stop (lo prudente).
    */
   scalp?: { stopR: number; targetR: number; optimistic?: boolean };
+  // --- Ideas del 9/12/2026 para sacar más de las caídas buenas y entrar menos en las falsas (cortos de ENJAMBRE) ---
+  /** Añadir a la que funciona: al ganar armR·R abre otro corto igual en la misma moneda y el stop de los dos pasa a
+   * la entrada del primero (el riesgo total no crece). Una sola vez por operación. */
+  pyramid?: { armR: number };
+  /** Dejar correr: al ganar armR·R, el stop sigue al mínimo a trailR·R (más lejos que a medio rango). */
+  letRun?: { armR: number; trailR: number };
+  /** Salir en el pánico: cierra si la moneda cae más de este % en 24 h. */
+  panicExitPct?: number;
+  /** Stop de grupo: cierra todos los cortos si Bitcoin sube más de este % desde su mínimo de las últimas 24 h. */
+  groupExitPct?: number;
+  /** Solo abre si al menos tantas monedas dan señal de corto en la misma hora (caída de todo el mercado). */
+  breadth?: number;
+  /** Primero las más débiles: las señales se atienden de la que más cae en 24 h a la que menos. */
+  weakest?: boolean;
+  /** % del dinero por operación (por defecto 10 %). */
+  size?: number;
+  /** Solo abre en esas horas (UTC, desde-hasta) y, si weekdays, de lunes a viernes. */
+  activeHours?: { from: number; to: number; weekdays?: boolean };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -148,6 +166,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const hours = btc.filter((x) => x.t >= from).map((x) => x.t);
   const coins = [...series.keys()].filter((b) => !variant.coins || variant.coins.includes(b));
   let cash = startCash;
+  // Valor de la cartera de la hora anterior (para el tamaño de lo que se añade a mitad de hora).
+  let lastEquity = startCash;
   let pos: Pos[] = [];
   let orders: Order[] = [];
   const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa"; openedAt: number; entry: number; exitPrice: number }[] = [];
@@ -174,6 +194,15 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   };
 
   for (const t of hours) {
+    // Stop de grupo: ¿Bitcoin ha rebotado con fuerza desde su mínimo de 24 h?
+    let groupOut = false;
+    if (variant.groupExitPct) {
+      const gi = btcIdx.get(t);
+      if (gi !== undefined && gi >= 24) {
+        const low24 = Math.min(...btc.slice(gi - 23, gi + 1).map((x) => x.l));
+        groupOut = (btc[gi].c / low24 - 1) * 100 >= variant.groupExitPct;
+      }
+    }
     // 1) Posiciones abiertas con la vela de esta hora.
     const keep: Pos[] = [];
     for (const p of pos) {
@@ -206,6 +235,35 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
             const gainR = (p.entry - p.low) / p.risk;
             if (sr.breakeven && gainR >= sr.breakeven.armR) p.stop = Math.min(p.stop, p.entry * (1 - entryFee - exitFee));
             if (sr.tighten && gainR >= sr.tighten.armR) p.stop = Math.min(p.stop, p.low + sr.tighten.trailR * p.risk);
+          }
+          const gR = p.risk && p.risk > 0 ? (p.entry - p.low) / p.risk : 0;
+          // Dejar correr: a partir de armR·R el stop baja más despacio (a trailR·R del mínimo).
+          if (variant.letRun && p.risk && gR >= variant.letRun.armR) p.trail = Math.max(p.trail ?? 0, variant.letRun.trailR * p.risk);
+          // Salir en el pánico: la moneda cae más del % en 24 h → se cierra al cierre de la hora.
+          if (variant.panicExitPct) {
+            const ci = idx.get(p.base)?.get(t);
+            const ago = ci !== undefined && ci >= 24 ? series.get(p.base)![ci - 24].c : null;
+            if (ago && (bar.c / ago - 1) * 100 <= -variant.panicExitPct) {
+              close(p, bar.c, exitFee, "objetivo", t);
+              continue;
+            }
+          }
+          // Stop de grupo: Bitcoin rebota con fuerza → fuera todos los cortos.
+          if (groupOut) {
+            close(p, bar.c, exitFee, "stop", t);
+            continue;
+          }
+          // Añadir a la que funciona: otro corto igual al nivel de armR·R; el stop de los dos, a la entrada del primero.
+          if (variant.pyramid && !p.added && p.risk && gR >= variant.pyramid.armR) {
+            p.added = true;
+            const addAt = p.entry - variant.pyramid.armR * p.risk;
+            const budget = Math.min(cash, lastEquity * (variant.size ?? SIZE));
+            if (budget >= 10) {
+              cash -= budget;
+              const pl2 = p.lev ?? lev;
+              p.stop = Math.min(p.stop, p.entry * (1 - entryFee - exitFee));
+              keep.push({ base: p.base, qty: (budget * pl2 * (1 - exitFee)) / addAt, entry: addAt, stop: Math.min(p.stop, p.entry), target: 0, openedAt: t, cost: budget, short: true, trail: p.trail, low: p.low, lev: pl2, risk: p.entry - addAt, added: true });
+            }
           }
           keep.push(p);
         }
@@ -268,6 +326,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const c = barAt(p.base, t)?.c ?? p.entry;
       equity += p.short ? Math.max(0, p.cost + p.qty * (p.entry - c)) : p.qty * c;
     }
+    lastEquity = equity;
     peak = Math.max(peak, equity);
     maxDd = Math.max(maxDd, (peak - equity) / peak);
     const dkey = new Date(t).toISOString().slice(0, 10);
@@ -304,9 +363,36 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       return n ? sum : undefined;
     };
     if (variant.fundingFilter === "btc" && (funding24("BTC") ?? 0) < 0) continue;
+    // Horas en que se abre (la decisión es al cierre de la vela).
+    if (variant.activeHours) {
+      const d = new Date(t + HOUR);
+      const h = d.getUTCHours();
+      const ah = variant.activeHours;
+      if (h < ah.from || h >= ah.to || (ah.weekdays && (d.getUTCDay() === 0 || d.getUTCDay() === 6))) continue;
+    }
+    let scanCoins = coins;
+    if (variant.side === "short" && (variant.breadth || variant.weakest)) {
+      // Cuántas monedas dan señal de corto ahora (misma regla que abajo) y quién cae más en 24 h.
+      const change24 = (b: string) => {
+        const i = idx.get(b)?.get(t);
+        return i === undefined || i < 24 ? Infinity : series.get(b)![i].c / series.get(b)![i - 24].c - 1;
+      };
+      if (variant.breadth) {
+        const signals = coins.filter((b) => {
+          const i = idx.get(b)?.get(t);
+          if (i === undefined || i < 24) return false;
+          const bars = series.get(b)!.slice(i - 23, i + 1);
+          const price = bars[bars.length - 1].c;
+          const r = noiseIdea(bars, price);
+          return !!r && r.entry >= price;
+        }).length;
+        if (signals < variant.breadth) continue;
+      }
+      if (variant.weakest) scanCoins = [...coins].sort((a, b) => change24(a) - change24(b));
+    }
     let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
-    for (const b of coins) {
+    for (const b of scanCoins) {
       if (pos.length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
@@ -319,7 +405,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (i < rp.maPeriod) continue;
         const r = bounceShortIdea(series.get(b)!.slice(i - rp.maPeriod + 1, i + 1), rp);
         if (!r) continue;
-        const budget = Math.min(cash, equity * SIZE);
+        const budget = Math.min(cash, equity * (variant.size ?? SIZE));
         if (budget < 10) break;
         cash -= budget;
         const leg = (cost: number, target: number): Pos => ({ base: b, qty: (cost * lev * (1 - exitFee)) / r.entry, entry: r.entry, stop: r.stop, target, openedAt: t + HOUR, cost, short: true, trail: r.risk, low: r.entry });
@@ -333,7 +419,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (left !== undefined && t - left < AVALANCHA.cooldownHours * HOUR) continue;
         const r = crashIdea(series.get(b)!.slice(i - 24, i + 1), (btc[bi].c / btc[bi - 24].c - 1) * 100);
         if (!r) continue;
-        const budget = Math.min(cash, equity * SIZE);
+        const budget = Math.min(cash, equity * (variant.size ?? SIZE));
         if (budget < 10) break;
         cash -= budget;
         // A mercado al cierre de la hora (comisión de taker); se vigila desde la hora siguiente.
@@ -349,7 +435,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         const w = (rp.target - rp.invalidation) / 1.1;
         const hi = rp.invalidation + 0.3 * w + w;
         if (!(series.get(b)![i].c > hi)) continue;
-        const budget = Math.min(cash, equity * SIZE);
+        const budget = Math.min(cash, equity * (variant.size ?? SIZE));
         if (budget < 10) break;
         cash -= budget;
         orders.push({ base: b, entry: hi, stop: hi - 0.25 * w, target: Infinity, until: t + HOUR + ENTRY_WAIT * HOUR, budget, trail: 0.5 * w });
@@ -359,7 +445,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const price = bars[bars.length - 1].c;
       const r = noiseIdea(bars, price);
       if (!r) continue;
-      const budget = Math.min(cash, equity * SIZE);
+      const budget = Math.min(cash, equity * (variant.size ?? SIZE));
       if (budget < 10) break;
       if (short) {
         // Solo cuando ya está en la parte baja del rango: corto con orden limitada al cierre (maker).
