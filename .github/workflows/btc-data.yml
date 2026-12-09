@@ -46,8 +46,8 @@ jobs:
           done
           for z in *.zip; do unzip -oq "$z"; done
           cat BTCUSDT-5m-*.csv | grep -v '^open_time' > ../out/btc_5m.csv
-          cat BTCUSDT-fundingRate-*.csv | grep -v '^calc_time' > ../out/btc_funding.csv
-          cat BTCUSDT-metrics-*.csv | grep -v '^create_time' > ../out/btc_metrics.csv || true
+          (cat BTCUSDT-fundingRate-*.csv 2>/dev/null | grep -v '^calc_time' || true) > ../out/btc_funding.csv
+          (cat BTCUSDT-metrics-*.csv 2>/dev/null | grep -v '^create_time' || true) > ../out/btc_metrics.csv
           wc -l ../out/*.csv
       # Los CSV comprimidos van a una rama aparte («datos-btc»), sin historia, para leerlos con git.
       - name: Subir a la rama datos-btc
