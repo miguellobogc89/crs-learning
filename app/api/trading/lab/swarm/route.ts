@@ -128,7 +128,35 @@ export async function GET(req: Request) {
   const w = (mul: number, hours?: number, linear?: boolean): SwarmVariant["wideStop"] => ({ mul, decay: hours ? { hours, to: 1, linear } : undefined });
   // «regla=atr» (9/12/2026): stop por ATR a 1,5, 2 y 2,5 en ENJAMBRE x3 y en OLEADA (¿mejora sin depender del número?).
   const atrRule = q.get("regla") === "atr";
-  const variants: SwarmVariant[] = atrRule
+  // «regla=defensas» (9/12/2026): (1) usar el barrido de cortos en Bitcoin para salir o no entrar, y (2) cubrir cada
+  // corto con un largo en la moneda más fuerte (o en Bitcoin). La señal se calculó con datos de Binance (interés
+  // abierto y funding) y está guardada en trading_lab_results «btc-barrido-senal».
+  const defRule = q.get("regla") === "defensas";
+  let sqStrong = new Set<number>(), sqSoft = new Set<number>();
+  if (defRule) {
+    const row = await prisma.$queryRaw<{ result: { fuerte: number[]; suave: number[] } }[]>`SELECT result FROM trading_lab_results WHERE name = 'btc-barrido-senal' ORDER BY created_at DESC LIMIT 1`;
+    sqStrong = new Set(row[0]?.result.fuerte ?? []);
+    sqSoft = new Set(row[0]?.result.suave ?? []);
+  }
+  const sq = (mode: "close" | "losers" | "none", blockHours?: number, soft = false) => ({ squeeze: { hours: soft ? sqSoft : sqStrong, mode, blockHours } });
+  const variants: SwarmVariant[] = defRule
+    ? [
+        x3("ENJAMBRE x3 · como ahora"),
+        x3("1 · Barrido: cierra todos los cortos", sq("close")),
+        x3("1 · Barrido: cierra los que no van ganando", sq("losers")),
+        x3("1 · Barrido: sin cortos nuevos 12 h", sq("none", 12)),
+        x3("1 · Barrido: cierra todos + sin nuevos 12 h", sq("close", 12)),
+        x3("1 · Barrido (señal suave): cierra todos", sq("close", undefined, true)),
+        x3("2 · Cobertura en la más fuerte", { hedge: "strongest" }),
+        x3("2 · Cobertura en la más fuerte, mitad de tamaño", { hedge: "strongest", size: 0.05 }),
+        x3("2 · Cobertura con Bitcoin, mitad de tamaño", { hedge: "btc", size: 0.05 }),
+        x3("1+2 · Cobertura (mitad) + barrido cierra todos", { hedge: "strongest", size: 0.05, ...sq("close") }),
+        ol("OLEADA · como ahora"),
+        ol("OLEADA · barrido: cierra todos", sq("close")),
+        ol("OLEADA · barrido: cierra los que no ganan + sin nuevos 12 h", sq("losers", 12)),
+        ol("OLEADA · cobertura en la más fuerte, mitad de tamaño", { hedge: "strongest", size: 0.05 }),
+      ]
+    : atrRule
     ? [
         x3("ENJAMBRE x3 · como ahora"),
         x3("ENJAMBRE x3 · stop a 1,5 ATR", { wideStop: { mul: 1, atr: 1.5 } }),
@@ -326,6 +354,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

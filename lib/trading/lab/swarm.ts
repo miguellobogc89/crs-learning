@@ -95,8 +95,19 @@ export type SwarmVariant = {
    * misma proporción que se ensancha el stop inicial frente a la regla: se arriesgan los mismos euros.
    */
   wideStop?: { mul: number; atr?: number; decay?: { hours: number; to: number; linear?: boolean } };
+  /**
+   * Barrido de cortos en Bitcoin (9/12/2026): horas (inicio de vela, ms) en que se dio la señal (interés abierto
+   * cayendo con funding negativo y precio aguantando), que suele traer un rebote. Se actúa en la vela siguiente:
+   * «close» cierra todos los cortos; «losers» solo los que no van ganando. `blockHours`: sin cortos nuevos ese tiempo.
+   */
+  squeeze?: { hours: Set<number>; mode: "close" | "losers" | "none"; blockHours?: number };
+  /**
+   * Cobertura (9/12/2026): cada corto se abre junto a un largo del mismo tamaño en la moneda más fuerte de las últimas
+   * 24 h («strongest») o en Bitcoin («btc»), y los dos se cierran a la vez. Se gana con la diferencia entre monedas.
+   */
+  hedge?: "strongest" | "btc";
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number; id?: number; hedgeFor?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -183,6 +194,10 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const reStop = new Map<string, { low: number; risk: number; trail: number; until: number }>();
   // Valor de la cartera de la hora anterior (para el tamaño de lo que se añade a mitad de hora).
   let lastEquity = startCash;
+  // Cobertura: cada corto lleva un número; su largo de cobertura se cierra cuando se cierra él.
+  let nextId = 1;
+  const closedIds = new Set<number>();
+  let lastSqueeze = -Infinity;
   let pos: Pos[] = [];
   let orders: Order[] = [];
   const trades: { base: string; pct: number; exit: "objetivo" | "stop" | "tiempo"; at: number; phase: "ataque" | "defensa"; openedAt: number; entry: number; exitPrice: number }[] = [];
@@ -191,7 +206,12 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const daily = new Map<string, { start: number; end: number }>();
   const close = (p: Pos, price: number, fee: number, exit: "objetivo" | "stop" | "tiempo", at: number) => {
     // Corto: se recupera la garantía más (venta − recompra) menos la comisión de recompra.
-    const got = p.short ? Math.max(0, p.cost + p.qty * (p.entry - price) - p.qty * price * fee) : p.qty * price * (1 - fee);
+    const got = p.short
+      ? Math.max(0, p.cost + p.qty * (p.entry - price) - p.qty * price * fee)
+      : p.hedgeFor !== undefined
+        ? Math.max(0, p.cost + p.qty * (price - p.entry) - p.qty * price * fee)
+        : p.qty * price * (1 - fee);
+    if (p.id !== undefined) closedIds.add(p.id);
     cash += got;
     if (crash || rebound) lastExit.set(p.base, at);
     if (variant.reentry && p.short && exit === "stop" && !p.added && p.risk && p.trail && Number.isFinite(p.trail))
@@ -220,11 +240,29 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         groupOut = (btc[gi].c / low24 - 1) * 100 >= variant.groupExitPct;
       }
     }
+    // Barrido de cortos: la señal de la vela anterior (ya cerrada) se aplica a esta.
+    const squeezeNow = !!variant.squeeze?.hours.has(t - HOUR);
+    if (squeezeNow) lastSqueeze = t;
     // 1) Posiciones abiertas con la vela de esta hora.
     const keep: Pos[] = [];
     for (const p of pos) {
       const bar = barAt(p.base, t);
       if (!bar) { keep.push(p); continue; }
+      if (p.hedgeFor !== undefined) {
+        // Largo de cobertura: paga funding si es positivo; se cierra al cerrarse su corto (abajo).
+        const fr = kraken ? funding?.get(p.base)?.get(t) : undefined;
+        if (fr !== undefined) {
+          const f = p.qty * bar.o * fr;
+          cash -= f;
+          fundingTotal -= f;
+        }
+        keep.push(p);
+        continue;
+      }
+      if (p.short && squeezeNow && variant.squeeze!.mode !== "none" && (variant.squeeze!.mode === "close" || bar.o >= p.entry)) {
+        close(p, bar.o, exitFee, "stop", t);
+        continue;
+      }
       if (p.short) {
         // Stop por encima; primero se mira si saltó con el máximo de la vela, luego se baja con el mínimo.
         // Funding de la hora: un corto cobra si la tasa es positiva y paga si es negativa.
@@ -310,7 +348,13 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       else if ((t + HOUR - p.openedAt) / HOUR >= MAX_HOLD) close(p, bar.c, TAKER, "tiempo", t);
       else keep.push(p);
     }
-    pos = keep;
+    // Coberturas cuyo corto se ha cerrado: fuera al cierre de la hora.
+    pos = keep.filter((p) => {
+      if (p.hedgeFor === undefined || !closedIds.has(p.hedgeFor)) return true;
+      const b = barAt(p.base, t);
+      close(p, b?.c ?? p.entry, exitFee, "tiempo", t);
+      return false;
+    });
     // 2) Órdenes que esperan: se llenan si la vela baja a su precio (si también rompe el stop, fallo).
     const waiting: Order[] = [];
     for (const o of orders) {
@@ -355,7 +399,21 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
             else if (bar.h >= p.stop) close(p, p.stop, exitFee, "stop", t);
             else pos.push(p);
           } else if (bar.h >= o.stop) close(p, o.stop, exitFee, "stop", t);
-          else if (variant.stopRule?.partial && p.risk! > 0) {
+          else if (variant.hedge) {
+            // Cobertura: largo del mismo tamaño en la más fuerte (o Bitcoin) al cierre de la hora.
+            p.id = nextId++;
+            pos.push(p);
+            const ch = (b: string) => {
+              const i = idx.get(b)?.get(t);
+              return i === undefined || i < 24 ? -Infinity : series.get(b)![i].c / series.get(b)![i - 24].c - 1;
+            };
+            const pick = variant.hedge === "btc" ? (o.base === "BTC" ? "ETH" : "BTC") : coins.filter((b) => b !== o.base).sort((a, b) => ch(b) - ch(a))[0];
+            const hb = pick ? barAt(pick, t) : null;
+            if (hb && cash >= o.budget) {
+              cash -= o.budget;
+              pos.push({ base: pick!, qty: (o.budget * ol * (1 - exitFee)) / hb.c, entry: hb.c, stop: 0, target: 0, openedAt: t, cost: o.budget, short: false, lev: ol, hedgeFor: p.id });
+            }
+          } else if (variant.stopRule?.partial && p.risk! > 0) {
             // Dos mitades: una con objetivo a atR·R; la otra, con el stop de siempre.
             const half = (target: number): Pos => ({ ...p, qty: p.qty / 2, cost: p.cost / 2, target });
             pos.push(half(p.entry - variant.stopRule.partial.atR * p.risk!), half(0));
@@ -376,7 +434,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     let equity = cash + orders.reduce((s, o) => s + o.budget, 0);
     for (const p of pos) {
       const c = barAt(p.base, t)?.c ?? p.entry;
-      equity += p.short ? Math.max(0, p.cost + p.qty * (p.entry - c)) : p.qty * c;
+      equity += p.short ? Math.max(0, p.cost + p.qty * (p.entry - c)) : p.hedgeFor !== undefined ? Math.max(0, p.cost + p.qty * (c - p.entry)) : p.qty * c;
     }
     lastEquity = equity;
     peak = Math.max(peak, equity);
@@ -448,10 +506,12 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       }
       if (variant.weakest) scanCoins = [...coins].sort((a, b) => change24(a) - change24(b));
     }
+    // Barrido de cortos reciente: sin cortos nuevos durante blockHours.
+    if (variant.squeeze?.blockHours && t - lastSqueeze < variant.squeeze.blockHours * HOUR) continue;
     let openedNow = 0;
     const busy = new Set([...pos.map((p) => p.base), ...orders.map((o) => o.base)]);
     for (const b of scanCoins) {
-      if (pos.length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
+      if (pos.filter((x) => x.hedgeFor === undefined).length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
       // Segunda oportunidad: la moneda que acaba de sacarnos por el stop vuelve a perder su mínimo → otra vez dentro.
