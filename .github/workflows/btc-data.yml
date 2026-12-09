@@ -13,6 +13,8 @@ on:
       days_after:
         description: "Días sueltos del mes siguiente (1..N)"
         default: "8"
+permissions:
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -31,12 +33,12 @@ jobs:
             m=$(date -d "$m-01 +1 month" +%Y-%m)
           done
           next=$(date -d "$last-01 +1 month" +%Y-%m)
-          for d in $(seq -w 1 ${{ inputs.days_after }}); do
+          for d in $(seq -f "%02g" 1 ${{ inputs.days_after }}); do
             curl -fsSLO "$B/spot/daily/klines/BTCUSDT/5m/BTCUSDT-5m-$next-$d.zip" || echo "falta velas $next-$d"
           done
           # Métricas diarias de futuros (interés abierto, ratio largos/cortos), del primer día al último.
           start="${{ inputs.from }}-01"
-          end="$next-${{ inputs.days_after }}"
+          end="$next-$(printf %02d ${{ inputs.days_after }})"
           d="$start"
           while [ "$(date -d "$d" +%s)" -le "$(date -d "$end" +%s)" ]; do
             curl -fsSLO "$B/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-$d.zip" || true
@@ -47,7 +49,10 @@ jobs:
           cat BTCUSDT-fundingRate-*.csv | grep -v '^calc_time' > ../out/btc_funding.csv
           cat BTCUSDT-metrics-*.csv | grep -v '^create_time' > ../out/btc_metrics.csv || true
           wc -l ../out/*.csv
-      - uses: actions/upload-artifact@v4
-        with:
-          name: btc-data
-          path: out/
+      # Los CSV comprimidos van a una rama aparte («datos-btc»), sin historia, para leerlos con git.
+      - name: Subir a la rama datos-btc
+        run: |
+          cd out && gzip -9 *.csv && git init -q && git checkout -q -b datos-btc
+          git config user.name "btc-data" && git config user.email "btc-data@users.noreply.github.com"
+          git add . && git commit -qm "Datos de Bitcoin ${{ inputs.from }} → ${{ inputs.to }} (+${{ inputs.days_after }} días)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-btc
