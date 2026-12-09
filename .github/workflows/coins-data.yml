@@ -1,0 +1,39 @@
+# Descarga bajo demanda de velas de 5 min de varias monedas (archivo público de Binance, ficheros diarios) para
+# análisis. Deja los CSV en la rama «datos-coins».
+name: coins-data
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Monedas separadas por espacio"
+        default: "BTC ETH SOL XRP BNB ADA DOGE AVAX LINK DOT LTC TRX"
+      from:
+        description: "Primer día (AAAA-MM-DD)"
+      to:
+        description: "Último día (AAAA-MM-DD)"
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar
+        run: |
+          mkdir -p out raw && cd raw
+          B=https://data.binance.vision/data/spot/daily/klines
+          for s in ${{ inputs.symbols }}; do
+            d="${{ inputs.from }}"
+            while [ "$(date -d "$d" +%s)" -le "$(date -d "${{ inputs.to }}" +%s)" ]; do
+              curl -fsSLO "$B/${s}USDT/5m/${s}USDT-5m-$d.zip" || echo "falta $s $d"
+              d=$(date -d "$d +1 day" +%Y-%m-%d)
+            done
+            for z in ${s}USDT-5m-*.zip; do unzip -oq "$z"; done
+            (cat ${s}USDT-5m-*.csv 2>/dev/null | grep -v '^open_time' || true) > ../out/${s}.csv
+          done
+          wc -l ../out/*.csv
+      - name: Subir a la rama datos-coins
+        run: |
+          cd out && gzip -9 *.csv && git init -q && git checkout -q -b datos-coins
+          git config user.name "coins-data" && git config user.email "coins-data@users.noreply.github.com"
+          git add . && git commit -qm "Velas 5 min ${{ inputs.from }} → ${{ inputs.to }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-coins
