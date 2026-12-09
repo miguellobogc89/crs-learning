@@ -191,8 +191,6 @@ export async function setMirror(workspaceId: string, input: { agent?: unknown; b
   if (!(budget >= 5 && budget <= maxBudget())) throw new Error(`El presupuesto tiene que estar entre 5 € y ${maxBudget()} €`);
   const mode = String(input.mode ?? "ensayo") as MirrorMode;
   if (!(MODES as readonly string[]).includes(mode)) throw new Error("Modo no válido");
-  // OLEADA abre un segundo corto en la misma moneda: la copia en Kraken (una posición por par) aún no lo sabe llevar.
-  if (mode === "real" && kamikazeByKey(agent)?.pyramid) throw new Error(`${agentName(agent)} está en evaluación: todavía no se puede copiar con dinero real`);
   if (mode === "real") {
     const problem = isShortSwarm(agent) ? await krakenProblem(workspaceId) : realProblem(await realConnection(workspaceId));
     if (problem) throw new Error(problem);

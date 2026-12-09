@@ -119,7 +119,24 @@ export async function GET(req: Request) {
   const x3 = (name: string, o: Partial<SwarmVariant> = {}) => ej(name, { leverage: 3, maxPerHour: 3, ...o });
   // «regla=anadir» (9/12/2026): «añadir a la que funciona» a igualdad de riesgo (menos apalancamiento) y sus ajustes.
   const addRule = q.get("regla") === "anadir";
-  const variants: SwarmVariant[] = addRule
+  // «regla=mas» (9/12/2026): las ideas que quedaban (tamaño según la confianza y segunda oportunidad), sobre OLEADA.
+  const masRule = q.get("regla") === "mas";
+  const ol = (name: string, o: Partial<SwarmVariant> = {}) => x3(name, { leverage: 2, pyramid: { armR: 1 }, ...o });
+  const variants: SwarmVariant[] = masRule
+    ? [
+        x3("ENJAMBRE x3 · como ahora"),
+        ol("OLEADA (x2 + añadir al ganar 1 R)"),
+        ol("OLEADA · tamaño según la confianza (×1,5 / ×0,5)", { confidence: { boost: 1.5, cut: 0.5, btcDropPct: 2 } }),
+        ol("OLEADA · tamaño según la confianza (×2 / ×0,5)", { confidence: { boost: 2, cut: 0.5, btcDropPct: 2 } }),
+        ol("OLEADA · solo más grande con confianza (×1,5)", { confidence: { boost: 1.5, cut: 1, btcDropPct: 2 } }),
+        ol("OLEADA · solo más pequeño sin confianza (×0,5)", { confidence: { boost: 1, cut: 0.5, btcDropPct: 2 } }),
+        ol("OLEADA · segunda oportunidad (6 h)", { reentry: { hours: 6 } }),
+        ol("OLEADA · segunda oportunidad (24 h)", { reentry: { hours: 24 } }),
+        ol("OLEADA · confianza ×1,5/×0,5 + segunda oportunidad 24 h", { confidence: { boost: 1.5, cut: 0.5, btcDropPct: 2 }, reentry: { hours: 24 } }),
+        x3("ENJAMBRE x3 · segunda oportunidad (24 h)", { reentry: { hours: 24 } }),
+        x3("ENJAMBRE x3 · tamaño según la confianza (×1,5 / ×0,5)", { confidence: { boost: 1.5, cut: 0.5, btcDropPct: 2 } }),
+      ]
+    : addRule
     ? [
         x3("x3 · como ahora"),
         x3("x4 · como ahora (más apalancamiento, para comparar)", { leverage: 4 }),
@@ -274,6 +291,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

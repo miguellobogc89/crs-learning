@@ -348,7 +348,7 @@ ALL_KAMIKAZES.push(
   }),
   // OLEADA (9/12/2026): ENJAMBRE que añade a la que funciona, con x2 para no arriesgar más que ENJAMBRE x3.
   // Laboratorio (…/lab/swarm?regla=anadir): último año +53 % y caída máx. −16 % (ENJAMBRE x3: +38 % y −18 %), 10 de 13
-  // meses en positivo (7 de 13); 2022: +86 % y −16 % (+72 % y −17 %). En evaluación, solo virtual.
+  // meses en positivo (7 de 13); 2022: +86 % y −16 % (+72 % y −17 %). 
   crypto({
     key: "oleada",
     name: "OLEADA",
@@ -362,7 +362,7 @@ ALL_KAMIKAZES.push(
     pyramid: { armR: 1 },
     // Hasta 10 cortos más su añadido cada uno.
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE x3. En evaluación, solo virtual.",
+    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE x3.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
