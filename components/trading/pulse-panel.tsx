@@ -334,7 +334,8 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
         )}
       </section>
 
-      {/* Estado del filtro de FARO: lo que hacemos nosotros con todo esto. */}
+      {/* Estado del filtro de FARO: lo que hacemos nosotros con todo esto. Con FARO apagado no se enseña. */}
+      {p.faroOn !== false && (
       <section
         className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm ${p.faro2.paused ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`}
       >
@@ -346,6 +347,7 @@ function Body({ p, chart }: { p: Pulse; chart?: boolean }) {
             : `Publica ideas mientras Bitcoin no caiga más de un ${Math.abs(p.faro2.btc24hLimit)} % en 24 h (es una de las reglas de su filtro). Los agentes solo ven lo que publica.`}
         </span>
       </section>
+      )}
 
       {/* Indicadores */}
       <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 xl:grid-cols-3">

@@ -83,7 +83,8 @@ export async function GET(req: Request, route: RouteContext) {
       return NextResponse.json({ points: await chartBars(symbol, from, Math.min(to, Date.now())).catch(() => []) });
     }
     if (action === "phase") return NextResponse.json(await getMarketPhase());
-    if (action === "pulse") return NextResponse.json(await getPulse());
+    // faroOn: con FARO apagado (Consumo de IA) la pantalla no enseña su estado de «publicando / en pausa».
+    if (action === "pulse") return NextResponse.json({ ...(await getPulse()), faroOn: process.env.TRADING_FARO_ENABLED !== "false" });
     if (action === "summary") return NextResponse.json(await getSummary({ userId: ctx.userId, workspaceId: ctx.workspaceId }));
     if (action === "notifications") return NextResponse.json(await listNotifications());
     if (action === "mine") return NextResponse.json(await myAgents(ctx.workspaceId));

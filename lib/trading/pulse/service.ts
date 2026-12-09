@@ -17,6 +17,8 @@ export type Pulse = {
   dollar: Dollar | null;
   phase: MarketPhase | null;
   faro2: { btc24hLimit: number; paused: boolean };
+  /** Lo añade la ruta: false si FARO está apagado. */
+  faroOn?: boolean;
   reads: Read[];
 };
 
