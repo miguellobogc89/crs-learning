@@ -50,8 +50,16 @@ export type SwarmVariant = {
    * menos apalancamiento; tranquilo → más. «btc»: volatilidad de Bitcoin; «coin»: la de cada moneda.
    */
   dynamicLeverage?: { base: number; min: number; max: number; basis: "btc" | "coin" };
+  /**
+   * Cortos de ENJAMBRE: gestión del stop cuando ya se gana (R = riesgo inicial: distancia de la entrada al stop).
+   *  - «breakeven»: al ganar armR·R, el stop baja a la entrada (con las comisiones cubiertas).
+   *  - «tighten»: al ganar armR·R, el stop pasa a seguir el mínimo a trailR·R (más pegado que a medio rango).
+   *  - «partial»: la mitad se cierra al ganar atR·R; la otra mitad sigue con el stop de siempre.
+   * Se pueden combinar (breakeven + partial).
+   */
+  stopRule?: { breakeven?: { armR: number }; tighten?: { armR: number; trailR: number }; partial?: { atR: number } };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number };
+type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -185,6 +193,13 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         else {
           p.low = Math.min(p.low ?? p.entry, bar.l);
           p.stop = Math.min(p.stop, p.low + p.trail!);
+          // Gestión del stop con ganancia (se aplica desde la vela siguiente: sin mirar dentro de la vela).
+          const sr = variant.stopRule;
+          if (sr && p.risk && p.risk > 0) {
+            const gainR = (p.entry - p.low) / p.risk;
+            if (sr.breakeven && gainR >= sr.breakeven.armR) p.stop = Math.min(p.stop, p.entry * (1 - entryFee - exitFee));
+            if (sr.tighten && gainR >= sr.tighten.armR) p.stop = Math.min(p.stop, p.low + sr.tighten.trailR * p.risk);
+          }
           keep.push(p);
         }
         continue;
@@ -212,9 +227,13 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       if (short) {
         if (bar && bar.h >= o.entry) {
           const ol = o.lev ?? lev;
-          const p: Pos = { base: o.base, qty: (o.budget * ol * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry, lev: ol };
+          const p: Pos = { base: o.base, qty: (o.budget * ol * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry, lev: ol, risk: o.stop - o.entry };
           if (bar.h >= o.stop) close(p, o.stop, exitFee, "stop", t);
-          else pos.push(p);
+          else if (variant.stopRule?.partial && p.risk! > 0) {
+            // Dos mitades: una con objetivo a atR·R; la otra, con el stop de siempre.
+            const half = (target: number): Pos => ({ ...p, qty: p.qty / 2, cost: p.cost / 2, target });
+            pos.push(half(p.entry - variant.stopRule.partial.atR * p.risk!), half(0));
+          } else pos.push(p);
         } else cash += o.budget; // no se llenó en su hora: se cancela
         continue;
       }

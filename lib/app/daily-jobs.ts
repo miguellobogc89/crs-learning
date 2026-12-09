@@ -5,13 +5,16 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 
-type Job = { name: string; path: string; at: string; weekdays?: boolean };
+type Job = { name: string; path: string; at: string; weekdays?: boolean; /** Solo ese día (UTC, AAAA-MM-DD): pruebas puntuales. */ onDay?: string };
 export const DAILY_JOBS: Job[] = [
   { name: "finanzas", path: "/api/finance/cron", at: "05:37" },
   { name: "licitaciones", path: "/api/tenders/cron", at: "06:17" },
   { name: "enjambres-lab", path: "/api/trading/lab/swarm?desde=2026-11-18", at: "06:23" },
   { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
   { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
+  // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.
+  { name: "lab-stops-365", path: "/api/trading/lab/swarm?regla=stops&dias=365", at: "00:00", onDay: "2026-12-09" },
+  { name: "lab-stops-2022", path: "/api/trading/lab/swarm?regla=stops&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 
 let ensured = false;
@@ -24,6 +27,7 @@ async function ensure() {
 function due(job: Job, now: Date) {
   const day = now.getUTCDay();
   if (job.weekdays && (day === 0 || day === 6)) return false;
+  if (job.onDay && now.toISOString().slice(0, 10) !== job.onDay) return false;
   const [h, m] = job.at.split(":").map(Number);
   return now.getUTCHours() * 60 + now.getUTCMinutes() >= h * 60 + m;
 }

@@ -103,7 +103,25 @@ export async function GET(req: Request) {
   const fundingRule = q.get("regla") === "funding";
   // «regla=apalancamiento»: ENJAMBRE con apalancamiento según la volatilidad frente a x5 fijo.
   const levRule = q.get("regla") === "apalancamiento";
-  const variants: SwarmVariant[] = levRule
+  // «regla=stops» (9/12/2026): ENJAMBRE x3 como ahora frente a gestionar el stop cuando ya se gana (R = riesgo
+  // inicial). Para las operaciones que van ganando, se giran y acaban saltando el stop en pérdida.
+  const stopsRule = q.get("regla") === "stops";
+  const e3 = (name: string, stopRule?: SwarmVariant["stopRule"]) => ej(name, { leverage: 3, maxPerHour: 3, stopRule });
+  const variants: SwarmVariant[] = stopsRule
+    ? [
+        e3("x3 · como ahora (stop a medio rango del mínimo)"),
+        e3("Stop a la entrada al ganar 0,5 R", { breakeven: { armR: 0.5 } }),
+        e3("Stop a la entrada al ganar 1 R", { breakeven: { armR: 1 } }),
+        e3("Stop a la entrada al ganar 1,5 R", { breakeven: { armR: 1.5 } }),
+        e3("Stop a la entrada al ganar 2 R", { breakeven: { armR: 2 } }),
+        e3("Al ganar 1 R, stop a 0,5 R del mínimo", { tighten: { armR: 1, trailR: 0.5 } }),
+        e3("Al ganar 2 R, stop a 0,5 R del mínimo", { tighten: { armR: 2, trailR: 0.5 } }),
+        e3("Al ganar 2 R, stop a 1 R del mínimo", { tighten: { armR: 2, trailR: 1 } }),
+        e3("Mitad cerrada al ganar 1 R", { partial: { atR: 1 } }),
+        e3("Mitad cerrada al ganar 2 R", { partial: { atR: 2 } }),
+        e3("Mitad al ganar 1 R + stop a la entrada", { partial: { atR: 1 }, breakeven: { armR: 1 } }),
+      ]
+    : levRule
     ? [
         ej("x5 fijo, máx. 3/h (como ahora)", { maxPerHour: 3 }),
         ej("x2-x5 según volatilidad de BTC (base x4)", { maxPerHour: 3, dynamicLeverage: { base: 4, min: 2, max: 5, basis: "btc" } }),
@@ -196,6 +214,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
