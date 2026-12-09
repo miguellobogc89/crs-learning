@@ -58,6 +58,12 @@ export type SwarmVariant = {
    * Se pueden combinar (breakeven + partial).
    */
   stopRule?: { breakeven?: { armR: number }; tighten?: { armR: number; trailR: number }; partial?: { atR: number } };
+  /**
+   * Cortos de ENJAMBRE «a tiro corto»: stop fijo a stopR·R por encima de la entrada y objetivo fijo a targetR·R por
+   * debajo (R = riesgo de la regla normal), sin stop que baja. Con velas de 1 h no se sabe qué tocó antes si en la
+   * misma hora se tocan los dos: «optimistic» cuenta el objetivo; si no, el stop (lo prudente).
+   */
+  scalp?: { stopR: number; targetR: number; optimistic?: boolean };
 };
 type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
@@ -188,7 +194,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (liq < p.stop && bar.h >= liq) {
           liquidations++;
           close(p, liq, exitFee, "stop", t);
-        } else if (bar.h >= p.stop) close(p, Math.max(p.stop, bar.o), exitFee, "stop", t);
+        } else if (variant.scalp?.optimistic && p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
+        else if (bar.h >= p.stop) close(p, Math.max(p.stop, bar.o), exitFee, "stop", t);
         else if (p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
         else {
           p.low = Math.min(p.low ?? p.entry, bar.l);
@@ -228,7 +235,16 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
         if (bar && bar.h >= o.entry) {
           const ol = o.lev ?? lev;
           const p: Pos = { base: o.base, qty: (o.budget * ol * (1 - entryFee)) / o.entry, entry: o.entry, stop: o.stop, target: 0, openedAt: t, cost: o.budget, short: true, trail: o.target, low: o.entry, lev: ol, risk: o.stop - o.entry };
-          if (bar.h >= o.stop) close(p, o.stop, exitFee, "stop", t);
+          const sc = variant.scalp;
+          if (sc && p.risk! > 0) {
+            // Tiro corto: stop y objetivo fijos, sin stop que baja.
+            p.stop = p.entry + sc.stopR * p.risk!;
+            p.target = p.entry - sc.targetR * p.risk!;
+            p.trail = Infinity;
+            if (sc.optimistic && bar.l <= p.target) close(p, p.target, exitFee, "objetivo", t);
+            else if (bar.h >= p.stop) close(p, p.stop, exitFee, "stop", t);
+            else pos.push(p);
+          } else if (bar.h >= o.stop) close(p, o.stop, exitFee, "stop", t);
           else if (variant.stopRule?.partial && p.risk! > 0) {
             // Dos mitades: una con objetivo a atR·R; la otra, con el stop de siempre.
             const half = (target: number): Pos => ({ ...p, qty: p.qty / 2, cost: p.cost / 2, target });

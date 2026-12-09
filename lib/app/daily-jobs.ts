@@ -15,6 +15,8 @@ export const DAILY_JOBS: Job[] = [
   // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.
   { name: "lab-stops-365", path: "/api/trading/lab/swarm?regla=stops&dias=365", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-stops-2022", path: "/api/trading/lab/swarm?regla=stops&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
+  { name: "lab-tirocorto-365", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365", at: "00:00", onDay: "2026-12-09" },
+  { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 
 let ensured = false;
