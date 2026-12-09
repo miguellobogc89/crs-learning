@@ -9,7 +9,7 @@ import type { getPortfolio } from "@/lib/trading/agents/copy";
 import type { manualView } from "@/lib/trading/manual/service";
 import type { mirrorView } from "@/lib/trading/mirror/service";
 import Link from "next/link";
-import { api, eur, errorText, panel, panelFlush } from "./format";
+import { api, eur, errorText, block as panel, blockFlush as panelFlush } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
 import { ErrorNote, LoadingCard, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";

@@ -93,9 +93,9 @@ export const primary =
 export const card = "rounded-2xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]";
 /** Bloque de pantalla: en el móvil sin tarjeta (el contenido va directo sobre el fondo); desde sm, en tarjeta. */
 const asCard = (c: string) => c.split(" ").map((x) => `sm:${x}`).join(" ");
-export const panel = `min-w-0 ${asCard(card)} sm:px-5 sm:py-4`;
-/** Igual que panel, sin relleno (para cabeceras que ocupan todo el ancho). */
-export const panelFlush = `min-w-0 ${asCard(card)}`;
+export const block = `min-w-0 ${asCard(card)} sm:px-5 sm:py-4`;
+/** Igual que block, sin relleno (para cabeceras que ocupan todo el ancho). */
+export const blockFlush = `min-w-0 ${asCard(card)}`;
 /** Tarjeta con contenido a sangre (tablas, listas con separadores). */
 export const panel = `${card} overflow-hidden`;
 /**

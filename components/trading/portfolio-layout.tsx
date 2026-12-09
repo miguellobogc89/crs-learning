@@ -1,7 +1,7 @@
 import { Segmented, Stat } from "./ui";
 import type { ReactNode } from "react";
 import { RefreshCw, Users } from "lucide-react";
-import { eur, panel, tone } from "./format";
+import { block as panel, eur, tone } from "./format";
 import { EquityChart } from "./equity-chart";
 
 type Period = { key: string; label: string };
