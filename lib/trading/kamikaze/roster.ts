@@ -219,7 +219,8 @@ const crypto = (o: Pick<KamikazeDef, "key" | "name" | "tagline" | "color" | "lab
   rules: RULES,
   ...standard(o.slots ?? 1),
   ...o,
-  settings: { ...SETTINGS, ...(o.settings ?? {}), max_open_positions: o.slots ?? 1 },
+  // Con «añadir a la que funciona», cada hueco puede llevar su añadido: el doble de posiciones abiertas.
+  settings: { ...SETTINGS, ...(o.settings ?? {}), max_open_positions: (o.slots ?? 1) * (o.pyramid ? 2 : 1) },
 });
 ALL_KAMIKAZES.push(
   crypto({
