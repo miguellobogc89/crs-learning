@@ -18,9 +18,21 @@ import { zombies } from "./gmail";
 
 const HISTORY_CYCLES = 12;
 
+/** Los cargos de los comercios de un proyecto entran solos en él (desde que empieza hasta que se cierra). */
+function withProjects<T extends Tx>(txs: T[], projects: ForecastItem[]): T[] {
+  const withMerchants = projects.filter((p) => p.merchantKeys?.length);
+  if (!withMerchants.length) return txs;
+  return txs.map((t) => {
+    if (t.plannedId || t.virtual || t.amount >= 0 || t.kind !== "gasto") return t;
+    const key = merchantKey(t.description, t.counterparty);
+    const p = withMerchants.find((x) => x.merchantKeys!.includes(key) && t.date >= x.startDate && (!x.closedOn || t.date <= x.closedOn));
+    return p ? { ...t, plannedId: p.id, autoPlanned: true } : t;
+  });
+}
+
 /** Contexto común: datos y cálculos base de una persona (una sola lectura de la base de datos). */
 export async function financeContext(userId: string) {
-  const [settings, accounts, txs, budgets, { dismissed, cancelled, skippedOccurrences, recurringOn, recurringOff }, forecastItems] = await Promise.all([
+  const [settings, accounts, loaded, budgets, { dismissed, cancelled, skippedOccurrences, recurringOn, recurringOff }, allItems] = await Promise.all([
     getSettings(userId),
     getAccounts(userId),
     loadTxs(userId).then(withOwed),
@@ -28,6 +40,12 @@ export async function financeContext(userId: string) {
     getDismissed(userId),
     getForecastItems(userId),
   ]);
+  // Proyectos (09/12/2026): van aparte de los previstos (no son dinero que vaya a salir, solo agrupan gastos). Los
+  // cargos de sus comercios entran solos en él desde que empieza hasta que se cierra, salvo los que ya incluiste en
+  // otro sitio; no se guarda en el movimiento, así que quitar el comercio del proyecto los saca.
+  const projects = allItems.filter((i) => i.source === "proyecto");
+  const forecastItems = allItems.filter((i) => i.source !== "proyecto");
+  const txs = withProjects(loaded, projects);
   const today = todayIso();
   // El ciclo empieza el día real en que entra la nómina (o el día fijado, adelantado si es festivo).
   const startDay: CycleRule = { day: settings.cycleStartDay, adjust: true, paydays: paydaysFrom(txs, settings.cycleStartDay) };
@@ -44,7 +62,7 @@ export async function financeContext(userId: string) {
   const savingsGoalCycle = settings.savingsGoal === null ? null : round2(settings.savingsGoal * (settings.savingsFrequency === "semanal" ? 52 / 12 : 1));
   const projection = projectCycle({ txs, today, startDay, liquidity, recurring, savingsGoal: savingsGoalCycle, history: historyWithData });
   const budgetsNow = planBudgetStatus(budgets, txs, current.cycle, today);
-  return { userId, settings, accounts, txs, budgets, budgetsNow, dismissed, cancelled, recurringOn, recurringOff, skippedOccurrences, forecastItems, today, startDay, recurring, history: historyWithData, current, liquidity, projection };
+  return { userId, settings, accounts, txs, budgets, budgetsNow, dismissed, cancelled, recurringOn, recurringOff, skippedOccurrences, forecastItems, projects, today, startDay, recurring, history: historyWithData, current, liquidity, projection };
 }
 export type FinanceContext = Awaited<ReturnType<typeof financeContext>>;
 
@@ -277,7 +295,7 @@ export function cycleSnapshot(ctx: FinanceContext, offset: number) {
 /** Movimientos del periodo guardado (o de todo, si se pide), de las cuentas visibles. Filtra y agrupa la pantalla. */
 export async function listTransactions(userId: string, opts: { all?: boolean } = {}) {
   const ctx = await financeContext(userId);
-  const all = await loadTxs(userId, { includeExcluded: true });
+  const all = withProjects(await loadTxs(userId, { includeExcluded: true }), ctx.projects);
   const view = ctx.settings.view;
   const accounts = ctx.accounts.map((a) => ({ id: a.id, name: a.name, bank: a.bank, last4: a.ibanLast4, included: a.included, hidden: view.hiddenAccounts.includes(a.id) }));
   const accById = new Map(accounts.map((a) => [a.id, a]));
@@ -302,7 +320,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
     const first = merchantOf(t).split(" ")[0] ?? "";
     return first.length >= 4 ? byLabel.get(first) ?? null : null;
   };
-  const plannedTitles = new Map(ctx.forecastItems.map((i) => [i.id, i.title]));
+  const plannedTitles = new Map([...ctx.forecastItems, ...ctx.projects].map((i) => [i.id, i.title]));
   // Devoluciones ligadas a un gasto: en el gasto, lo que te devolvieron; en la devolución, de qué gasto es.
   const label = (t: Tx) => t.alias?.trim() || t.counterparty || t.description;
   const byId = new Map(all.map((t) => [t.id, t]));
@@ -712,6 +730,55 @@ const spendDated = <T extends { date: string; imputedDate?: string | null }>(t: 
 /** Para el dinero de cada mes: una deuda cuenta cuando se pagó (su fecha real); lo demás, como el gasto. */
 const moneyDated = <T extends { date: string; imputedDate?: string | null; imputedDebt?: boolean }>(t: T): T => (t.imputedDebt ? t : spendDated(t));
 
+/**
+ * Proyectos (09/12/2026): gastos de varios meses agrupados (la reforma, montar un negocio). Sus gastos cuentan en su
+ * categoría y en su mes como siempre; aquí solo se juntan: lo de este mes frente al presupuesto mensual, el total, mes
+ * a mes y los comercios cuyos cargos entran solos.
+ */
+function projectsOf(ctx: FinanceContext, current: { start: string; end: string }) {
+  return ctx.projects.map((p) => {
+    const txs = ctx.txs.filter((t) => t.plannedId === p.id && (isPackageCharge(t) || (t.kind === "devolucion" && t.amount > 0)));
+    // Lo que te devolvieron de un gasto concreto resta de él; el resto de devoluciones van como una línea más.
+    const back = new Map<string, number>();
+    for (const t of txs) if (t.refundOf) back.set(t.refundOf, (back.get(t.refundOf) ?? 0) + t.amount);
+    const items = txs.filter((t) => !t.refundOf).map((t0) => {
+      const t = spendDated(t0);
+      return { id: t.id, title: t.alias?.trim() || t.counterparty || t.description, date: t.date, amount: round2(-t.amount - (back.get(t.id) ?? 0)),
+        category: t.category, month: cycleFor(t.date, ctx.startDay).start, merchant: merchantKey(t.description, t.counterparty), auto: !!t.autoPlanned };
+    }).sort((a, b) => b.date.localeCompare(a.date));
+    // Todos los meses desde que empezó (también los que no tuvieron gastos) hasta hoy o hasta que se cerró.
+    const last = p.closedOn && p.closedOn < ctx.today ? p.closedOn : ctx.today;
+    const months = new Map<string, { start: string; end: string; label: string; amount: number; count: number }>();
+    for (let i = 0; i < 60; i++) {
+      const c = cycleFor(last, ctx.startDay, -i);
+      if (c.end < p.startDate) break;
+      months.set(c.start, { start: c.start, end: c.end, label: c.label, amount: 0, count: 0 });
+    }
+    for (const x of items) {
+      const m = months.get(x.month) ?? (() => { const c = cycleFor(x.date, ctx.startDay); const v = { start: c.start, end: c.end, label: c.label, amount: 0, count: 0 }; months.set(c.start, v); return v; })();
+      m.amount = round2(m.amount + x.amount);
+      m.count += 1;
+    }
+    // Comercios: los de sus gastos y los que ya entran solos (aunque aún no tengan cargos).
+    const merchants = new Map<string, { key: string; label: string; count: number; on: boolean }>();
+    for (const k of p.merchantKeys ?? []) merchants.set(k, { key: k, label: k, count: 0, on: true });
+    for (const x of items) {
+      const m = merchants.get(x.merchant) ?? { key: x.merchant, label: x.title, count: 0, on: false };
+      if (m.label === m.key) m.label = x.title;
+      m.count += 1;
+      merchants.set(x.merchant, m);
+    }
+    const thisMonth = round2(items.filter((x) => x.date >= current.start && x.date <= current.end).reduce((t, x) => t + x.amount, 0));
+    return {
+      id: p.id, title: p.title, category: p.category ?? "pr_otro", startDate: p.startDate, closed: !!p.closed, closedOn: p.closedOn ?? null,
+      budget: p.amount > 0 ? p.amount : null, thisMonth, total: round2(items.reduce((t, x) => t + x.amount, 0)),
+      months: [...months.values()].sort((a, b) => b.start.localeCompare(a.start)),
+      merchants: [...merchants.values()].filter((m) => m.key).sort((a, b) => Number(b.on) - Number(a.on) || b.count - a.count),
+      txs: items,
+    };
+  }).sort((a, b) => Number(a.closed) - Number(b.closed) || b.startDate.localeCompare(a.startDate));
+}
+
 export async function planView(userId: string) {
   const ctx = await financeContext(userId);
   // Eventos: gastos incluidos en un previsto tuyo (la comida de empresa, las compras de Navidad). En Inicio no van en
@@ -848,6 +915,7 @@ export async function planView(userId: string) {
     extras: extras.sort((a, b) => b.amount - a.amount),
     planned: plannedOf(ctx.forecastItems, ctx.txs),
     plannedSuggestions: plannedSuggestions(ctx),
+    projects: projectsOf(ctx, current),
     // Eventos: cada previsto con gastos incluidos (aunque ya se haya gastado entero) y sus gastos, para agruparlos en
     // Inicio por mes y abrir su detalle.
     events: ctx.forecastItems.filter((i) => i.source === "previsto" && i.kind === "gasto").flatMap((i) => {

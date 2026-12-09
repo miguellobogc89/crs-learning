@@ -122,6 +122,21 @@ export const FAMILIES: FamilyDef[] = [
     { key: "ev_mudanza", label: "Mudanza", hint: "Cajas, transporte, cosas de la casa nueva." },
     { key: "ev_otro", label: "Otro evento", hint: "Lo que no encaje en lo anterior." },
   ] },
+  // Solo para proyectos (09/12/2026): el tipo de un proyecto (gastos de varios meses hasta que se cierra), para su
+  // icono y su nombre. Como los de eventos, no se usan para clasificar movimientos.
+  { key: "proyectos", label: "Proyectos", color: "indigo", tab: "evento", cats: [
+    { key: "pr_negocio", label: "Negocio o proyecto propio", hint: "Una app, una tienda online, un emprendimiento: hosting, herramientas, IA…" },
+    { key: "pr_reforma", label: "Reforma u obra", hint: "Obras, materiales, profesionales." },
+    { key: "pr_casa", label: "Casa nueva", hint: "Amueblar y equipar una casa." },
+    { key: "pr_formacion", label: "Estudios o formación", hint: "Un máster, unas oposiciones, un curso largo." },
+    { key: "pr_vehiculo", label: "Coche o moto", hint: "Ponerlo a punto, restaurarlo, sacarse el carné." },
+    { key: "pr_bebe", label: "Bebé", hint: "Lo que se gasta en la llegada de un bebé." },
+    { key: "pr_mascota", label: "Mascota", hint: "Una mascota nueva: veterinario, comida, cosas." },
+    { key: "pr_salud", label: "Tratamiento", hint: "Ortodoncia, fisio, un tratamiento largo." },
+    { key: "pr_boda", label: "Preparar una boda", hint: "Los meses de preparativos de tu boda." },
+    { key: "pr_aficion", label: "Reto o afición", hint: "Preparar un maratón, aprender un instrumento…" },
+    { key: "pr_otro", label: "Otro proyecto", hint: "Lo que no encaje en lo anterior." },
+  ] },
   { key: "ingresos", label: "Ingresos", color: "emerald", tab: "ingreso", cats: [
     { key: "nomina", label: "Nómina", hint: "Tu sueldo.", kind: "ingreso" },
     { key: "intereses", label: "Intereses y rendimientos", hint: "Intereses, dividendos…", kind: "ingreso" },
@@ -152,7 +167,12 @@ export const isKind = (v: unknown): v is Kind => typeof v === "string" && (KINDS
 /** Categorías de eventos: solo para los eventos, no para clasificar movimientos. */
 export const isEventCategory = (key: string) => categoryOf(key).family === "eventos";
 export const EVENT_CATEGORIES = CATEGORIES.filter((c) => c.family === "eventos");
-export const SELECTABLE_CATEGORIES = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos")
+/** Tipos de proyecto: solo para los proyectos, no para clasificar movimientos. */
+export const isProjectCategory = (key: string) => BY_KEY.get(key)?.family === "proyectos";
+export const PROJECT_CATEGORIES = CATEGORIES.filter((c) => c.family === "proyectos");
+/** Familias que no clasifican movimientos (las de eventos y proyectos). */
+export const isTagFamily = (family: string) => family === "eventos" || family === "proyectos";
+export const SELECTABLE_CATEGORIES = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && !isTagFamily(c.family))
   .sort((a, b) => a.label.localeCompare(b.label, "es", { sensitivity: "base" }));
 
 /** Categorías de gasto (para presupuestos y devoluciones). */

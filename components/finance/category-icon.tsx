@@ -7,6 +7,7 @@ import {
   Drop, Flame, ForkKnife, GameController, GasPump, Gift, GraduationCap, HandHeart, House, Laptop, LetterCircleP, Lightbulb, Money,
   Moped, PaintBrush, Mountains, Airplane, Cake, Heart, Wine, Diamond, Church, TreeEvergreen, UsersThree, MusicNotes, Balloon, Backpack, Truck, CalendarBlank, PawPrint, Percent, PiggyBank, Pill, Plug, Question, Receipt, Repeat, Scissors, ShieldCheck, ShoppingBag,
   ShoppingCart, Stethoscope, Suitcase, TShirt, Tag, Ticket, Toolbox, TrendUp, Umbrella, Wallet, WifiHigh, Wrench,
+  Rocket, Hammer, Key, Heartbeat, FolderSimple, Trophy,
 } from "@phosphor-icons/react";
 import { categoryHex } from "@/lib/finance/categories";
 
@@ -28,6 +29,8 @@ const ICONS: Record<string, Icon> = {
   ev_escapada: Mountains, ev_viaje: Airplane, ev_cumpleanos: Cake, ev_aniversario: Heart, ev_despedida: Wine, ev_boda: Diamond,
   ev_celebracion: Church, ev_navidad: TreeEvergreen, ev_comida_empresa: Briefcase, ev_cena_amigos: UsersThree, ev_concierto: MusicNotes,
   ev_fiesta: Balloon, ev_vuelta_cole: Backpack, ev_mudanza: Truck, ev_otro: CalendarBlank,
+  pr_negocio: Rocket, pr_reforma: Hammer, pr_casa: Key, pr_formacion: GraduationCap, pr_vehiculo: Car, pr_bebe: Baby, pr_mascota: PawPrint,
+  pr_salud: Heartbeat, pr_boda: Diamond, pr_aficion: Trophy, pr_otro: FolderSimple,
 };
 
 export const categoryIconOf = (key: string): Icon => ICONS[key] ?? Tag;

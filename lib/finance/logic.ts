@@ -26,6 +26,8 @@ export type Tx = {
   pending?: boolean;
   /** «Es parte de un previsto»: el gasto previsto al que se imputa. */
   plannedId?: string | null;
+  /** Incluido solo en un proyecto por su comercio (no guardado en el movimiento). */
+  autoPlanned?: boolean;
   /** Devolución de un gasto concreto (id del gasto). */
   refundOf?: string | null;
   /** «Dividir»: lo que te debe otra persona de este gasto, y quién. */
@@ -766,7 +768,9 @@ export type ForecastFrequency = "puntual" | "semanal" | "mensual" | "trimestral"
 export type ForecastItem = { id: string; title: string; kind: "ingreso" | "gasto"; amount: number; startDate: string; endDate: string | null;
   source: string; sourceKey: string | null; frequency?: ForecastFrequency;
   /** Gasto previsto: su categoría y, si ya llegó el cargo, el movimiento con el que se cumplió. */
-  category?: string | null; matchedTxId?: string | null; closed?: boolean };
+  category?: string | null; matchedTxId?: string | null; closed?: boolean;
+  /** Proyecto: día en que se cerró y comercios cuyos cargos entran solos en él. */
+  closedOn?: string | null; merchantKeys?: string[] };
 
 /** La periodicidad de los planes manuales se codifica en su clave sin modificar el esquema SQL. */
 export function forecastPlanFrequency(sourceKey: string | null): ForecastFrequency {

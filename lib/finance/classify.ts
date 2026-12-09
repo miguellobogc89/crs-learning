@@ -5,7 +5,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { AI_KINDS, CATEGORIES, categoryOf, isCategory, isKind } from "./categories";
+import { AI_KINDS, CATEGORIES, categoryOf, isCategory, isKind, isTagFamily } from "./categories";
 import { addDays, fallbackClass, findTransferPairs, holderTokens, isOwnBankTransfer, isOwnName, keywordClass, matchRule, normalize, rulePattern, todayIso, type Rule, type Tx } from "./logic";
 import { aiAvailable, financeJson } from "./ai";
 import { getAccounts, getMemory, getRules, loadTxs } from "./store";
@@ -155,7 +155,7 @@ async function applyRuleTo(ids: string[], rule: Rule) {
 type AiRow = { i: number; category: string; kind: string; extraordinary: boolean; sure: boolean };
 
 async function aiClassify(batch: Tx[], bankOf: Map<string, string>, memory: string, ownAccounts: string[]) {
-  const categories = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos");
+  const categories = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && !isTagFamily(c.family));
   const lines = batch.map((t, i) => `${i}\t${t.date}\t${t.amount.toFixed(2)}\t${bankOf.get(t.accountId) ?? ""}\t${t.description}${t.counterparty ? ` | ${t.counterparty}` : ""}`);
   const out = await financeJson<{ items: AiRow[] }>({
     tier: "fast",

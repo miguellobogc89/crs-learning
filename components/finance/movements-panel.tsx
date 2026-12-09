@@ -357,7 +357,7 @@ export function MovementsPanel() {
     ...(status !== "all" ? [{ key: "s", label: STATUS_LABEL[status], off: () => setStatus("all") }] : []),
     ...kinds.map((k) => ({ key: `k:${k}`, label: KIND_LABEL[k as Kind] ?? k, off: () => setKinds((x) => x.filter((y) => y !== k)) })),
     ...cats.map((c) => ({ key: `c:${c}`, label: categoryOf(c).label, off: () => setCats((x) => x.filter((y) => y !== c)) })),
-    ...events.map((e) => ({ key: `e:${e}`, label: e === "__any" ? "En un evento" : eventList.find((x) => x.id === e)?.title ?? "Evento", off: () => setEvents((x) => x.filter((y) => y !== e)) })),
+    ...events.map((e) => ({ key: `e:${e}`, label: e === "__any" ? "En un evento o proyecto" : eventList.find((x) => x.id === e)?.title ?? "Evento", off: () => setEvents((x) => x.filter((y) => y !== e)) })),
   ];
 
   const rowCells = (t: Item) => (
@@ -474,8 +474,8 @@ export function MovementsPanel() {
               </button>
             </FilterSection>
             {eventList.length > 0 && (
-              <FilterSection title="Eventos">
-                <Chip on={events.includes("__any")} onClick={() => setEvents((x) => toggleIn(x, "__any"))}>Cualquier evento</Chip>
+              <FilterSection title="Eventos y proyectos">
+                <Chip on={events.includes("__any")} onClick={() => setEvents((x) => toggleIn(x, "__any"))}>Cualquiera</Chip>
                 {eventList.map((e) => <Chip key={e.id} on={events.includes(e.id)} onClick={() => setEvents((x) => toggleIn(x, e.id))}>{e.title}</Chip>)}
               </FilterSection>
             )}

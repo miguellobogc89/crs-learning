@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { applyAiSettings } from "@/lib/ai/usage";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { categoryLabel, isCategory, isEventCategory } from "@/lib/finance/categories";
+import { categoryLabel, isCategory, isEventCategory, isProjectCategory } from "@/lib/finance/categories";
 import { accountsView, budgetView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
 import { payslipsView } from "@/lib/finance/payslips";
 import { syncUser } from "@/lib/finance/sync";
@@ -242,10 +242,10 @@ export async function POST(req: Request, route: RouteContext) {
       return ok({ ok: true });
     }
     if (action === "transaction/planned") {
-      // «Es parte de un previsto»: enlaza (o desenlaza, con null) un cargo con un gasto previsto tuyo.
+      // «Es parte de un previsto»: enlaza (o desenlaza, con null) un cargo con un gasto previsto o un proyecto tuyo.
       const pid = body.plannedId === null || body.plannedId === "" ? null : String(body.plannedId);
       if (pid) {
-        const own = await prisma.finance_forecast_items.findFirst({ where: { id: pid, user_id: uid, source: "previsto" }, select: { id: true } });
+        const own = await prisma.finance_forecast_items.findFirst({ where: { id: pid, user_id: uid, source: { in: ["previsto", "proyecto"] } }, select: { id: true } });
         if (!own) return fail("Previsto no encontrado", 404);
       }
       const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true, kind: true } });
@@ -254,7 +254,7 @@ export async function POST(req: Request, route: RouteContext) {
       let extra: { kind?: string; category?: string; category_source?: string } = {};
       if (pid && Number(tx.amount) > 0 && (tx.kind === "ingreso" || tx.kind === "regalo")) {
         const p = await prisma.finance_forecast_items.findFirst({ where: { id: pid }, select: { category: true } });
-        const cat = p?.category && isCategory(p.category) && !isEventCategory(p.category) ? p.category : "otros_gastos";
+        const cat = p?.category && isCategory(p.category) && !isEventCategory(p.category) && !isProjectCategory(p.category) ? p.category : "otros_gastos";
         extra = { kind: "devolucion", category: cat, category_source: "usuario" };
       }
       await prisma.finance_transactions.update({ where: { id: tx.id }, data: { planned_id: pid, ...extra, updated_at: new Date() } });
@@ -591,6 +591,52 @@ export async function POST(req: Request, route: RouteContext) {
     }
     if (action === "planned/delete") {
       await prisma.finance_forecast_items.deleteMany({ where: { id: str("id"), user_id: uid, source: "previsto" } });
+      return ok({ ok: true });
+    }
+    // Proyectos (09/12/2026): como un evento, pero sin fecha de fin; agrupan gastos de varios meses hasta cerrarlos.
+    // «amount» es el presupuesto al mes (0 = sin presupuesto) y «date», cuándo empieza.
+    if (action === "project" || action === "project/update") {
+      const title = str("title").trim().slice(0, 80);
+      const amount = body.amount === null || body.amount === undefined || body.amount === "" ? 0 : Math.abs(Number(body.amount));
+      const date = str("date");
+      const category = str("category");
+      if (!title) return fail("Ponle un nombre");
+      if (!Number.isFinite(amount)) return fail("Presupuesto no válido");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("Fecha no válida");
+      if (!isProjectCategory(category)) return fail("Elige el tipo de proyecto");
+      const at = new Date(`${date}T00:00:00Z`);
+      const fields = { title, amount: Math.round(amount * 100) / 100, start_date: at, end_date: null, category };
+      if (action === "project") {
+        const created = await prisma.finance_forecast_items.create({ data: { ...fields, user_id: uid, kind: "gasto", source: "proyecto" }, select: { id: true } });
+        return ok(created);
+      }
+      const r = await prisma.finance_forecast_items.updateMany({ where: { id: str("id"), user_id: uid, source: "proyecto" }, data: fields });
+      if (!r.count) return fail("Proyecto no encontrado", 404);
+      return ok({ ok: true });
+    }
+    if (action === "project/close") {
+      // Cerrar (o reabrir): deja de ofrecerse en «Incluir en…» y sus comercios dejan de entrar solos; lo gastado se queda.
+      const r = await prisma.finance_forecast_items.updateMany({ where: { id: str("id"), user_id: uid, source: "proyecto" }, data: { closed_at: body.closed === false ? null : new Date() } });
+      if (!r.count) return fail("Proyecto no encontrado", 404);
+      return ok({ ok: true });
+    }
+    if (action === "project/merchant") {
+      // Que los cargos de un comercio entren solos en el proyecto cada mes (o que dejen de entrar).
+      const p = await prisma.finance_forecast_items.findFirst({ where: { id: str("id"), user_id: uid, source: "proyecto" }, select: { id: true, merchant_keys: true } });
+      if (!p) return fail("Proyecto no encontrado", 404);
+      const key = str("key").trim().slice(0, 120);
+      if (!key) return fail("Comercio no válido");
+      const keys = new Set(p.merchant_keys ?? []);
+      if (body.on === false) keys.delete(key); else keys.add(key);
+      await prisma.finance_forecast_items.update({ where: { id: p.id }, data: { merchant_keys: [...keys] } });
+      return ok({ ok: true });
+    }
+    if (action === "project/delete") {
+      // Borrar un proyecto: sus gastos vuelven a no estar incluidos en nada (siguen en su categoría, como siempre).
+      const p = await prisma.finance_forecast_items.findFirst({ where: { id: str("id"), user_id: uid, source: "proyecto" }, select: { id: true } });
+      if (!p) return fail("Proyecto no encontrado", 404);
+      await prisma.finance_transactions.updateMany({ where: { user_id: uid, planned_id: p.id }, data: { planned_id: null } });
+      await prisma.finance_forecast_items.delete({ where: { id: p.id } });
       return ok({ ok: true });
     }
     if (action === "forecast/item/delete") {

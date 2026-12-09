@@ -31,7 +31,7 @@ const FIELD_LABEL: Record<Field, string> = { category: "categoría", alias: "nom
 const valuesOf = (t: Item): Values => ({ category: t.category, kind: t.kind, extraordinary: t.extraordinary, alias: t.alias ?? null, subcategory: t.subcategory ?? null, note: t.note ?? null });
 
 /** Hoja que sube desde abajo, con el tirador y el gesto de deslizar para cerrar (como el resto de Finanzas). */
-function BottomSheet({ open, onClose, title, subtitle, children, tall = false, autoFocus = false }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; tall?: boolean; autoFocus?: boolean }) {
+export function BottomSheet({ open, onClose, title, subtitle, children, tall = false, autoFocus = false }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; tall?: boolean; autoFocus?: boolean }) {
   const startY = useRef<number | null>(null);
   const inset = useKeyboardInset(open);
   return (
@@ -60,7 +60,7 @@ function BottomSheet({ open, onClose, title, subtitle, children, tall = false, a
 }
 
 /** Texto corto o largo (subcategoría, nota), con sugerencias opcionales. Se guarda al pulsar «Guardar». */
-function TextSheet({ open, onClose, title, initial, placeholder, multiline, suggestions = [], onSave }: {
+export function TextSheet({ open, onClose, title, initial, placeholder, multiline, suggestions = [], onSave }: {
   open: boolean; onClose: () => void; title: string; initial: string; placeholder: string; multiline?: boolean; suggestions?: string[]; onSave: (v: string) => void;
 }) {
   const [value, setValue] = useState(initial);
@@ -138,7 +138,7 @@ const KIND_HINT: Record<Kind, string> = {
   prestamo: "Dinero que te prestan o que devuelves: no es ingreso ni gasto.",
 };
 
-function Row({ onClick, children, chevron = true }: { onClick?: () => void; children: ReactNode; chevron?: boolean }) {
+export function Row({ onClick, children, chevron = true }: { onClick?: () => void; children: ReactNode; chevron?: boolean }) {
   const body = <>{children}{chevron && <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />}</>;
   return (
     <li>
@@ -188,13 +188,16 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   };
   const [err, setErr] = useState<string | null>(null);
   // Préstamos temporales abiertos (lo que debes a cada persona), para reconocer una devolución.
-  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number; closed?: boolean }[] }>("plan").data;
+  const planData = useFinance<{ loans?: { key: string; tokens?: string[]; name: string; owed: number }[]; planned?: { id: string; title: string; amount: number; date: string; category: string; total: number; used: number }[]; events?: { id: string; title: string; date: string; category: string; total: number; used: number; closed?: boolean }[]; projects?: { id: string; title: string; startDate: string; category: string; thisMonth: number; total: number; closed: boolean }[] }>("plan").data;
   const loans = planData?.loans ?? [];
   // Previstos con algo pendiente y eventos ya gastados del todo (la comida de empresa): se puede incluir en cualquiera.
   const previstos = [
     ...(planData?.planned ?? []),
     ...(planData?.events ?? []).filter((e) => !e.closed && !(planData?.planned ?? []).some((p) => p.id === e.id)).map((e) => ({ id: e.id, title: e.title, amount: 0, date: e.date, category: e.category, total: e.total, used: e.used })),
   ];
+  // Proyectos (09/12/2026): los abiertos se ofrecen en «Incluir en…»; el gasto sigue en su categoría y en su mes.
+  const projects = planData?.projects ?? [];
+  const openProjects = projects.filter((x) => !x.closed);
   const [lender, setLender] = useState("");
   const id = item?.id;
 
@@ -383,7 +386,7 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
     try {
       await fapi("transaction/planned", { id: item.id, plannedId: pid });
       refreshFinance();
-      const name = pid ? previstos.find((x) => x.id === pid)?.title ?? "el previsto" : null;
+      const name = pid ? previstos.find((x) => x.id === pid)?.title ?? projects.find((x) => x.id === pid)?.title ?? "el previsto" : null;
       setToast({ text: name ? `Incluido en «${name}»` : "Ya no está incluido en un previsto", undo: () => {
         setLinked(prev);
         void fapi("transaction/planned", { id: item.id, plannedId: prev }).then(refreshFinance).catch((e) => setErr(errorText(e)));
@@ -630,12 +633,16 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
               {spend && item.amount < 0 && (() => {
                 const pid = linked === undefined ? item.plannedId ?? null : linked;
                 const p = pid ? previstos.find((x) => x.id === pid) : null;
+                const pr = pid ? projects.find((x) => x.id === pid) : null;
+                // Incluido solo por su comercio (no guardado): se saca desde el proyecto, quitando el comercio.
+                const auto = !!item.autoPlanned && linked === undefined;
                 return (
                   <Row onClick={() => setSheet("planned")}>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] text-slate-800">{pid ? `Incluido en «${p?.title ?? "un previsto ya cumplido"}»` : "Incluir en…"}</span>
+                      <span className="block text-[15px] text-slate-800">{pid ? `Incluido en «${p?.title ?? pr?.title ?? "un previsto ya cumplido"}»` : "Incluir en…"}</span>
                       <span className="block text-xs text-slate-400">
-                        {item.amount > 0
+                        {pr ? (auto ? "Entra solo por su comercio. Para que no entre, quítalo de «Entran solos» en el proyecto." : "Proyecto: el gasto sigue contando en su categoría y en su mes.")
+                        : item.amount > 0
                           ? (pid ? "Resta de lo gastado en el evento." : "Si te lo devuelven por un evento (tu parte de la cena), resta de lo gastado en él.")
                           : pid ? (p ? `Quedan ${eur(p.amount, 0)} de ${eur(p.total, 0)} previstos` : "Ya se ha gastado todo lo previsto") : "En un gasto que ya tenías previsto (la comida de empresa, las compras de Navidad…): se descuenta de ahí."}
                       </span>
@@ -773,11 +780,12 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
           <PickSheet
             open={sheet === "planned"}
             onClose={() => setSheet(null)}
-            title="¿En qué previsto lo incluyes?"
-            subtitle="Se descuenta de lo previsto. El gasto sigue en su categoría."
+            title="¿Dónde lo incluyes?"
+            subtitle="En un previsto, un evento o un proyecto. El gasto sigue en su categoría."
             current={(linked === undefined ? item.plannedId ?? null : linked) ?? "__none"}
             options={[
               ...previstos.map((x) => ({ key: x.id, label: x.title, hint: `${x.used > 0 ? (x.amount > 0 ? `Quedan ${eur(x.amount, 0)} de ${eur(x.total, 0)}` : `${eur(x.used, 0)} gastados`) : x.total > 0 ? eur(x.total, 0) : "Sin presupuesto"} · ${longDay(x.date)}` })),
+              ...openProjects.map((x) => ({ key: x.id, label: x.title, hint: `Proyecto · ${eur(x.thisMonth, 0)} este mes · ${eur(x.total, 0)} en total` })),
               ...((linked === undefined ? item.plannedId : linked) ? [{ key: "__none", label: "No incluirlo en ninguno" }] : []),
             ]}
             onPick={(k) => void linkPlanned(k === "__none" ? null : k)}

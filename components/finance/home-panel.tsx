@@ -11,6 +11,7 @@ import { CardHeader, ErrorNote, SectionTitle } from "@/components/trading/ui";
 import { SkeletonStats, SkeletonList } from "@/components/trading/skeletons";
 import { fapi, useFinance } from "./api";
 import { LeftToSpend } from "./left-to-spend";
+import { ProjectsSection } from "./projects";
 
 type Overview = Awaited<ReturnType<typeof overview>>;
 
@@ -76,6 +77,9 @@ export function HomePanel() {
       <>
       {/* Te quedan: el aro del ciclo (anterior, este y el próximo) y tus grupos en Comprometido y Gastado. */}
       <LeftToSpend />
+
+      {/* Proyectos: gastos de varios meses agrupados (la reforma, tu negocio). Solo si tienes alguno. */}
+      <ProjectsSection />
 
       {/* Los avisos que piden actuar están en la campana de la cabecera (notifications-bell.tsx). */}
 

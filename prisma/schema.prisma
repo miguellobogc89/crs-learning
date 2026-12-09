@@ -2776,6 +2776,8 @@ model finance_forecast_items {
   matched_tx_id String? @db.Uuid
   /// Evento cerrado (07/12/2026): ya no es previsto ni se ofrece en «Incluir en…».
   closed_at     DateTime? @db.Timestamptz(6)
+  /// Proyecto (09/12/2026): comercios cuyos cargos entran solos en él cada mes.
+  merchant_keys String[] @default([])
   created_at  DateTime @default(now()) @db.Timestamptz(6)
 
   @@unique([user_id, source_key])

@@ -4,7 +4,7 @@
 // una categoría llama a onPick (quien lo usa decide el tipo del movimiento según la categoría).
 import { useMemo, useState } from "react";
 import { Check, MagnifyingGlass } from "@phosphor-icons/react";
-import { CATEGORIES, FAMILIES, type CategoryDef, type FamilyDef, type Kind } from "@/lib/finance/categories";
+import { CATEGORIES, FAMILIES, isTagFamily, type CategoryDef, type FamilyDef, type Kind } from "@/lib/finance/categories";
 import { keywordClass } from "@/lib/finance/logic";
 import { CategoryIcon } from "./category-icon";
 
@@ -15,11 +15,14 @@ const TABS: { key: Tab; label: string }[] = [
 const tabOfKind = (kind: Kind): Tab => (kind === "ingreso" || kind === "regalo" ? "ingreso" : kind === "interna" || kind === "ahorro" ? "no_computable" : "gasto");
 const tabOfCategory = (c: CategoryDef): Tab => FAMILIES.find((f) => f.key === c.family)?.tab ?? "gasto";
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const PICKABLE = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && c.family !== "eventos");
+const PICKABLE = CATEGORIES.filter((c) => c.key !== "sin_clasificar" && !isTagFamily(c.family));
 const EVENTS = CATEGORIES.filter((c) => c.family === "eventos");
+const PROJECTS = CATEGORIES.filter((c) => c.family === "proyectos");
 
-export function CategoryPicker({ current, kind, movement, onPick, events = false }: {
+export function CategoryPicker({ current, kind, movement, onPick, events = false, projects = false }: {
   current: string;
+  /** Para un proyecto: solo los tipos de proyecto (Negocio, Reforma…). */
+  projects?: boolean;
   /** Para un evento: solo las categorías de eventos (Escapada, Cumpleaños…). */
   events?: boolean;
   kind: Kind;
@@ -38,7 +41,7 @@ export function CategoryPicker({ current, kind, movement, onPick, events = false
   }, [movement, current]);
   const query = fold(q.trim());
   const familyLabel = (c: CategoryDef) => FAMILIES.find((f) => f.key === c.family)?.label ?? "";
-  const pool = events ? EVENTS : PICKABLE;
+  const pool = projects ? PROJECTS : events ? EVENTS : PICKABLE;
   const results = query ? pool.filter((c) => fold(`${c.label} ${c.hint} ${familyLabel(c)}`).includes(query)) : null;
 
   const Row = ({ c }: { c: CategoryDef }) => (
@@ -68,7 +71,7 @@ export function CategoryPicker({ current, kind, movement, onPick, events = false
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar categoría" enterKeyHint="search"
             className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-slate-400" />
         </label>
-        {!query && !events && (
+        {!query && !events && !projects && (
           <div className="mt-1 grid grid-cols-3" role="tablist">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
@@ -84,6 +87,8 @@ export function CategoryPicker({ current, kind, movement, onPick, events = false
         {results ? (
           results.length ? <Section title={`${results.length} ${results.length === 1 ? "resultado" : "resultados"}`} items={results} />
             : <p className="px-5 py-8 text-center text-sm text-slate-500">Ninguna categoría con «{q}».</p>
+        ) : projects ? (
+          <Section title="Tipo de proyecto" items={PROJECTS} />
         ) : events ? (
           <Section title="Eventos" items={EVENTS} />
         ) : (
