@@ -1,10 +1,10 @@
 "use client";
-// Mi cartera: tu dinero real. Arriba: saldo, en qué está (disponible, trabajando, en oportunidades, ganado)
-// y su evolución, con «Actualizar». Debajo: tus oportunidades ejecutadas (abiertas e historial juntas, para
-// gestionarlas: seguir si sube, cerrar) y, al lado, tus agentes en pequeño (clic → Gestionar).
+// Mi cartera: tu dinero real. Arriba: saldo, gráfica y cifras (como Inicio). Debajo: la actividad de tus copias
+// y, al lado, tus agentes con la parte de tu saldo que maneja cada uno (solo lectura). Se gestionan en la
+// pantalla «Gestionar agentes», que entra desde la derecha.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, Clock, Crosshair, Flame, Link2, Loader2, Minus, Pause, Play, Plus, Shield, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, Crosshair, Flame, Link2, Loader2, Minus, Pause, Play, Plus, Shield, Trash2, X } from "lucide-react";
 import type { getWallets, myAgents } from "@/lib/trading/wallets";
 import type { mirrorView } from "@/lib/trading/mirror/service";
 import type { manualView } from "@/lib/trading/manual/service";
@@ -65,6 +65,8 @@ export function CarteraPanel() {
   const [error, setError] = useState<string | null>(null);
   const [managing, setManaging] = useState<Row | null>(null);
   const [adding, setAdding] = useState(false);
+  // Pantalla de gestión de agentes (entra desde la derecha).
+  const [manager, setManager] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [chartPeriod, setChartPeriod] = useState<"24h" | "7d">("24h");
@@ -188,34 +190,43 @@ export function CarteraPanel() {
       <PortfolioColumns
         opportunities={<MyOpportunities data={manual} mirrors={mirrors.mirrors} />}
         agents={(
-          <PortfolioAgents count={`${mine.owned.length} de ${mine.max}`}>
-            <ul className="space-y-1">
+          <PortfolioAgents
+            count={`${mine.owned.length} de ${mine.max}`}
+            action={mirrors.canManage ? (
+              <button type="button" onClick={() => setManager(true)} className="rounded-lg px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+                Gestionar
+              </button>
+            ) : undefined}
+          >
+            {/* Solo lectura: qué agentes trabajan y qué parte de tu saldo maneja cada uno. Se gestionan en su pantalla. */}
+            <ul className="space-y-0.5">
               {rows.map((r) => (
-                <AgentRow
-                  key={r.key}
-                  r={r}
-                  onClick={mirrors.canManage ? () => setManaging(r) : undefined}
-                  onRemove={r.mine && !r.mirror && mirrors.canManage ? () => removeAgent(r.key, r.agent?.name ?? r.key) : undefined}
-                  removing={removing === r.key}
-                />
+                <CapitalRow key={r.key} r={r} total={total} />
               ))}
-              {mine.owned.length < mine.max && (
-                <li>
-                  <button
-                    type="button"
-                    disabled={!mirrors.canManage}
-                    onClick={() => setAdding(true)}
-                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-slate-200 px-3 py-2 text-left text-sm text-slate-400 transition-colors enabled:hover:border-blue-300 enabled:hover:bg-blue-50/40 enabled:hover:text-blue-700"
-                  >
-                    <Plus className="h-4 w-4" /> Añadir agente
-                    <span className="ml-auto text-xs">{mine.max - mine.owned.length} libres</span>
-                  </button>
-                </li>
-              )}
             </ul>
-            {!rows.length && <p className="px-1 pt-1 text-xs text-slate-500">Aún sin agentes: mientras los evalúas, ejecuta oportunidades.</p>}
+            {rows.length > 0 && total > 0 && fig.available >= 0.01 && (
+              <p className="flex items-center justify-between px-2 pt-2 text-xs text-slate-500">
+                <span>Sin asignar</span>
+                <span className="tabular-nums">{shareText(fig.available, total)} · {eur(fig.available, 2)}</span>
+              </p>
+            )}
+            {!rows.length && <p className="px-1 pt-1 text-xs text-slate-500">Aún no tienes agentes. Añádelos desde «Gestionar».</p>}
           </PortfolioAgents>
         )}
+      />
+
+      <AgentsManager
+        open={manager}
+        onClose={() => setManager(false)}
+        rows={rows}
+        total={total}
+        available={fig.available}
+        slots={{ used: mine.owned.length, max: mine.max }}
+        canManage={mirrors.canManage}
+        onManage={(r) => setManaging(r)}
+        onAdd={() => setAdding(true)}
+        onRemove={(r) => removeAgent(r.key, r.agent?.name ?? r.key)}
+        removing={removing}
       />
 
       {adding && (
@@ -309,54 +320,157 @@ function VenuesBreakdown({ items: all, total }: { items: Wallets["items"]; total
 }
 
 /** Un agente en pequeño: nombre, qué hace y su resultado con tu dinero. Clic → Gestionar. */
-function AgentRow({ r, onClick, onRemove, removing }: { r: Row; onClick?: () => void; onRemove?: () => void; removing?: boolean }) {
+const shareText = (v: number, total: number) => `${Math.round((v / total) * 100)} %`;
+
+/** Lo que maneja de tu saldo: lo que le diste más lo que lleva ganado o perdido (solo copias con dinero real). */
+function capitalOf(r: Row) {
   const m = money(r.mirror);
+  return m && !m.test ? Math.max(0, m.now) : 0;
+}
+
+/** Fila de Mi cartera (solo lectura): el agente, qué hace y qué parte de tu saldo maneja. Clic → su ficha. */
+function CapitalRow({ r, total }: { r: Row; total: number }) {
   const st = statusOf(r);
+  const m = money(r.mirror);
+  const capital = capitalOf(r);
   return (
-    <li className="group flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50">
-      <button type="button" onClick={onClick} disabled={!onClick} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+    <li>
+      <Link href={`/trading/agentes/${r.key}?from=cartera`} className="flex items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-slate-50">
         <AgentAvatar color={r.agent?.color ?? "slate"} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <b className="truncate text-sm font-semibold text-slate-900">{r.agent?.name ?? r.mirror?.name ?? r.key}</b>
-            {!r.mine && !r.mirror && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">No es tuyo</span>}
-          </span>
+          <b className="block truncate text-sm font-semibold text-slate-900">{r.agent?.name ?? r.mirror?.name ?? r.key}</b>
           <span className="flex items-center gap-1 truncate text-xs text-slate-500">
             <st.icon className="h-3 w-3 shrink-0" /> {st.text}
           </span>
         </span>
-        {m && (
-          <span className={`shrink-0 text-right text-xs font-semibold tabular-nums ${tone(m.result)}`}>
-            {signed(m.result)}
-            {m.test && <span className="block font-normal text-amber-700">prueba</span>}
-          </span>
-        )}
-      </button>
-      {onClick && (
-        <button
-          type="button"
-          onClick={onClick}
-          className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-          title={r.mirror ? "Dinero, apalancamiento, pausar o despedir" : "Darle dinero"}
-        >
-          {r.mirror ? "Gestionar" : "Dar dinero"}
-        </button>
-      )}
-      <Link href={`/trading/agentes/${r.key}?from=cartera`} className="shrink-0 text-xs font-semibold text-blue-700 hover:underline" title="Ver el agente">
-        <ArrowRight className="h-3.5 w-3.5" />
+        <span className="shrink-0 text-right">
+          {m?.test ? (
+            <span className="text-xs font-medium text-amber-700">prueba</span>
+          ) : (
+            <>
+              <b className="block text-sm font-semibold tabular-nums text-slate-900">{total > 0 ? shareText(capital, total) : "—"}</b>
+              <span className="block text-[11px] tabular-nums text-slate-500">{capital > 0 ? eur(capital, 2) : "sin dinero"}</span>
+            </>
+          )}
+        </span>
       </Link>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={removing}
-          title="Quitar agente (deja el hueco libre)"
-          className="hidden shrink-0 rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 group-hover:inline-flex"
-        >
-          {removing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}
-        </button>
-      )}
     </li>
+  );
+}
+
+/**
+ * Gestión de agentes: pantalla que entra desde la derecha (a pantalla completa en el móvil). Tus agentes con lo
+ * que maneja cada uno, para darles o quitarles dinero, añadir hasta el máximo o quitar los que no tienen dinero.
+ */
+function AgentsManager({
+  open, onClose, rows, total, available, slots, canManage, onManage, onAdd, onRemove, removing,
+}: {
+  open: boolean;
+  onClose: () => void;
+  rows: Row[];
+  total: number;
+  available: number;
+  slots: { used: number; max: number };
+  canManage: boolean;
+  onManage: (r: Row) => void;
+  onAdd: () => void;
+  onRemove: (r: Row) => void;
+  removing: string | null;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 z-50 hidden bg-slate-900/20 transition-opacity duration-300 md:block ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Gestionar agentes"
+        aria-hidden={!open}
+        className={`fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white pt-[env(safe-area-inset-top)] transition-[transform,box-shadow] duration-300 ease-out md:max-w-md ${
+          open ? "translate-x-0 shadow-2xl" : "pointer-events-none translate-x-full shadow-none"
+        }`}
+      >
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/70 px-2">
+          <button type="button" onClick={onClose} aria-label="Volver" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100 md:hidden">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h2 className="flex-1 pl-1 text-[17px] font-semibold text-slate-900 md:pl-3">Gestionar agentes</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="hidden h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 md:flex">
+            <X className="h-5 w-5" />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
+          <p className="px-1 text-sm text-slate-600">
+            Puedes tener hasta {slots.max} agentes y repartir tu saldo entre ellos. El % es la parte de tu saldo que maneja cada uno.
+          </p>
+          <ul className="mt-4 divide-y divide-slate-100">
+            {rows.map((r) => {
+              const m = money(r.mirror);
+              const capital = capitalOf(r);
+              const canRemove = r.mine && !r.mirror;
+              return (
+                <li key={r.key} className="flex items-center gap-3 py-3">
+                  <AgentAvatar color={r.agent?.color ?? "slate"} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[15px] font-semibold text-slate-900">{r.agent?.name ?? r.mirror?.name ?? r.key}</b>
+                    <span className="block truncate text-xs tabular-nums text-slate-500">
+                      {m?.test ? "En prueba, sin dinero real" : capital > 0 ? `${total > 0 ? shareText(capital, total) : "—"} · ${eur(capital, 2)}` : "Sin dinero"}
+                      {m && !m.test && Math.abs(m.result) >= 0.005 && <span className={tone(m.result)}> · {signed(m.result)}</span>}
+                    </span>
+                  </span>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => onManage(r)}
+                      className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      {r.mirror ? "Ajustar" : "Dar dinero"}
+                    </button>
+                  )}
+                  {canManage && canRemove && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(r)}
+                      disabled={removing === r.key}
+                      aria-label={`Quitar ${r.agent?.name ?? r.key}`}
+                      title="Quitar agente (deja el hueco libre)"
+                      className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      {removing === r.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {canManage && slots.used < slots.max && (
+            <button
+              type="button"
+              onClick={onAdd}
+              className="mt-3 flex w-full items-center gap-3 rounded-xl border border-dashed border-slate-200 px-3 py-3 text-left text-sm text-slate-500 transition-colors hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-700"
+            >
+              <Plus className="h-4 w-4" /> Añadir agente
+              <span className="ml-auto text-xs">{slots.max - slots.used} {slots.max - slots.used === 1 ? "hueco libre" : "huecos libres"}</span>
+            </button>
+          )}
+          {total > 0 && (
+            <p className="mt-5 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+              <span>Sin asignar</span>
+              <span className="tabular-nums">{shareText(Math.max(0, available), total)} · {eur(Math.max(0, available), 2)}</span>
+            </p>
+          )}
+        </div>
+      </aside>
+    </>
   );
 }
 

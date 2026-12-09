@@ -95,13 +95,16 @@ export function PortfolioColumns({ opportunities, agents }: { opportunities: Rea
   );
 }
 
-export function PortfolioAgents({ count, children }: { count?: string; children: ReactNode }) {
+export function PortfolioAgents({ count, action, children }: { count?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className={`${panel} lg:self-start`}>
-      <h2 className="flex items-center gap-2 px-1 pb-2 text-[15px] font-semibold text-slate-900">
-        <Users className="h-4 w-4 text-slate-500" /> Tus agentes
-        {count && <span className="font-normal text-slate-400">· {count}</span>}
-      </h2>
+      <div className="flex items-center justify-between gap-2 px-1 pb-2">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+          <Users className="h-4 w-4 text-slate-500" /> Tus agentes
+          {count && <span className="font-normal text-slate-400">· {count}</span>}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
