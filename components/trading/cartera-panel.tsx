@@ -132,12 +132,19 @@ export function CarteraPanel() {
   const hasIntraday = recent.length >= 2;
   const graphPoints = hasIntraday ? recent : mine.history;
 
+  // Solo se avisa de la conexión que de verdad usa alguna copia en real: los agentes de cortos van por Kraken y el
+  // resto por el exchange de la cartera. Si no copias a ninguno de esos, el aviso no aplica.
+  const realCopies = mirrors.mirrors.filter((m) => m.active && m.mode === "real");
+  const usesKraken = realCopies.some((m) => mirrors.shortKeys.includes(m.agent));
+  const usesSpot = realCopies.some((m) => !mirrors.shortKeys.includes(m.agent));
+  const copyProblem = (usesKraken && mirrors.kraken.problem) || (usesSpot && mirrors.real.problem) || null;
+
   return (
     <div className="space-y-5">
       {error && <ErrorNote>{error}</ErrorNote>}
-      {mirrors.real.problem && wallets.items.length > 0 && (
+      {copyProblem && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {mirrors.real.problem}.{" "}
+          {copyProblem}.{" "}
           <Link href="/trading/integraciones" className="font-semibold underline">
             Revisar
           </Link>
@@ -616,7 +623,6 @@ function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirr
           ]}
         />
       </div>
-      {data?.problem && <p className="mb-2 px-1 text-xs text-amber-700">{data.problem}.</p>}
       <OperationList
         ops={list}
         className="-mx-1 max-h-[32rem] overflow-auto"
