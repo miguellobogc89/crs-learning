@@ -1,0 +1,53 @@
+# Descarga bajo demanda de datos públicos de Bitcoin para análisis (velas de 5 min, funding y métricas de futuros),
+# del archivo público de Binance (data.binance.vision). Se lanza a mano; deja los CSV como artefacto.
+name: btc-data
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Primer mes (AAAA-MM)"
+        default: "2025-12"
+      to:
+        description: "Último mes completo (AAAA-MM)"
+        default: "2026-11"
+      days_after:
+        description: "Días sueltos del mes siguiente (1..N)"
+        default: "8"
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar
+        run: |
+          set -e
+          mkdir -p out raw && cd raw
+          B=https://data.binance.vision/data
+          m="${{ inputs.from }}"
+          last="${{ inputs.to }}"
+          while :; do
+            curl -fsSLO "$B/spot/monthly/klines/BTCUSDT/5m/BTCUSDT-5m-$m.zip" || echo "falta velas $m"
+            curl -fsSLO "$B/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-$m.zip" || echo "falta funding $m"
+            [ "$m" = "$last" ] && break
+            m=$(date -d "$m-01 +1 month" +%Y-%m)
+          done
+          next=$(date -d "$last-01 +1 month" +%Y-%m)
+          for d in $(seq -w 1 ${{ inputs.days_after }}); do
+            curl -fsSLO "$B/spot/daily/klines/BTCUSDT/5m/BTCUSDT-5m-$next-$d.zip" || echo "falta velas $next-$d"
+          done
+          # Métricas diarias de futuros (interés abierto, ratio largos/cortos), del primer día al último.
+          start="${{ inputs.from }}-01"
+          end="$next-${{ inputs.days_after }}"
+          d="$start"
+          while [ "$(date -d "$d" +%s)" -le "$(date -d "$end" +%s)" ]; do
+            curl -fsSLO "$B/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-$d.zip" || true
+            d=$(date -d "$d +1 day" +%Y-%m-%d)
+          done
+          for z in *.zip; do unzip -oq "$z"; done
+          cat BTCUSDT-5m-*.csv | grep -v '^open_time' > ../out/btc_5m.csv
+          cat BTCUSDT-fundingRate-*.csv | grep -v '^calc_time' > ../out/btc_funding.csv
+          cat BTCUSDT-metrics-*.csv | grep -v '^create_time' > ../out/btc_metrics.csv || true
+          wc -l ../out/*.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-data
+          path: out/
