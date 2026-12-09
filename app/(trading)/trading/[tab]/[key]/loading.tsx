@@ -1,5 +1,5 @@
-import { TradingSkeleton } from "@/components/trading/skeletons";
+import { RouteSkeleton } from "@/components/trading/route-skeleton";
 
 export default function Loading() {
-  return <TradingSkeleton />;
+  return <RouteSkeleton />;
 }

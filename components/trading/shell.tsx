@@ -20,7 +20,7 @@ import { BottomTabs, MobileMenu, PullToRefresh } from "./mobile-nav";
 import { BellButton, NotificationsScreen, useNotifications } from "./notifications";
 
 // Lo que leen Inicio, Mercado, Mi cartera y Agentes (Oportunidades/FARO está oculta: no se precarga).
-const PREFETCH = ["summary", "notifications", "pulse", "portfolio", "agents", "mine", "mirror", "wallets?history=1", "manual"];
+const PREFETCH = ["summary", "notifications", "pulse", "portfolio", "agents", "mine", "mirror", "wallets", "wallets?history=1", "manual", "pnl"];
 import { isFittedTab, isTradingTab, TRADING_TABS } from "./tabs";
 
 /** Lo que una pantalla «hija» (la página de un agente) le dice a la estructura: su título y a dónde volver. */

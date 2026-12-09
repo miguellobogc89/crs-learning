@@ -11,8 +11,9 @@ import type { mirrorView } from "@/lib/trading/mirror/service";
 import Link from "next/link";
 import { api, eur, errorText, block as panel, blockFlush as panelFlush } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
-import { ErrorNote, LoadingCard, ReturnPill, Section, Segmented, Stat } from "./ui";
+import { ErrorNote, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";
+import { Bone, HomeSkeleton } from "./skeletons";
 import { AssetIcon } from "./asset-icon";
 import { EquityChart } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
@@ -87,6 +88,15 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const [mirrors, setMirrors] = useState<Mirrors | null>(null);
   const [wallets, setWallets] = useState<Wallets | null>(null);
   const [pnl, setPnl] = useState<PnlView | null>(null);
+  // Arranque en caliente: lo último leído (precargado al abrir la app) se pinta al momento y se actualiza después.
+  useWarmStart<Virtual>("portfolio", setVirtual);
+  useWarmStart<Manual>("manual", setManual);
+  useWarmStart<Mirrors>("mirror", setMirrors);
+  useWarmStart<Wallets>("wallets", setWallets);
+  useWarmStart<Wallets>("wallets?history=1", setWallets);
+  useWarmStart<PnlView>("pnl", setPnl);
+  // Ya se intentó leer cada modo (aunque fallara): deja de enseñarse el esqueleto.
+  const [fetched, setFetched] = useState<Record<Mode, boolean>>({ real: false, virtual: false });
   const [period, setPeriod] = useState<PeriodKey>("semana");
   const [opsView, setOpsView] = useState<"abiertas" | "recientes">("recientes");
   const load = useCallback(async () => {
@@ -106,7 +116,10 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
     const fetchMode = async () => {
       if (mode === "virtual") {
         const result = await api<Virtual>("portfolio").catch(() => null);
-        if (live) setVirtual(result);
+        if (live) {
+          if (result) setVirtual(result);
+          setFetched((f) => ({ ...f, virtual: true }));
+        }
       } else {
         const [m, r, w, p] = await Promise.all([
           api<Manual>("manual").catch(() => null),
@@ -114,7 +127,14 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
           api<Wallets>("wallets").catch(() => null),
           api<PnlView>("pnl").catch(() => null),
         ]);
-        if (live) { setManual(m); setMirrors(r); setWallets(w); setPnl(p); }
+        if (live) {
+          // Si una lectura falla, se queda lo último que había (mejor eso que un hueco).
+          if (m) setManual(m);
+          if (r) setMirrors(r);
+          if (w) setWallets(w);
+          if (p) setPnl(p);
+          setFetched((f) => ({ ...f, real: true }));
+        }
       }
     };
     void fetchMode();
@@ -155,9 +175,9 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
     .sort((a, b) => a.at.localeCompare(b.at));
   const view =
     mode === "real"
-      ? { ready: !!wallets, total: fig.total, pct: fig.pct, ops: realOps, events: pnl?.events ?? [], open: fig.open, base: pnl?.base ?? 0, since }
+      ? { ready: !!wallets || fetched.real, total: fig.total, pct: fig.pct, ops: realOps, events: pnl?.events ?? [], open: fig.open, base: pnl?.base ?? 0, since }
       : {
-          ready: !!virtual,
+          ready: !!virtual || fetched.virtual,
           total: virtual?.total.equity ?? 0,
           pct: virtual ? virtual.total.returnPct : null,
           ops: virtualOps,
@@ -182,7 +202,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
       <div className="flex flex-wrap items-center justify-between gap-3">{tabs}</div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!data ? (
-        !error && <LoadingCard height="h-96" />
+        !error && <HomeSkeleton />
       ) : (
         <>
           {data.health?.problems ? (
@@ -198,13 +218,21 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
           {/* Sin tarjetas en el móvil (en web, sí): saldo, gráfica y operaciones, iguales en real y en virtual. */}
           <section className={panel}>
             <div className="flex items-end justify-between gap-3">
-              <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{view.ready ? eur(view.total, 2) : "—"}</span>
+              {view.ready ? <span className="text-4xl font-bold tracking-tight tabular-nums text-slate-900">{eur(view.total, 2)}</span> : <Bone className="h-10 w-48" />}
               <span className="mb-1">
                 <Segmented label="Tipo de cartera" value={mode} onChange={setMode} options={[{ value: "real", label: "Real" }, { value: "virtual", label: "Virtual" }]} />
               </span>
             </div>
             {!view.ready ? (
-              <p className="mt-2 text-sm text-slate-500">Cargando…</p>
+              // Misma forma que lo que va a llegar: gráfica, periodo y las dos cifras.
+              <div aria-busy="true">
+                <Bone className="mt-4 h-[170px] w-full !rounded-xl" />
+                <Bone className="mt-3 h-8 w-full !rounded-lg" />
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-2">
+                  <Bone className="h-10" />
+                  <Bone className="h-10" />
+                </div>
+              </div>
             ) : mode === "real" && fig.total <= 0 && !wallets?.items.length ? (
               <p className="mt-2 text-sm text-slate-500">Conecta un exchange en Conexiones para verlo aquí.</p>
             ) : (

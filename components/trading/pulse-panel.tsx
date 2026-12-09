@@ -21,7 +21,8 @@ import {
 } from "@/lib/trading/pulse/logic";
 import { api, errorText, eur, pct } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
-import { ErrorNote, LoadingCard, ReturnPill } from "./ui";
+import { ErrorNote, ReturnPill } from "./ui";
+import { MarketSkeleton } from "./skeletons";
 import { CandleChart } from "./candle-chart";
 
 // ---------------------------------------------------------------------------
@@ -287,7 +288,7 @@ export function PulsePanel({ tabs, chart = false }: { tabs: ReactNode; chart?: b
           </button>
         )}
       </div>
-      {!data ? error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard /> : <Body p={data} chart={chart} />}
+      {!data ? error ? <ErrorNote>{error}</ErrorNote> : <MarketSkeleton chart={chart} /> : <Body p={data} chart={chart} />}
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { Bot, Briefcase, ChevronRight, Flame, History, TrendingUp, ListChecks, L
 import type { accountDetail, PositionView } from "@/lib/trading/accounts";
 import { PATTERN_LIBRARY } from "@/lib/trading/library";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
-import { ErrorNote, LoadingCard } from "./ui";
+import { ErrorNote } from "./ui";
+import { CarteraSkeleton } from "./skeletons";
 import { CopiesPanel } from "./copies-panel";
 import { PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
 import { withLivePoint } from "./equity-chart";
@@ -50,7 +51,7 @@ export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) 
     return error ? (
       <ErrorNote>{error}</ErrorNote>
     ) : (
-      <LoadingCard height="h-40" />
+      <CarteraSkeleton />
     );
 
   const s = data.summary;

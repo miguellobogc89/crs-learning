@@ -10,7 +10,8 @@ import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityChart, withLivePoint } from "./equity-chart";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SpecPills, SpecSheet } from "./agent-spec";
-import { AgentAvatar, card, ErrorNote, LoadingCard, Pill, ReturnPill, Rich } from "./ui";
+import { AgentPageSkeleton } from "./skeletons";
+import { AgentAvatar, card, ErrorNote, Pill, ReturnPill, Rich } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { MirrorModal } from "./mirror-modal";
 import { agentMenu, ChipMode, CopyBadges, CopyModal, Creator, Decision, DotsMenu, runningFor, when, type Agent, type Data } from "./agents-panel";
@@ -117,7 +118,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
   const a = data?.agents.find((x) => x.key === agentKey) ?? null;
   const points = useMemo(() => (a ? withLivePoint(a.equity, a.summary.equity) : []), [a]);
 
-  if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard height="h-96" />;
+  if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <AgentPageSkeleton />;
   if (!a) return <ErrorNote>Este agente no existe o ya no está disponible.</ErrorNote>;
 
   const s = a.summary;

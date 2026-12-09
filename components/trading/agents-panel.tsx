@@ -9,12 +9,13 @@ import type { getPortfolio } from "@/lib/trading/agents/copy";
 import { api, errorText, eur, eur0, field, flat, ghost, int, pct, primary, tone } from "./format";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityCurve, withLivePoint } from "./equity-chart";
-import { AgentAvatar, cap, card, ErrorNote, LoadingCard, Modal, ReturnPill, Rich } from "./ui";
+import { AgentAvatar, cap, card, ErrorNote, Modal, ReturnPill, Rich } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { DataTable, Money, useIsMobile } from "./table";
 import { MirrorModal } from "./mirror-modal";
 import { SpecPills } from "./agent-spec";
 import { AgentSheet } from "./agent-sheet";
+import { AgentsSkeleton } from "./skeletons";
 import { TableToolbar } from "@/components/ui/table-toolbar";
 
 export type Data = Awaited<ReturnType<typeof getAgents>> & { canManage: boolean; canCopy: boolean };
@@ -156,7 +157,7 @@ export function AgentsPanel() {
     }
   };
 
-  if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard />;
+  if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <AgentsSkeleton />;
 
   const openDetail = (key: string) => router.push(`/trading/agentes/${key}`);
 

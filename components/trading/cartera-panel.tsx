@@ -11,7 +11,8 @@ import type { manualView } from "@/lib/trading/manual/service";
 import { api, errorText, eur, field, primary, tone } from "./format";
 import { AssetIcon } from "./asset-icon";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
-import { AgentAvatar, ErrorNote, LoadingCard, Modal, ReturnPill, Segmented, StopTargetBar } from "./ui";
+import { CarteraSkeleton } from "./skeletons";
+import { AgentAvatar, ErrorNote, Modal, ReturnPill, Segmented, StopTargetBar } from "./ui";
 import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
@@ -122,7 +123,7 @@ export function CarteraPanel() {
     return [...own, ...others];
   }, [agents, mirrors, mine]);
 
-  if (!wallets || !mirrors || !agents || !mine) return error ? <ErrorNote>{error}</ErrorNote> : <LoadingCard height="h-96" />;
+  if (!wallets || !mirrors || !agents || !mine) return error ? <ErrorNote>{error}</ErrorNote> : <CarteraSkeleton />;
 
   // Las mismas cifras que Inicio (components/trading/real-figures.ts).
   const fig = realFigures({ wallets, mirrors, manual, pnl });
