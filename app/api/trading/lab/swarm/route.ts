@@ -126,7 +126,20 @@ export async function GET(req: Request) {
   // y stops por ATR; siempre arriesgando los mismos euros que la regla.
   const timeRule = q.get("regla") === "tiempo";
   const w = (mul: number, hours?: number, linear?: boolean): SwarmVariant["wideStop"] => ({ mul, decay: hours ? { hours, to: 1, linear } : undefined });
-  const variants: SwarmVariant[] = timeRule
+  // «regla=atr» (9/12/2026): stop por ATR a 1,5, 2 y 2,5 en ENJAMBRE x3 y en OLEADA (¿mejora sin depender del número?).
+  const atrRule = q.get("regla") === "atr";
+  const variants: SwarmVariant[] = atrRule
+    ? [
+        x3("ENJAMBRE x3 · como ahora"),
+        x3("ENJAMBRE x3 · stop a 1,5 ATR", { wideStop: { mul: 1, atr: 1.5 } }),
+        x3("ENJAMBRE x3 · stop a 2 ATR", { wideStop: { mul: 1, atr: 2 } }),
+        x3("ENJAMBRE x3 · stop a 2,5 ATR", { wideStop: { mul: 1, atr: 2.5 } }),
+        ol("OLEADA · como ahora"),
+        ol("OLEADA · stop a 1,5 ATR", { wideStop: { mul: 1, atr: 1.5 } }),
+        ol("OLEADA · stop a 2 ATR", { wideStop: { mul: 1, atr: 2 } }),
+        ol("OLEADA · stop a 2,5 ATR", { wideStop: { mul: 1, atr: 2.5 } }),
+      ]
+    : timeRule
     ? [
         x3("x3 · como ahora"),
         x3("Stop ×1,5 siempre", { wideStop: w(1.5) }),
@@ -313,6 +326,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
