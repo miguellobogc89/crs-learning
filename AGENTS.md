@@ -46,4 +46,4 @@ Datos de Binance descargados con los workflows `btc-data.yml` y `coins-data.yml`
 - Ver OLEADA en vivo frente a ENJAMBRE x3.
 - Comprobar si las demás monedas suben con retraso respecto a Bitcoin tras el barrido de cortos.
 - Probar ENJAMBRE y OLEADA en S&P 500, Nasdaq, oro y euro-dólar (Kraken tiene perpetuos de índices, acciones tokenizadas y divisas para la UE).
-- Móvil: a veces se abre la ficha de un agente al entrar en Agentes sin tocar nada.
+- Mejorar las pantallas de error de las conexiones (p. ej. la ficha de Kraken Futures): hoy repite el mismo mensaje técnico en cada bloque («Kraken Futures devolvió una respuesta ilegible.», de lib/brokers/adapters/kraken/api.ts) y deja las cifras en «…». Debería mostrar un solo aviso claro (qué pasa, si es de Kraken o nuestro, que el dinero y los stops siguen en Kraken), lo último leído con su hora y un botón de reintentar.
