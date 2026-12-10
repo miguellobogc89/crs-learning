@@ -40,6 +40,9 @@ export const DAILY_JOBS: Job[] = [
   { name: "lab-regimen-2022", path: "/api/trading/lab/swarm?regla=regimen&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-recompra-365", path: "/api/trading/lab/swarm?regla=recompra&dias=365", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-recompra-2022", path: "/api/trading/lab/swarm?regla=recompra&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
+  // Prueba puntual (10/12/2026): ENJAMBRE x3 buscando entradas cada 60, 30, 15 o 5 min (velas de 5 min).
+  { name: "lab-5min-365", path: "/api/trading/lab/swarm5m?dias=365", at: "00:00", onDay: "2026-12-10" },
+  { name: "lab-5min-2022", path: "/api/trading/lab/swarm5m?dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 
