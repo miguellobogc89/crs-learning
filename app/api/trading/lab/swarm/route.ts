@@ -63,7 +63,9 @@ export async function GET(req: Request) {
   const rebotes = q.get("regla") === "rebotes";
   // «regla=mercados» (10/12/2026): cada agente en cada tipo de mercado; necesita 8 días antes para clasificar el primero.
   const marketsRule = q.get("regla") === "mercados";
-  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
+  // «regla=detectores» (10/12/2026): reglas que, mirando solo el pasado, deciden cada día si se permiten cortos.
+  const detRule = q.get("regla") === "detectores";
+  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : detRule ? 32 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < bases.length; i += 8) {
@@ -452,16 +454,9 @@ export async function GET(req: Request) {
   const fromDay = new Date(from).toISOString().slice(0, 10);
   const phases = detector ? rules.map((rule) => ({ rule, map: phaseDays(daily, rule) })) : [];
   const detectorDays = phases.map(({ rule, map }) => ({ rule, defenseDays: [...map.entries()].filter(([d, on]) => d >= fromDay && on === false).length }));
-  const sims = detector
-    ? phases.flatMap(({ rule, map }) => [
-        simulateSwarm(series, btc, { ...ej(`Detector «${rule}» · ENJAMBRE 5x máx. 3/h`, { maxPerHour: 3 }), key: `det-${rule}` }, from, 1000, map, funding),
-        simulateSwarm(series, btc, { key: `reb-${rule}`, name: `Detector «${rule}» · REBOTE 1x`, side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, split: true }, from, 1000, map, funding),
-      ])
-    : variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
-  // Tipo de mercado de cada día (mirando lo que pasó de verdad: índice de las monedas a partes iguales, del día −7 al
-  // +7): caída fuerte ≤ −15 %, caída ≤ −5 %, lateral, subida ≥ +5 %, subida fuerte ≥ +15 %. Y cómo le fue a cada agente.
-  let markets: unknown = null;
-  if (marketsRule) {
+  // Índice de las monedas a partes iguales (nivel a la apertura de cada día UTC) y tipo de mercado de cada día mirando
+  // lo que pasó de verdad (del día −7 al +7): caída fuerte ≤ −15 %, caída ≤ −5 %, lateral, subida ≥ +5 %, subida fuerte ≥ +15 %.
+  const marketIndex = () => {
     const DAY = 24 * HOUR;
     const dayIdx = new Map<number, number[]>();
     for (const bars of series.values()) {
@@ -487,6 +482,80 @@ export async function GET(req: Request) {
       const r = (b / a - 1) * 100;
       label.set(new Date(d).toISOString().slice(0, 10), r <= -15 ? "caída fuerte" : r <= -5 ? "caída" : r < 5 ? "lateral" : r < 15 ? "subida" : "subida fuerte");
     }
+    return { DAY, dayList, idxv, label };
+  };
+  // Detectores: true = «ataque» (no se abren cortos), false = «defensa» (se permiten). Con datos hasta la apertura del día.
+  const detMaps: { name: string; map: Map<string, boolean> }[] = [];
+  let detStats: unknown = null;
+  if (detRule) {
+    const { DAY, dayList, idxv, label } = marketIndex();
+    const key = (d: number) => new Date(d).toISOString().slice(0, 10);
+    const ret = (d: number, n: number) => {
+      const a = idxv.get(d - n * DAY), b = idxv.get(d);
+      return a && b ? b / a - 1 : null;
+    };
+    const ma = (d: number, n: number) => {
+      let s = 0;
+      for (let i = 1; i <= n; i++) {
+        const v = idxv.get(d - i * DAY);
+        if (!v) return null;
+        s += v;
+      }
+      return s / n;
+    };
+    const mk = (name: string, allow: (d: number) => boolean | null) => {
+      const map = new Map<string, boolean>();
+      for (const d of dayList) {
+        const a = allow(d);
+        if (a !== null) map.set(key(d), !a);
+      }
+      detMaps.push({ name, map });
+    };
+    mk("A · índice cae en 7 días", (d) => { const r = ret(d, 7); return r === null ? null : r < 0; });
+    mk("B · índice cae en 3 días", (d) => { const r = ret(d, 3); return r === null ? null : r < 0; });
+    mk("C · índice bajo su media de 20 días", (d) => { const m = ma(d, 20); return m === null ? null : idxv.get(d)! < m; });
+    mk("D · índice bajo su media de 10 días", (d) => { const m = ma(d, 10); return m === null ? null : idxv.get(d)! < m; });
+    mk("E · no ha subido más de un 5 % en 7 días", (d) => { const r = ret(d, 7); return r === null ? null : r < 0.05; });
+    mk("F · ayer no subió más de un 2 %", (d) => { const r = ret(d, 1); return r === null ? null : r < 0.02; });
+    mk("G · bajo su media de 20 días y cae en 3", (d) => { const m = ma(d, 20), r = ret(d, 3); return m === null || r === null ? null : idxv.get(d)! < m && r < 0; });
+    mk("H · bajo su media de 20 días y ayer no subió un 2 %", (d) => { const m = ma(d, 20), r = ret(d, 1); return m === null || r === null ? null : idxv.get(d)! < m && r < 0.02; });
+    mk("Perfecto (a toro pasado): no hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l !== "subida" && l !== "subida fuerte"; });
+    const fromDay = key(from);
+    detStats = detMaps.map(({ name, map }) => {
+      const inWin = [...map.entries()].filter(([d]) => d >= fromDay);
+      const rising = inWin.filter(([d]) => /subida/.test(label.get(d) ?? ""));
+      const falling = inWin.filter(([d]) => /caída/.test(label.get(d) ?? ""));
+      return {
+        name,
+        allowedPct: Math.round((inWin.filter(([, on]) => !on).length / Math.max(1, inWin.length)) * 100),
+        // Acierto: días de subida en que NO deja abrir cortos y días de caída en que SÍ deja.
+        blocksRisingPct: Math.round((rising.filter(([, on]) => on).length / Math.max(1, rising.length)) * 100),
+        allowsFallingPct: Math.round((falling.filter(([, on]) => !on).length / Math.max(1, falling.length)) * 100),
+      };
+    });
+  }
+  const sims = detRule
+    ? [
+        simulateSwarm(series, btc, all(x3("ENJAMBRE x3 sin freno", { slippage: RS })), from, 1000, attack, funding),
+        simulateSwarm(series, btc, x3("ENJAMBRE x3 con el freno actual", { slippage: RS }), from, 1000, attack, funding),
+        simulateSwarm(series, btc, all(x3("Stop ×2 sin freno", { slippage: RS, wideStop: { mul: 2 } })), from, 1000, attack, funding),
+        simulateSwarm(series, btc, x3("Stop ×2 con el freno actual", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, attack, funding),
+        ...detMaps.flatMap(({ name, map }) => [
+          simulateSwarm(series, btc, x3(`ENJAMBRE x3 · ${name}`, { slippage: RS }), from, 1000, map, funding),
+          simulateSwarm(series, btc, x3(`Stop ×2 · ${name}`, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, funding),
+        ]),
+      ]
+    : detector
+    ? phases.flatMap(({ rule, map }) => [
+        simulateSwarm(series, btc, { ...ej(`Detector «${rule}» · ENJAMBRE 5x máx. 3/h`, { maxPerHour: 3 }), key: `det-${rule}` }, from, 1000, map, funding),
+        simulateSwarm(series, btc, { key: `reb-${rule}`, name: `Detector «${rule}» · REBOTE 1x`, side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, split: true }, from, 1000, map, funding),
+      ])
+    : variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
+  // Tipo de mercado de cada día (mirando lo que pasó de verdad: índice de las monedas a partes iguales, del día −7 al
+  // +7): caída fuerte ≤ −15 %, caída ≤ −5 %, lateral, subida ≥ +5 %, subida fuerte ≥ +15 %. Y cómo le fue a cada agente.
+  let markets: unknown = null;
+  if (marketsRule) {
+    const { label } = marketIndex();
     const KINDS = ["caída fuerte", "caída", "lateral", "subida", "subida fuerte"];
     const fromDay = new Date(from).toISOString().slice(0, 10);
     const inWin = [...label.entries()].filter(([d]) => d >= fromDay);
@@ -527,9 +596,10 @@ export async function GET(req: Request) {
     noFunding,
     attackDaysPct: window.length ? Math.round((window.filter(([, on]) => on).length / window.length) * 100) : null,
     ...(markets ? { markets } : {}),
+    ...(detStats ? { detectors: detStats } : {}),
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
