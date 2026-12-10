@@ -171,7 +171,24 @@ export async function GET(req: Request) {
     x3(`${label} · prudente`, { slippage: RS, takeProfit: tp, ...extra }),
     x3(`${label} · optimista`, { slippage: RS, takeProfit: { ...tp, optimistic: true }, ...extra }),
   ];
-  const variants: SwarmVariant[] = collectRule
+  // «regla=parte» (10/12/2026): recoger solo una parte con orden límite y dejar correr el resto.
+  const partRule = q.get("regla") === "parte";
+  const variants: SwarmVariant[] = partRule
+    ? [
+        x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
+        x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
+        x3("Mitad a 0,5R, resto igual", { slippage: RS, partialTp: { atR: 0.5, frac: 0.5 } }),
+        x3("Mitad a 0,5R, resto a la entrada", { slippage: RS, partialTp: { atR: 0.5, frac: 0.5, beAfter: true } }),
+        x3("Mitad a 1R, resto igual", { slippage: RS, partialTp: { atR: 1, frac: 0.5 } }),
+        x3("Mitad a 1R, resto a la entrada", { slippage: RS, partialTp: { atR: 1, frac: 0.5, beAfter: true } }),
+        x3("Un tercio a 0,5R, resto igual", { slippage: RS, partialTp: { atR: 0.5, frac: 1 / 3 } }),
+        x3("Stop ×2 + mitad a 0,5R, resto igual", { slippage: RS, wideStop: { mul: 2 }, partialTp: { atR: 0.5, frac: 0.5 } }),
+        x3("Stop ×2 + mitad a 0,5R, resto a la entrada", { slippage: RS, wideStop: { mul: 2 }, partialTp: { atR: 0.5, frac: 0.5, beAfter: true } }),
+        x3("Stop ×2 + mitad a 1R, resto igual", { slippage: RS, wideStop: { mul: 2 }, partialTp: { atR: 1, frac: 0.5 } }),
+        x3("Stop ×2 + mitad a 1R, resto a la entrada", { slippage: RS, wideStop: { mul: 2 }, partialTp: { atR: 1, frac: 0.5, beAfter: true } }),
+        x3("Stop ×2 + un tercio a 1R, resto igual", { slippage: RS, wideStop: { mul: 2 }, partialTp: { atR: 1, frac: 1 / 3 } }),
+      ]
+    : collectRule
     ? [
         x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
         x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
@@ -446,6 +463,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

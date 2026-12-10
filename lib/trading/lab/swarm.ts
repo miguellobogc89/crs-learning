@@ -73,6 +73,12 @@ export type SwarmVariant = {
   takeProfit?: { atR?: number; pct?: number; optimistic?: boolean };
   /** Cierre por tiempo (10/12/2026): si a las N horas no ha llegado a ir needR·R a favor, cierra a mercado. */
   timeExit?: { hours: number; needR: number };
+  /**
+   * Recoger una parte (10/12/2026): al abrir, una fracción «frac» del corto lleva orden límite de recompra a atR·R
+   * (maker, sin deslizamiento); el resto sigue con su stop de siempre. «beAfter»: cuando se recoge esa parte, el stop
+   * del resto pasa a la entrada.
+   */
+  partialTp?: { atR: number; frac: number; beAfter?: boolean };
   // --- Ideas del 9/12/2026 para sacar más de las caídas buenas y entrar menos en las falsas (cortos de ENJAMBRE) ---
   /** Añadir a la que funciona: al ganar armR·R abre otro corto igual en la misma moneda y el stop de los dos pasa a
    * la entrada del primero (el riesgo total no crece). Una sola vez por operación. */
@@ -130,7 +136,7 @@ export type SwarmVariant = {
    */
   scoreGate?: { scores: Map<string, number>; max: number };
 };
-type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number; id?: number; hedgeFor?: number };
+type Pos = { tpAt?: number; buddy?: Pos; base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number; id?: number; hedgeFor?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
 
 /** Desviación típica de las rentabilidades horarias (log) de las n velas que acaban en i. */
@@ -232,6 +238,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const TP_FEE = 0.0002;
   const tpLevel = (p: Pos) => {
     const tp = variant.takeProfit;
+    if (p.tpAt !== undefined) return p.tpAt;
     if (!tp || !p.short || p.hedgeFor !== undefined) return 0;
     if (tp.atR && p.risk && p.risk > 0) return p.entry - tp.atR * p.risk;
     return tp.pct ? p.entry * (1 - tp.pct / 100) : 0;
@@ -241,6 +248,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     return lvl > 0 && bar.l <= lvl * (1 - 0.0005);
   };
   const close = (p: Pos, price: number, fee: number, exit: "objetivo" | "stop" | "tiempo", at: number) => {
+    if (exit === "objetivo" && p.buddy && variant.partialTp?.beAfter)
+      p.buddy.stop = Math.min(p.buddy.stop, p.buddy.entry * (1 - entryFee - exitFee));
     // Deslizamiento en las salidas por stop de los cortos (recompra más cara).
     if (p.short && exit === "stop" && slip > 0) price *= 1 + slip;
     // Corto: se recupera la garantía más (venta − recompra) menos la comisión de recompra.
@@ -289,6 +298,16 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     // 1) Posiciones abiertas con la vela de esta hora.
     const keep: Pos[] = [];
     for (const p of pos) {
+      const pt = variant.partialTp;
+      if (pt && p.short && !p.added && p.hedgeFor === undefined && p.tpAt === undefined && p.risk && p.risk > 0) {
+        // Se parte en dos al empezar a vigilarlo: la parte que recoge va al final de la lista y se mira en esta hora.
+        const part: Pos = { ...p, qty: p.qty * pt.frac, cost: p.cost * pt.frac, tpAt: p.entry - pt.atR * p.risk };
+        p.qty *= 1 - pt.frac;
+        p.cost *= 1 - pt.frac;
+        p.tpAt = 0;
+        part.buddy = p;
+        pos.push(part);
+      }
       const bar = barAt(p.base, t);
       if (!bar) { keep.push(p); continue; }
       if (p.hedgeFor !== undefined) {
@@ -322,7 +341,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
           liquidations++;
           close(p, liq, exitFee, "stop", t);
         } else if (variant.scalp?.optimistic && p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
-        else if (tpHit(p, bar) && variant.takeProfit!.optimistic) close(p, Math.min(tpLevel(p), bar.o), TP_FEE, "objetivo", t);
+        else if (tpHit(p, bar) && variant.takeProfit?.optimistic) close(p, Math.min(tpLevel(p), bar.o), TP_FEE, "objetivo", t);
         else if (bar.h >= p.stop) close(p, Math.max(p.stop, bar.o), exitFee, "stop", t);
         else if (p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
         else if (tpHit(p, bar)) close(p, Math.min(tpLevel(p), bar.o), TP_FEE, "objetivo", t);
