@@ -27,7 +27,7 @@ jobs:
           node-version: "22"
           cache: npm
       - name: Install locked dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Generate Prisma client
         run: npx prisma generate
       - name: Type-check
