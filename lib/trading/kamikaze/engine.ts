@@ -440,13 +440,15 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     if (!r || r.entry < px) continue; // no está en la parte baja de un rango
     const w = (r.target - r.invalidation) / 1.1;
     const lo = r.invalidation + 0.3 * w;
-    const stop = lo + 0.5 * w;
+    // «stop ×N»: el stop y su distancia al bajar, N veces más lejos; el tamaño, N veces menor (mismos euros en riesgo).
+    const mul = def.stopMul && def.stopMul > 0 ? def.stopMul : 1;
+    const stop = px + mul * (lo + 0.5 * w - px);
     const st = await accountState(WS, def.key);
     const budget = Math.min(st.summary.available, st.summary.equity * ((def.sizeOfEquityPct ?? 10) / 100));
     if (budget < 10) break;
     const symbol = `${t.base}-EUR`;
     // Con apalancamiento, el corto es `leverage` veces el margen (el 10 % de su dinero).
-    const quantity = allInQuantity(budget * (def.leverage ?? 1), px, costOf(st.account));
+    const quantity = allInQuantity(budget * (def.leverage ?? 1), px, costOf(st.account)) / mul;
     const inst = await prisma.market_instruments.findUnique({ where: { symbol }, select: { id: true } });
     if (inst) await setLive(inst.id, px);
     try {
@@ -464,7 +466,8 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
           notes: `${def.name}: ${t.base} pierde el suelo de su rango de 24 h (${r.width.toFixed(1).replace(".", ",")} %) con el mercado en defensa. Corto${(def.leverage ?? 1) > 1 ? ` x${def.leverage}` : ""} con stop a mitad del rango que baja detrás del precio.`,
           source: "agente",
           // Distancia del stop que baja detrás del precio: medio rango (la lee la vigilancia).
-          signalKey: `enjambre:${t.base}:${(0.5 * w).toPrecision(6)}:${Date.now()}`,
+          // Con «stop ×N» la familia es otra: el stop real de la copia de ENJAMBRE x3 no debe cerrar estos cortos.
+          signalKey: `${mul > 1 ? "enjambre-ancho" : "enjambre"}:${t.base}:${(0.5 * w * mul).toPrecision(6)}:${Date.now()}`,
           features: {
             engine: def.engine,
             leverage: def.leverage ?? 1,
@@ -477,6 +480,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
             coinFromLow24hPct: t.low24h > 0 ? (px / t.low24h - 1) * 100 : null,
             coinFromHigh24hPct: t.high24h > 0 ? (px / t.high24h - 1) * 100 : null,
             batchIndex: entered.length,
+            ...(mul > 1 ? { stopMul: mul } : {}),
           },
         },
         def.key,

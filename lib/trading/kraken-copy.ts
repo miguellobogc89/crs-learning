@@ -174,28 +174,60 @@ const toTick = (price: number, tick: number | null) => {
   return Number((Math.round(price / tick) * tick).toFixed(decimals));
 };
 
+/** Marca en la nota de la copia: su stop en Kraken ya salta con el precio de marca (10/12/2026). */
+const MARK_NOTE = "stop con precio de marca";
+
 /**
- * El stop del corto vive en Kraken: una orden stop de compra, solo para reducir, que salta con el último precio
- * negociado y se ejecuta a mercado. Así, si el precio pega un tirón entre revisiones, Kraken cierra en el stop y no
- * cinco minutos después. Cuando el agente mueve su stop (lo va persiguiendo), se cancela la orden y se pone la nueva.
+ * El stop del corto vive en Kraken: una orden stop de compra, solo para reducir, que se ejecuta a mercado. Salta con
+ * el precio de marca (desde el 10/12/2026; antes, con el último precio negociado): así un pico suelto en el libro del
+ * perpetuo no lo dispara. Si el precio pega un tirón entre revisiones, Kraken cierra en el stop y no cinco minutos
+ * después. Cuando el agente mueve su stop (lo va persiguiendo), o el stop aún salta con el último precio, se pone el
+ * nuevo y después se quita el viejo: el corto nunca se queda sin stop. Si Kraken no admite los dos a la vez, se
+ * hace como antes (quitar y poner).
  */
 async function syncStop(s: BrokerSession, l: trading_mirror_legs, stopEur: number | null | undefined, inst: Instrument | undefined, rate: number | null): Promise<string | null> {
   if (!stopEur || !(stopEur > 0) || !rate || !l.pair || !(l.quantity && l.quantity > 0)) return null;
   const stopUsd = toTick(stopEur * rate, inst?.tick ?? null);
   const step = inst?.tick ?? stopUsd * 1e-5;
-  if (l.stop_order_id && l.stop_price && Math.abs(l.stop_price - stopUsd) < step / 2) return null;
-  if (l.stop_order_id) {
+  const marked = (l.note ?? "").includes(MARK_NOTE);
+  if (l.stop_order_id && l.stop_price && Math.abs(l.stop_price - stopUsd) < step / 2 && marked) return null;
+  const place = () => kraken.placeOrder(s, { symbol: l.pair!, side: "buy", type: "stp", size: l.quantity!, stopPrice: stopUsd, reduceOnly: true, triggerSignal: "mark" });
+  const baseNote = (l.note ?? "").startsWith("Sin stop en Kraken") ? `Corto${(l.leverage ?? 1) > 1 ? ` x${l.leverage}` : ""} en Kraken` : (l.note ?? "").replace(` · ${MARK_NOTE}`, "");
+  const saved = (id: string) =>
+    prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { stop_order_id: id, stop_price: stopUsd, note: `${baseNote} · ${MARK_NOTE}`, updated_at: new Date() } });
+  const old = l.stop_order_id;
+  // 1) Primero el nuevo y luego se quita el viejo: sin ningún momento sin stop.
+  let fresh: string | null = null;
+  try {
+    fresh = await place();
+  } catch {
+    fresh = null;
+  }
+  if (fresh) {
+    if (old) {
+      try {
+        await kraken.cancelOrder(s, old);
+      } catch {
+        // El viejo no se pudo quitar: seguramente ya saltó. Se quita el nuevo y se deja el viejo apuntado (su precio
+        // de ejecución es el que registra el cierre en la siguiente revisión).
+        await kraken.cancelOrder(s, fresh).catch(() => undefined);
+        return `${l.symbol}: no se pudo mover el stop (¿ya saltó?)`;
+      }
+    }
+    await saved(fresh);
+    return null;
+  }
+  // 2) Kraken no admitió el nuevo con el viejo puesto: como antes, quitar el viejo y poner el nuevo.
+  if (old) {
     try {
-      await kraken.cancelOrder(s, l.stop_order_id);
+      await kraken.cancelOrder(s, old);
     } catch {
-      // Si no se puede cancelar, puede que ya haya saltado: el cierre lo detecta en la siguiente revisión.
       return `${l.symbol}: no se pudo mover el stop (¿ya saltó?)`;
     }
     await prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { stop_order_id: null, updated_at: new Date() } });
   }
   try {
-    const id = await kraken.placeOrder(s, { symbol: l.pair, side: "buy", type: "stp", size: l.quantity, stopPrice: stopUsd, reduceOnly: true, triggerSignal: "last" });
-    await prisma.trading_mirror_legs.update({ where: { id: l.id }, data: { stop_order_id: id, stop_price: stopUsd, updated_at: new Date() } });
+    await saved(await place());
     return null;
   } catch (e) {
     const msg = e instanceof Error ? e.message.slice(0, 160) : "error";
@@ -309,7 +341,8 @@ async function copyTurn(): Promise<{ agent: string; text: string }[]> {
       // perdido en este modo), no de lo que le diste. Si pierde, apuesta menos; si gana, más (interés compuesto).
       const realized = legs.filter((l) => l.mode === m.mode && l.status === "cerrada").reduce((a, l) => a + (l.result ?? 0), 0);
       const equity = Math.max(0, m.budget + realized);
-      let margin = equity * ((def?.sizeOfEquityPct ?? 10) / 100);
+      // Con «stop ×N» el agente abre cortos N veces más pequeños (mismos euros en riesgo): la copia, igual.
+      let margin = (equity * ((def?.sizeOfEquityPct ?? 10) / 100)) / (def?.stopMul && def.stopMul > 0 ? def.stopMul : 1);
       if (real) {
         if (ctx.freeMargin === null) {
           // Sin lectura del margen no se abre; se reintenta en la siguiente revisión mientras el corto sea reciente.

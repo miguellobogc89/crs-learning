@@ -81,6 +81,9 @@ export type KamikazeDef = {
   /** ENJAMBRE: añadir a la que funciona. Al ganar armR veces lo que arriesgaba, abre otro corto igual en la misma
    * moneda y pone el stop de los dos en la entrada del primero (una vez por operación). */
   pyramid?: { armR: number };
+  /** ENJAMBRE: stop (y su distancia al bajar detrás del precio) tantas veces más lejos, con el tamaño dividido por lo
+   * mismo: se arriesgan los mismos euros, pero cada cierre con deslizamiento cuesta menos (lab: regla «costes»). */
+  stopMul?: number;
 };
 
 /** Capital igual para todos los agentes desde el 16/11/2026: así su rentabilidad se compara limpia. */
@@ -363,6 +366,23 @@ ALL_KAMIKAZES.push(
     // Hasta 10 cortos más su añadido cada uno.
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
     tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE x3.",
+  }),
+  // ENJAMBRE x3 stop ×2 (10/12/2026): ENJAMBRE x3 con el stop el doble de lejos y la mitad de tamaño (mismos euros en
+  // riesgo). Laboratorio (…/lab/swarm?regla=costes) con el deslizamiento real (0,18 %): último año +23 % (ENJAMBRE x3
+  // −17 %), 2022 +35 % (+13 %); también gana con ×1,5 y ×3. En evaluación, solo virtual, junto a ENJAMBRE x3.
+  crypto({
+    key: "enjambre-x3-ancho",
+    name: "ENJAMBRE x3 stop ×2",
+    label: "Defensa x3 · stop ×2",
+    color: "lime",
+    sizeOfEquityPct: 10,
+    slots: 10,
+    coins: BIG_COINS,
+    engine: "enjambre-corto",
+    leverage: 3,
+    stopMul: 2,
+    settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
+    tagline: "El ENJAMBRE x3 con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
