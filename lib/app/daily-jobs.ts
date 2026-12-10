@@ -34,6 +34,8 @@ export const DAILY_JOBS: Job[] = [
   // Prueba puntual (10/12/2026): formas de reducir el coste del deslizamiento, con el deslizamiento real.
   { name: "lab-costes-365", path: "/api/trading/lab/swarm?regla=costes&dias=365", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-costes-2022", path: "/api/trading/lab/swarm?regla=costes&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
+  // Prueba puntual (10/12/2026): datos para la nota del mercado cripto (skill crypto-regime-analyzer).
+  { name: "lab-regimen-datos", path: "/api/trading/lab/regime-data", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 
