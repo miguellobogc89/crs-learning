@@ -160,10 +160,32 @@ export async function GET(req: Request) {
   // «regla=recompra» (10/12/2026): stop apretado que asegura ganancia y, si salta, «línea imaginaria» para volver a
   // entrar si la moneda vuelve a perderla (mínimo marcado, precio de salida o precio de entrada), con deslizamiento real.
   const rebuyRule = q.get("regla") === "recompra";
+  // «regla=recoger» (10/12/2026): recoger beneficio con orden límite (maker, sin deslizamiento) a 0,5R, 0,75R, 1R o
+  // +0,5 %/+1 %, sin tocar el stop; y cierre por tiempo si a las 4 h no ha ido +0,5R. Con velas de 1 h, prudente
+  // (stop primero) y optimista (objetivo primero): la verdad queda entre las dos. Con deslizamiento real.
+  const collectRule = q.get("regla") === "recoger";
   const tight = { breakeven: { armR: 0.5 }, tighten: { armR: 0.5, trailR: 0.5 } };
   const tightBe1 = { breakeven: { armR: 1 } };
   const gate = (max: number) => ({ scoreGate: { scores: regimeScores, max } });
-  const variants: SwarmVariant[] = rebuyRule
+  const tpPair = (label: string, tp: { atR?: number; pct?: number }, extra: Partial<SwarmVariant> = {}) => [
+    x3(`${label} · prudente`, { slippage: RS, takeProfit: tp, ...extra }),
+    x3(`${label} · optimista`, { slippage: RS, takeProfit: { ...tp, optimistic: true }, ...extra }),
+  ];
+  const variants: SwarmVariant[] = collectRule
+    ? [
+        x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
+        x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
+        ...tpPair("Recoger a 0,5R", { atR: 0.5 }),
+        ...tpPair("Recoger a 0,75R", { atR: 0.75 }),
+        ...tpPair("Recoger a 1R", { atR: 1 }),
+        ...tpPair("Recoger a +0,5 %", { pct: 0.5 }),
+        ...tpPair("Recoger a +1 %", { pct: 1 }),
+        x3("Cerrar a las 4 h si no ha ido +0,5R", { slippage: RS, timeExit: { hours: 4, needR: 0.5 } }),
+        x3("Cerrar a las 8 h si no ha ido +0,5R", { slippage: RS, timeExit: { hours: 8, needR: 0.5 } }),
+        ...tpPair("Stop ×2 + recoger a 0,5R", { atR: 0.5 }, { wideStop: { mul: 2 } }),
+        ...tpPair("Stop ×2 + recoger a 1R", { atR: 1 }, { wideStop: { mul: 2 } }),
+      ]
+    : rebuyRule
     ? [
         x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
         x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
@@ -424,6 +446,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

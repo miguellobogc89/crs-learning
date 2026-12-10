@@ -64,6 +64,15 @@ export type SwarmVariant = {
    * misma hora se tocan los dos: «optimistic» cuenta el objetivo; si no, el stop (lo prudente).
    */
   scalp?: { stopR: number; targetR: number; optimistic?: boolean };
+  /**
+   * Recoger beneficio (10/12/2026) en los cortos de ENJAMBRE, sin tocar su stop: orden límite de recompra a atR·R
+   * (o pct %) por debajo de la entrada. Comisión de maker (0,02 %) y sin deslizamiento; solo cuenta si el precio la
+   * supera en un 0,05 %. Con velas de 1 h no se sabe qué tocó antes si en la misma hora se tocan stop y objetivo:
+   * «optimistic» cuenta el objetivo; si no, el stop (lo prudente). La verdad queda entre los dos.
+   */
+  takeProfit?: { atR?: number; pct?: number; optimistic?: boolean };
+  /** Cierre por tiempo (10/12/2026): si a las N horas no ha llegado a ir needR·R a favor, cierra a mercado. */
+  timeExit?: { hours: number; needR: number };
   // --- Ideas del 9/12/2026 para sacar más de las caídas buenas y entrar menos en las falsas (cortos de ENJAMBRE) ---
   /** Añadir a la que funciona: al ganar armR·R abre otro corto igual en la misma moneda y el stop de los dos pasa a
    * la entrada del primero (el riesgo total no crece). Una sola vez por operación. */
@@ -219,6 +228,18 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   let peak = startCash, maxDd = 0;
   const monthly = new Map<string, { start: number; end: number }>();
   const daily = new Map<string, { start: number; end: number }>();
+  // Recoger beneficio: nivel de la orden límite de recompra y si la vela la supera (con un 0,05 % de margen).
+  const TP_FEE = 0.0002;
+  const tpLevel = (p: Pos) => {
+    const tp = variant.takeProfit;
+    if (!tp || !p.short || p.hedgeFor !== undefined) return 0;
+    if (tp.atR && p.risk && p.risk > 0) return p.entry - tp.atR * p.risk;
+    return tp.pct ? p.entry * (1 - tp.pct / 100) : 0;
+  };
+  const tpHit = (p: Pos, bar: { l: number }) => {
+    const lvl = tpLevel(p);
+    return lvl > 0 && bar.l <= lvl * (1 - 0.0005);
+  };
   const close = (p: Pos, price: number, fee: number, exit: "objetivo" | "stop" | "tiempo", at: number) => {
     // Deslizamiento en las salidas por stop de los cortos (recompra más cara).
     if (p.short && exit === "stop" && slip > 0) price *= 1 + slip;
@@ -301,8 +322,14 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
           liquidations++;
           close(p, liq, exitFee, "stop", t);
         } else if (variant.scalp?.optimistic && p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
+        else if (tpHit(p, bar) && variant.takeProfit!.optimistic) close(p, Math.min(tpLevel(p), bar.o), TP_FEE, "objetivo", t);
         else if (bar.h >= p.stop) close(p, Math.max(p.stop, bar.o), exitFee, "stop", t);
         else if (p.target > 0 && bar.l <= p.target) close(p, Math.min(p.target, bar.o), exitFee, "objetivo", t);
+        else if (tpHit(p, bar)) close(p, Math.min(tpLevel(p), bar.o), TP_FEE, "objetivo", t);
+        else if (
+          variant.timeExit && !p.added && p.risk && (t + HOUR - p.openedAt) / HOUR >= variant.timeExit.hours &&
+          (p.entry - Math.min(p.low ?? p.entry, bar.l)) / p.risk < variant.timeExit.needR
+        ) close(p, bar.c * (1 + slip), exitFee, "tiempo", t);
         else {
           p.low = Math.min(p.low ?? p.entry, bar.l);
           // Stop con espacio al principio: con el paso de las horas, la distancia vuelve a la normal.
