@@ -1,0 +1,49 @@
+# Crussader — contexto para agentes
+
+Léelo antes de hacer nada.
+
+## Cómo quiero que trabajes
+- Respóndeme en español, directo y sin rodeos ni exceso de avisos.
+- Cuando digo «no hagas nada» o «solo estoy pensando», no toques código: solo analiza o responde.
+- No metas limitaciones ni bloqueos que yo no haya pedido.
+- No ajustes las pruebas hasta que el pasado salga genial: una mejora vale si funciona en los dos periodos (último año y 2022) y no depende de un número exacto.
+- Nunca pegues ni me pidas claves de API en el chat (van en Integraciones de la app). No ejecutes SQL destructivo sin que lo pida.
+- Explícame las cosas de trading de forma sencilla: no sé mucho del tema.
+- Nada de esto es asesoramiento financiero; las decisiones son mías.
+
+## Proyecto y despliegue
+- Stack: Next.js 16, React 19, Prisma 7, base de datos Neon (proyecto `long-surf-54880679`, rama `production`).
+- Solo opera producción: rama `main` → Vercel (proyecto `crs-learning`) → www.crussader.com. La app de trading vive en trading.crussader.com (PWA instalada en el iPhone). La rama `dev` es preview y no opera.
+- Flujo: trabajar en `dev`, hacer push a `dev`, merge de `origin/main` y `git push origin HEAD:main`. Comprobar el despliegue con `gh api …/deployments?sha=`.
+- Los agentes se despiertan con GitHub Actions: `trading-tick.yml` llama a `/api/trading/health` cada 5 min (a veces con retraso; se puede lanzar a mano con `workflow_dispatch`).
+- Trabajos diarios: `lib/app/daily-jobs.ts` (admite `onDay` para pruebas puntuales).
+- FARO (IA) está desconectado hasta nuevo aviso. Oportunidades está oculta.
+
+## Dinero real
+- Copio ENJAMBRE x3 en Kraken Futures (derivados) con apalancamiento. El importe asignado y el apalancamiento cambian: no los des por fijos, consúltalos en la app o la base de datos.
+- La copia pone stops reales en Kraken, máximo 3 cortos nuevos por hora y tamaño = 10 % de (asignado + resultado).
+
+## Agentes
+- Detector de fase: Bitcoin por encima de sus medias de 200 y 50 días y del precio de hace 10 días = ataque; si no, defensa.
+- En defensa solo operan en corto: ENJAMBRE (x1, x2, x3, funding), OLEADA y REBOTE. Los de compra solo operan en ataque.
+- OLEADA (virtual, en evaluación): ENJAMBRE con x2 que, cuando un corto ya gana lo que arriesgaba (1 R), abre otro corto igual en la misma moneda y pone el stop de los dos en la entrada del primero. En simulación supera a ENJAMBRE x3 en rentabilidad y caída máxima, tanto en el último año como en 2022. Se puede copiar en real; la idea es verlo unas semanas en vivo frente a ENJAMBRE x3.
+
+## Simulador
+Código: `lib/trading/lab/swarm.ts` + `app/api/trading/lab/swarm/route.ts`; resultados en la tabla `trading_lab_results`.
+
+Conclusiones de las pruebas (último año y 2022, mismo riesgo en euros):
+- Solo mejora con claridad «añadir a la que funciona» (= OLEADA).
+- Igual que ahora: stop a la entrada al ganar 1 R (gana igual, algo menos de caída), dejar correr, salir en el pánico, stop de grupo.
+- Peor: tiro corto (stop y objetivo pegados), segunda oportunidad, tamaño según la confianza, solo si varias monedas rompen a la vez, solo ciertas horas, cubrir cada corto con un largo.
+- Mixto (mejora en un periodo y no en el otro): stop ancho que se estrecha con el tiempo, stop por ATR, usar el barrido de cortos para salir o no entrar.
+
+## Análisis de Bitcoin
+Datos de Binance descargados con los workflows `btc-data.yml` y `coins-data.yml` a las ramas `datos-btc` y `datos-coins`.
+- El pánico (caída fuerte con volumen y liquidaciones) no sirve para comprar: en 2018 y 2022 falló siempre.
+- El barrido de cortos (interés abierto −7 % en 24 h, funding medio negativo y precio aguantando) sí se sostiene: ~10-15 señales al año, con ganancia media positiva por operación en 2022 y en el último año.
+
+## Pendiente / ideas
+- Ver OLEADA en vivo frente a ENJAMBRE x3.
+- Comprobar si las demás monedas suben con retraso respecto a Bitcoin tras el barrido de cortos.
+- Probar ENJAMBRE y OLEADA en S&P 500, Nasdaq, oro y euro-dólar (Kraken tiene perpetuos de índices, acciones tokenizadas y divisas para la UE).
+- Móvil: a veces se abre la ficha de un agente al entrar en Agentes sin tocar nada.
