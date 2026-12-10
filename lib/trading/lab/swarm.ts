@@ -112,6 +112,12 @@ export type SwarmVariant = {
    * Medido en real con stop en Kraken: media 0,18 %, mediana 0,03 %, p90 0,51 %.
    */
   slippage?: number;
+  /**
+   * Nota del mercado cripto (10/12/2026, skill crypto-regime-analyzer, 0-100: 100 = apetito de riesgo, 0 = miedo):
+   * solo abre cortos los días en que la nota es como mucho `max` (día AAAA-MM-DD → nota, calculada con el cierre del
+   * día anterior). Los días sin nota no abre.
+   */
+  scoreGate?: { scores: Map<string, number>; max: number };
 };
 type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number; id?: number; hedgeFor?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
@@ -467,6 +473,10 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       if (on === undefined || (variant.regime === "ataque") !== on) continue;
     }
     if (t < pausedUntil) continue;
+    if (variant.scoreGate) {
+      const sc = variant.scoreGate.scores.get(new Date(t).toISOString().slice(0, 10));
+      if (sc === undefined || sc > variant.scoreGate.max) continue;
+    }
     if (variant.btcConfirm) {
       const win = btc.slice(bi - 23, bi + 1);
       const lo = Math.min(...win.map((x) => x.l)), hi = Math.max(...win.map((x) => x.h));

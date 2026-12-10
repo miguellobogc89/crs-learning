@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { tickers } from "@/lib/trading/kamikaze/market";
 import { venueCoverage } from "@/lib/trading/agents/venues";
 import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
+import regimeDaily from "@/lib/trading/lab/regime-daily.json";
 import { attackDays, dailyCorrelation, phaseDays, simulateSwarm, type Funding, type HBar, type PhaseRule, type SwarmVariant } from "@/lib/trading/lab/swarm";
 
 export const runtime = "nodejs";
@@ -148,7 +149,21 @@ export async function GET(req: Request) {
   // Los peores cierres llegan cuando sube todo el mercado y saltan muchos stops a la vez.
   const costRule = q.get("regla") === "costes";
   const RS = 0.0018;
-  const variants: SwarmVariant[] = costRule
+  // «regla=regimen» (10/12/2026): ENJAMBRE x3 operando siempre frente a solo cuando la nota del mercado cripto (skill
+  // crypto-regime-analyzer) marca miedo (nota baja), con el deslizamiento real. Notas en lib/trading/lab/regime-daily.json.
+  const regimeRule = q.get("regla") === "regimen";
+  const regimeScores = new Map<string, number>();
+  if (regimeRule) {
+    const d0 = Date.parse(`${regimeDaily.start}T00:00:00Z`);
+    regimeDaily.scores.forEach((v, i) => regimeScores.set(new Date(d0 + i * 86_400_000).toISOString().slice(0, 10), v));
+  }
+  const gate = (max: number) => ({ scoreGate: { scores: regimeScores, max } });
+  const variants: SwarmVariant[] = regimeRule
+    ? [
+        x3("ENJAMBRE x3 · siempre (deslizamiento real)", { slippage: 0.0018 }),
+        ...[20, 25, 30, 35, 40, 50].map((m) => x3(`Solo con nota ≤ ${m}`, { slippage: 0.0018, ...gate(m) })),
+      ]
+    : costRule
     ? [
         x3("ENJAMBRE x3 · sin deslizamiento (referencia)"),
         x3("ENJAMBRE x3 · deslizamiento real", { slippage: RS }),
@@ -389,6 +404,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
