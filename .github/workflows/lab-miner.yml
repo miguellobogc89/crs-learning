@@ -1,0 +1,64 @@
+# Minero de ideas (10/12/2026): descarga velas de 1 h y funding de ~30 monedas del archivo público de Binance y busca
+# qué situaciones anticipan subidas o bajadas, con el juez estricto de scripts/trading/miner/mine.py (búsqueda,
+# validación y examen bajo llave, con costes reales). Deja el resultado en la rama «lab-ideas».
+name: lab-miner
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Monedas separadas por espacio"
+        default: "BTC ETH BNB SOL XRP ADA DOGE AVAX LINK DOT LTC TRX BCH ETC XLM ATOM UNI FIL NEAR AAVE ALGO VET ICP APT ARB OP INJ SUI HBAR"
+      from:
+        description: "Primer mes (AAAA-MM)"
+        default: "2020-01"
+      to:
+        description: "Último mes completo (AAAA-MM)"
+        default: "2026-11"
+      days_after:
+        description: "Días sueltos del mes siguiente (1..N)"
+        default: "9"
+permissions:
+  contents: write
+jobs:
+  mine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas numpy
+      - name: Descargar velas de 1 h y funding
+        run: |
+          mkdir -p data raw && cd raw
+          S=https://data.binance.vision/data/spot
+          FU=https://data.binance.vision/data/futures/um/monthly/fundingRate
+          next=$(date -d "${{ inputs.to }}-01 +1 month" +%Y-%m)
+          for s in ${{ inputs.symbols }}; do
+            m="${{ inputs.from }}"
+            while [ "$(date -d "$m-01" +%s)" -le "$(date -d "${{ inputs.to }}-01" +%s)" ]; do
+              curl -fsSLO "$S/monthly/klines/${s}USDT/1h/${s}USDT-1h-$m.zip" || true
+              curl -fsSLO "$FU/${s}USDT/${s}USDT-fundingRate-$m.zip" || true
+              m=$(date -d "$m-01 +1 month" +%Y-%m)
+            done
+            for d in $(seq -w 1 ${{ inputs.days_after }}); do
+              curl -fsSLO "$S/daily/klines/${s}USDT/1h/${s}USDT-1h-$next-$d.zip" || true
+            done
+            for z in ${s}USDT-1h-*.zip ${s}USDT-fundingRate-*.zip; do [ -f "$z" ] && unzip -oq "$z"; done
+            (cat ${s}USDT-1h-*.csv 2>/dev/null | grep -v '^open_time' || true) > ../data/${s}.csv
+            if ls ${s}USDT-fundingRate-*.csv >/dev/null 2>&1; then
+              (echo "calc_time,funding_interval_hours,last_funding_rate"; cat ${s}USDT-fundingRate-*.csv | grep -v '^calc_time' || true) > ../data/${s}_funding.csv
+            fi
+            rm -f ${s}USDT-*
+            echo "$s: $(wc -l < ../data/${s}.csv) velas"
+          done
+      - name: Minar
+        run: python scripts/trading/miner/mine.py data out.json 2>&1 | tee mine.log
+      - name: Subir a la rama lab-ideas
+        run: |
+          mkdir -p pub && mv out.json mine.log pub/ && cd pub && gzip -9 out.json
+          git init -q && git checkout -q -b lab-ideas
+          git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
+          git add . && git commit -qm "Minero de ideas ${{ inputs.from }} → ${{ inputs.to }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lab-ideas
