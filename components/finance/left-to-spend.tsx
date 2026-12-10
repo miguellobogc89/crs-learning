@@ -591,8 +591,10 @@ export function LeftToSpend() {
     // con lo gastado de verdad.
     const pendTotal = k === "cur" ? (data.pending ?? []).reduce((t, p) => t + p.amount, 0) : 0;
     const totalSpent = mo.fixed + mo.spent - pendTotal;
-    // Este ciclo, en «gastado» entra también lo previsto: tus previstos y lo que se repite y no es comprometido.
-    const planned = k === "cur" ? (data.planned ?? []).filter((p) => p.date >= data.cycle.start && p.date <= data.cycle.end).reduce((t, p) => t + p.amount, 0)
+    // Este ciclo, en «gastado» entra también lo previsto: lo que queda de tus previstos y lo que se repite y no es
+    // comprometido. Solo lo que queda (nunca en negativo): un evento sin presupuesto (solo agrupa gastos) lleva
+    // «0 − lo gastado» y restaba de lo gastado lo que ya está dentro (10/12/2026: con el evento Crussader, 954 €).
+    const planned = k === "cur" ? (data.planned ?? []).filter((p) => p.date >= data.cycle.start && p.date <= data.cycle.end).reduce((t, p) => t + Math.max(0, p.amount), 0)
       + (data.pending ?? []).filter((p) => !committed.has(p.category)).reduce((t, p) => t + p.amount, 0) : 0;
     const plannedByCat: Record<string, number> = {};
     if (k === "cur") {
