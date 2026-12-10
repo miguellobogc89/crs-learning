@@ -28,6 +28,9 @@ export const DAILY_JOBS: Job[] = [
   { name: "lab-atr-2022", path: "/api/trading/lab/swarm?regla=atr&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-defensas-365", path: "/api/trading/lab/swarm?regla=defensas&dias=365", at: "00:00", onDay: "2026-12-09" },
   { name: "lab-defensas-2022", path: "/api/trading/lab/swarm?regla=defensas&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
+  // Prueba puntual (10/12/2026): deslizamiento en las salidas por stop y en el añadido de OLEADA.
+  { name: "lab-deslizamiento-365", path: "/api/trading/lab/swarm?regla=deslizamiento&dias=365", at: "00:00", onDay: "2026-12-10" },
+  { name: "lab-deslizamiento-2022", path: "/api/trading/lab/swarm?regla=deslizamiento&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 

@@ -106,6 +106,12 @@ export type SwarmVariant = {
    * 24 h («strongest») o en Bitcoin («btc»), y los dos se cierran a la vez. Se gana con la diferencia entre monedas.
    */
   hedge?: "strongest" | "btc";
+  /**
+   * Deslizamiento (10/12/2026), en tanto por uno: los cortos que salen por stop (o a mercado con salida «stop») recompran
+   * ese % más caro, y el corto añadido de «añadir a la que funciona» se vende ese % más barato que el nivel de 1 R.
+   * Medido en real con stop en Kraken: media 0,18 %, mediana 0,03 %, p90 0,51 %.
+   */
+  slippage?: number;
 };
 type Pos = { base: string; qty: number; entry: number; stop: number; target: number; openedAt: number; cost: number; short?: boolean; trail?: number; low?: number; high?: number; lev?: number; risk?: number; added?: boolean; adds?: number; trailBase?: number; id?: number; hedgeFor?: number };
 type Order = { base: string; entry: number; stop: number; target: number; until: number; budget: number; trail?: number; lev?: number };
@@ -183,6 +189,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   let liquidations = 0;
   const levUsed: number[] = [];
   const breakout = variant.side === "breakout";
+  const slip = short ? Math.max(0, variant.slippage ?? 0) : 0;
   // Índice por hora de cada moneda.
   const idx = new Map<string, Map<number, number>>();
   for (const [b, bars] of series) idx.set(b, new Map(bars.map((x, i) => [x.t, i])));
@@ -205,6 +212,8 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
   const monthly = new Map<string, { start: number; end: number }>();
   const daily = new Map<string, { start: number; end: number }>();
   const close = (p: Pos, price: number, fee: number, exit: "objetivo" | "stop" | "tiempo", at: number) => {
+    // Deslizamiento en las salidas por stop de los cortos (recompra más cara).
+    if (p.short && exit === "stop" && slip > 0) price *= 1 + slip;
     // Corto: se recupera la garantía más (venta − recompra) menos la comisión de recompra.
     const got = p.short
       ? Math.max(0, p.cost + p.qty * (p.entry - price) - p.qty * price * fee)
@@ -326,7 +335,9 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
               cash -= budget;
               const pl2 = p.lev ?? lev;
               p.stop = Math.min(p.stop, p.entry * (1 - entryFee - exitFee));
-              keep.push({ base: p.base, qty: (budget * pl2 * (1 - exitFee)) / addAt, entry: addAt, stop: Math.min(p.stop, p.entry), target: 0, openedAt: t, cost: budget, short: true, trail: p.trail, low: p.low, lev: pl2, risk: p.entry - addAt, added: true });
+              // Con deslizamiento, el añadido se vende más abajo que el nivel de 1 R.
+              const fill = addAt * (1 - slip);
+              keep.push({ base: p.base, qty: (budget * pl2 * (1 - entryFee)) / fill, entry: fill, stop: Math.min(p.stop, p.entry), target: 0, openedAt: t, cost: budget, short: true, trail: p.trail, low: p.low, lev: pl2, risk: p.entry - addAt, added: true });
             }
           }
           keep.push(p);
