@@ -1,0 +1,45 @@
+[     0s] cargando datos de data
+[     0s]   AAVE: 53690 h desde 2020-10-15
+[     0s]   ADA: 60593 h desde 2020-01-01
+[     0s]   ALGO: 60593 h desde 2020-01-01
+[     0s]   APT: 36094 h desde 2022-10-19
+[     0s]   ARB: 32360 h desde 2023-03-23
+[     0s]   ATOM: 60593 h desde 2020-01-01
+[     0s]   AVAX: 54239 h desde 2020-09-22
+[     1s]   BCH: 60593 h desde 2020-01-01
+[     1s]   BNB: 60593 h desde 2020-01-01
+[     1s]   BTC: 60593 h desde 2020-01-01
+[     1s]   DOGE: 60593 h desde 2020-01-01
+[     1s]   DOT: 55062 h desde 2020-08-18
+[     1s]   ETC: 60593 h desde 2020-01-01
+[     1s]   ETH: 60593 h desde 2020-01-01
+[     1s]   FIL: 53676 h desde 2020-10-15
+[     1s]   HBAR: 60593 h desde 2020-01-01
+[     1s]   ICP: 48712 h desde 2021-05-11
+[     1s]   INJ: 53545 h desde 2020-10-21
+[     1s]   LINK: 60593 h desde 2020-01-01
+[     1s]   LTC: 60593 h desde 2020-01-01
+[     2s]   NEAR: 53712 h desde 2020-10-14
+[     2s]   OP: 39447 h desde 2022-06-01
+[     2s]   SOL: 55247 h desde 2020-08-11
+[     2s]   SUI: 31380 h desde 2023-05-03
+[     2s]   TRX: 60593 h desde 2020-01-01
+[     2s]   UNI: 54362 h desde 2020-09-17
+[     2s]   VET: 60593 h desde 2020-01-01
+[     2s]   XLM: 60593 h desde 2020-01-01
+[     2s]   XRP: 60593 h desde 2020-01-01
+/home/runner/work/crs-learning/crs-learning/scripts/trading/miner/mine.py:139: Pandas4Warning: Series.dt.dayofweek is deprecated and will be removed in a future version. Use Series.dt.day_of_week instead.
+  X["dow"] = X["t"].dt.dayofweek
+[    15s] filas 1591014 monedas 29
+[    16s] condiciones 187
+[    16s] probando ideas de un indicador
+[    21s] probadas 381 · candidatas 0
+[    21s] probando parejas de indicadores
+[    22s]   0/67 · probadas 567 · candidatas 0
+[    35s]   10/67 · probadas 2226 · candidatas 2
+[    46s]   20/67 · probadas 3609 · candidatas 6
+[    55s]   30/67 · probadas 4773 · candidatas 6
+[    63s]   40/67 · probadas 5649 · candidatas 6
+[    67s]   50/67 · probadas 6231 · candidatas 6
+[    70s]   60/67 · probadas 6513 · candidatas 6
+[    70s] FIN · probadas 6528 · candidatas 6 · pasan validación 0 · pasan examen 0
