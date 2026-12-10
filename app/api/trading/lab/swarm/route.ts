@@ -61,7 +61,9 @@ export async function GET(req: Request) {
   const btcPair = usdt ? "BTCUSDT" : market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
   // «regla=rebotes»: cortos en el rebote de una caída; necesitan 20 días de velas antes para su media.
   const rebotes = q.get("regla") === "rebotes";
-  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : 24) * HOUR;
+  // «regla=mercados» (10/12/2026): cada agente en cada tipo de mercado; necesita 8 días antes para clasificar el primero.
+  const marketsRule = q.get("regla") === "mercados";
+  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < bases.length; i += 8) {
@@ -173,7 +175,19 @@ export async function GET(req: Request) {
   ];
   // «regla=parte» (10/12/2026): recoger solo una parte con orden límite y dejar correr el resto.
   const partRule = q.get("regla") === "parte";
-  const variants: SwarmVariant[] = partRule
+  // Sin freno de fase (regime: undefined): operan todos los días, para ver en qué mercado gana y pierde cada uno.
+  const all = (v: SwarmVariant): SwarmVariant => ({ ...v, regime: undefined });
+  const variants: SwarmVariant[] = marketsRule
+    ? [
+        all(x3("ENJAMBRE x3 (cortos)", { slippage: RS })),
+        all(x3("ENJAMBRE x3 stop ×2 (cortos)", { slippage: RS, wideStop: { mul: 2 } })),
+        all(ol("OLEADA (cortos, añade)", { slippage: RS })),
+        all(reb("REBOTE (cortos tras rebote)", { split: true, slippage: RS })),
+        { key: "ruido-largo", name: "RUIDO (largos en el rango)", side: "long", coins: BIG_COINS },
+        { key: "rupturas", name: "RUPTURAS (largos al romper)", side: "breakout", coins: BIG_COINS },
+        x3("ENJAMBRE x3 con su freno de fase actual", { slippage: RS }),
+      ]
+    : partRule
     ? [
         x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
         x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
@@ -444,6 +458,58 @@ export async function GET(req: Request) {
         simulateSwarm(series, btc, { key: `reb-${rule}`, name: `Detector «${rule}» · REBOTE 1x`, side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, split: true }, from, 1000, map, funding),
       ])
     : variants.map((v) => simulateSwarm(series, btc, v, from, 1000, attack, funding));
+  // Tipo de mercado de cada día (mirando lo que pasó de verdad: índice de las monedas a partes iguales, del día −7 al
+  // +7): caída fuerte ≤ −15 %, caída ≤ −5 %, lateral, subida ≥ +5 %, subida fuerte ≥ +15 %. Y cómo le fue a cada agente.
+  let markets: unknown = null;
+  if (marketsRule) {
+    const DAY = 24 * HOUR;
+    const dayIdx = new Map<number, number[]>();
+    for (const bars of series.values()) {
+      const first = new Map<number, number>();
+      for (const b of bars) if (b.t % DAY === 0) first.set(b.t, b.o);
+      for (const [d, o] of first) {
+        const prev = first.get(d - DAY);
+        if (prev && prev > 0) (dayIdx.get(d) ?? dayIdx.set(d, []).get(d)!).push(o / prev);
+      }
+    }
+    const dayList = [...dayIdx.keys()].sort((a, b) => a - b);
+    const idxv = new Map<number, number>();
+    let lvl = 1;
+    for (const d of dayList) {
+      const xs = dayIdx.get(d)!;
+      lvl *= xs.reduce((a, x) => a + x, 0) / xs.length;
+      idxv.set(d, lvl);
+    }
+    const label = new Map<string, string>();
+    for (const d of dayList) {
+      const a = idxv.get(d - 7 * DAY), b = idxv.get(d + 7 * DAY);
+      if (!a || !b) continue;
+      const r = (b / a - 1) * 100;
+      label.set(new Date(d).toISOString().slice(0, 10), r <= -15 ? "caída fuerte" : r <= -5 ? "caída" : r < 5 ? "lateral" : r < 15 ? "subida" : "subida fuerte");
+    }
+    const KINDS = ["caída fuerte", "caída", "lateral", "subida", "subida fuerte"];
+    const fromDay = new Date(from).toISOString().slice(0, 10);
+    const inWin = [...label.entries()].filter(([d]) => d >= fromDay);
+    markets = {
+      days: Object.fromEntries(KINDS.map((k) => [k, inWin.filter(([, l]) => l === k).length])),
+      byAgent: sims.map((r) => ({
+        variant: r.variant,
+        kinds: KINDS.map((k) => {
+          const ds = r.daily.filter((x) => label.get(x.d) === k);
+          const tr = r.list.filter((x) => label.get(new Date(x.openedAt).toISOString().slice(0, 10)) === k);
+          return {
+            kind: k,
+            days: ds.length,
+            // Lo que ganó o perdió la cartera en esos días (encadenado) y por día de media.
+            pct: Math.round((ds.reduce((m, x) => m * (1 + x.pct / 100), 1) - 1) * 10_000) / 100,
+            perDay: ds.length ? Math.round((ds.reduce((a, x) => a + x.pct, 0) / ds.length) * 1000) / 1000 : 0,
+            trades: tr.length,
+            winRatePct: tr.length ? Math.round((tr.filter((x) => x.pct > 0).length / tr.length) * 100) : null,
+          };
+        }),
+      })),
+    };
+  }
   // Con los rebotes: cuánto se parece cada variante a ENJAMBRE (si gana y pierde los mismos días, no aporta).
   const ref = rebotes ? sims[sims.length - 1] : null;
   const results = sims.map((r) => ({ ...r, daily: undefined, list: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null }));
@@ -460,9 +526,10 @@ export async function GET(req: Request) {
     failed,
     noFunding,
     attackDaysPct: window.length ? Math.round((window.filter(([, on]) => on).length / window.length) * 100) : null,
+    ...(markets ? { markets } : {}),
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
