@@ -144,7 +144,32 @@ export async function GET(req: Request) {
   const slipRule = q.get("regla") === "deslizamiento";
   const SLIPS = [0, 0.0005, 0.001, 0.002, 0.003];
   const pctTxt = (x: number) => `${(x * 100).toLocaleString("es-ES", { maximumFractionDigits: 2 })} %`;
-  const variants: SwarmVariant[] = slipRule
+  // «regla=costes» (10/12/2026): formas de pagar menos deslizamiento, todas con el deslizamiento real medido (0,18 %).
+  // Los peores cierres llegan cuando sube todo el mercado y saltan muchos stops a la vez.
+  const costRule = q.get("regla") === "costes";
+  const RS = 0.0018;
+  const variants: SwarmVariant[] = costRule
+    ? [
+        x3("ENJAMBRE x3 · sin deslizamiento (referencia)"),
+        x3("ENJAMBRE x3 · deslizamiento real", { slippage: RS }),
+        x3("1 · Máx. 5 cortos abiertos a la vez", { slippage: RS, maxOpen: 5 }),
+        x3("1 · Máx. 3 cortos abiertos a la vez", { slippage: RS, maxOpen: 3 }),
+        x3("1 · Máx. 1 corto nuevo por hora", { slippage: RS, maxPerHour: 1 }),
+        x3("2 · Stop ×1,5 más lejos (mismos euros en riesgo)", { slippage: RS, wideStop: { mul: 1.5 } }),
+        x3("2 · Stop ×2 más lejos (mismos euros en riesgo)", { slippage: RS, wideStop: { mul: 2 } }),
+        x3("2 · Stop ×3 más lejos (mismos euros en riesgo)", { slippage: RS, wideStop: { mul: 3 } }),
+        x3("3 · Todos fuera si Bitcoin rebota +2 % del mínimo", { slippage: RS, groupExitPct: 2 }),
+        x3("3 · Todos fuera si Bitcoin rebota +3 % del mínimo", { slippage: RS, groupExitPct: 3 }),
+        x3("3 · Pausa 24 h tras 3 stops seguidos", { slippage: RS, streakPause: { stops: 3, hours: 24 } }),
+        x3("2+1 · Stop ×2 + máx. 5 abiertos", { slippage: RS, wideStop: { mul: 2 }, maxOpen: 5 }),
+        ol("OLEADA · sin deslizamiento (referencia)"),
+        ol("OLEADA · deslizamiento real", { slippage: RS }),
+        ol("OLEADA · stop ×1,5 más lejos", { slippage: RS, wideStop: { mul: 1.5 } }),
+        ol("OLEADA · stop ×2 más lejos", { slippage: RS, wideStop: { mul: 2 } }),
+        ol("OLEADA · máx. 5 abiertos", { slippage: RS, maxOpen: 5 }),
+        ol("OLEADA · todos fuera si Bitcoin rebota +3 %", { slippage: RS, groupExitPct: 3 }),
+      ]
+    : slipRule
     ? [
         ...SLIPS.map((s) => x3(`ENJAMBRE x3 · deslizamiento ${pctTxt(s)}`, { slippage: s })),
         ...SLIPS.map((s) => ol(`OLEADA · deslizamiento ${pctTxt(s)}`, { slippage: s })),
@@ -364,6 +389,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
