@@ -38,6 +38,8 @@ export const DAILY_JOBS: Job[] = [
   { name: "lab-regimen-datos", path: "/api/trading/lab/regime-data", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-regimen-365", path: "/api/trading/lab/swarm?regla=regimen&dias=365", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-regimen-2022", path: "/api/trading/lab/swarm?regla=regimen&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
+  { name: "lab-recompra-365", path: "/api/trading/lab/swarm?regla=recompra&dias=365", at: "00:00", onDay: "2026-12-10" },
+  { name: "lab-recompra-2022", path: "/api/trading/lab/swarm?regla=recompra&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-10" },
   { name: "lab-tirocorto-2022", path: "/api/trading/lab/swarm?regla=tirocorto&dias=365&hasta=2022-12-31", at: "00:00", onDay: "2026-12-09" },
 ];
 

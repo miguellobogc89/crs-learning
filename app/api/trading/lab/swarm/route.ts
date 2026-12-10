@@ -157,8 +157,28 @@ export async function GET(req: Request) {
     const d0 = Date.parse(`${regimeDaily.start}T00:00:00Z`);
     regimeDaily.scores.forEach((v, i) => regimeScores.set(new Date(d0 + i * 86_400_000).toISOString().slice(0, 10), v));
   }
+  // «regla=recompra» (10/12/2026): stop apretado que asegura ganancia y, si salta, «línea imaginaria» para volver a
+  // entrar si la moneda vuelve a perderla (mínimo marcado, precio de salida o precio de entrada), con deslizamiento real.
+  const rebuyRule = q.get("regla") === "recompra";
+  const tight = { breakeven: { armR: 0.5 }, tighten: { armR: 0.5, trailR: 0.5 } };
+  const tightBe1 = { breakeven: { armR: 1 } };
   const gate = (max: number) => ({ scoreGate: { scores: regimeScores, max } });
-  const variants: SwarmVariant[] = regimeRule
+  const variants: SwarmVariant[] = rebuyRule
+    ? [
+        x3("ENJAMBRE x3 · deslizamiento real (referencia)", { slippage: RS }),
+        x3("ENJAMBRE x3 stop ×2 (referencia)", { slippage: RS, wideStop: { mul: 2 } }),
+        x3("A · Stop a la entrada al ganar 1R", { slippage: RS, stopRule: tightBe1 }),
+        x3("A · Stop apretado (asegura al ganar 0,5R, sigue a 0,5R)", { slippage: RS, stopRule: tight }),
+        x3("B · Apretado + recompra si pierde el mínimo (6 h)", { slippage: RS, stopRule: tight, reentry: { hours: 6, line: "low" } }),
+        x3("B · Apretado + recompra si pierde el mínimo (24 h)", { slippage: RS, stopRule: tight, reentry: { hours: 24, line: "low" } }),
+        x3("B · Apretado + recompra si baja de donde salió (6 h)", { slippage: RS, stopRule: tight, reentry: { hours: 6, line: "exit" } }),
+        x3("B · Apretado + recompra si baja de donde salió (24 h)", { slippage: RS, stopRule: tight, reentry: { hours: 24, line: "exit" } }),
+        x3("B · Apretado + recompra si baja de la entrada (24 h)", { slippage: RS, stopRule: tight, reentry: { hours: 24, line: "entry" } }),
+        x3("C · Entrada a 1R + recompra si pierde el mínimo (24 h)", { slippage: RS, stopRule: tightBe1, reentry: { hours: 24, line: "low" } }),
+        x3("C · Entrada a 1R + recompra si baja de donde salió (24 h)", { slippage: RS, stopRule: tightBe1, reentry: { hours: 24, line: "exit" } }),
+        x3("D · Normal + recompra si baja de donde salió (24 h)", { slippage: RS, reentry: { hours: 24, line: "exit" } }),
+      ]
+    : regimeRule
     ? [
         x3("ENJAMBRE x3 · siempre (deslizamiento real)", { slippage: 0.0018 }),
         ...[20, 25, 30, 35, 40, 50].map((m) => x3(`Solo con nota ≤ ${m}`, { slippage: 0.0018, ...gate(m) })),
@@ -404,6 +424,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

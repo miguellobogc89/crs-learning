@@ -86,8 +86,10 @@ export type SwarmVariant = {
    * da señal una moneda y Bitcoin no cae. */
   confidence?: { boost: number; cut: number; btcDropPct: number };
   /** Segunda oportunidad: si un corto sale por el stop y en las `hours` horas siguientes la moneda cierra por debajo
-   * del mínimo que llegó a marcar, vuelve a entrar (a mercado, con el mismo riesgo y el mismo stop que baja). */
-  reentry?: { hours: number };
+   * del mínimo que llegó a marcar, vuelve a entrar (a mercado, con el mismo riesgo y el mismo stop que baja).
+   * `line` (10/12/2026, «línea imaginaria»): el nivel que tiene que volver a perder para recomprar: «low» el mínimo que
+   * marcó (por defecto), «exit» el precio al que salió, «entry» el precio al que había entrado. */
+  reentry?: { hours: number; line?: "low" | "exit" | "entry" };
   /**
    * Stop con espacio al principio (9/12/2026). La distancia base del stop (y la de su «stop que baja») es la de la
    * regla o, con `atr`, atr·ATR de 1 h (14 velas). Arranca a `mul` veces esa distancia y, si se da `decay`, a las
@@ -230,7 +232,12 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
     cash += got;
     if (crash || rebound) lastExit.set(p.base, at);
     if (variant.reentry && p.short && exit === "stop" && !p.added && p.risk && p.trail && Number.isFinite(p.trail))
-      reStop.set(p.base, { low: p.low ?? p.entry, risk: p.risk, trail: p.trail, until: at + variant.reentry.hours * HOUR });
+      reStop.set(p.base, {
+        low: variant.reentry.line === "exit" ? price : variant.reentry.line === "entry" ? p.entry : p.low ?? p.entry,
+        risk: p.risk,
+        trail: p.trail,
+        until: at + variant.reentry.hours * HOUR,
+      });
     if (variant.streakPause) {
       if (got > p.cost) lossStreak = 0;
       else if (++lossStreak >= variant.streakPause.stops) {
