@@ -22,14 +22,15 @@ const TABS = [
   { href: "/trading/cartera", label: "Mi cartera", icon: Wallet },
 ] as const;
 
-/** Barra inferior: cuatro iconos, sin texto. Respeta la zona de la rayita del iPhone. */
+/** Barra inferior: cuatro iconos, sin texto, en una píldora que flota sobre la pantalla (11/12/2026), por encima de la
+ * rayita del iPhone. Las pantallas dejan sitio debajo (shell) para que nada quede tapado. */
 export function BottomTabs() {
   const pathname = usePathname();
   const hostname = useModuleHostname();
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.625rem)] z-40 flex h-14 overflow-hidden rounded-full border border-slate-200/70 bg-white/95 shadow-[0_8px_28px_rgba(15,23,42,0.14)] backdrop-blur md:hidden"
     >
       {TABS.map((t) => {
         const on = (t.href === "/trading/inicio" && pathname === "/home") || pathname === t.href || pathname.startsWith(`${t.href}/`);

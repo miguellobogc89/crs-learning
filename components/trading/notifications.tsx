@@ -41,13 +41,17 @@ export function useNotifications() {
   return { data, load, markRead };
 }
 
-export function BellButton({ unread, onClick, className = "" }: { unread: number; onClick: () => void; className?: string }) {
+export function BellButton({ unread, onClick, className = "", floating = false }: { unread: number; onClick: () => void; className?: string; floating?: boolean }) {
+  // «floating»: botón redondo que flota sobre la pantalla (móvil, sin barra de arriba).
+  const look = floating
+    ? "pointer-events-auto rounded-full border border-slate-200/70 bg-white/90 shadow-[0_2px_12px_rgba(15,23,42,0.12)] backdrop-blur"
+    : "rounded-xl hover:bg-slate-100";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={unread ? `Notificaciones: ${unread} sin leer` : "Notificaciones"}
-      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:bg-slate-100 ${className}`}
+      className={`relative flex h-11 w-11 shrink-0 items-center justify-center text-slate-700 active:bg-slate-100 ${look} ${className}`}
     >
       <Bell className="h-5 w-5" />
       {unread > 0 && (

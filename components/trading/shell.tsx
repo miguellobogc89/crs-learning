@@ -41,6 +41,10 @@ export function ShellMeta({ title, back, color }: Meta) {
 
 const hrefOf = (key: string) => `/trading/${key}`;
 
+/** Botón redondo flotante (móvil): menú o atrás. */
+const FLOAT_BTN =
+  "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-slate-200/70 bg-white/90 text-slate-700 shadow-[0_2px_12px_rgba(15,23,42,0.12)] backdrop-blur active:bg-slate-100";
+
 /**
  * Va en el layout de /trading: se queda montada al cambiar de sección (el menú, Mi dinero y la barra no
  * se recargan) y solo cambia el contenido. El título y el icono salen de la ruta.
@@ -117,36 +121,20 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
       <div
         className={`flex min-h-0 min-w-0 flex-1 flex-col transition-transform duration-300 ease-out ${notesOpen ? "-translate-x-1/4 md:translate-x-0" : ""}`}
       >
-        {/* Móvil: barra fina con el menú y el título. */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        {/* Móvil (11/12/2026): sin barra. Dos botones flotantes sobre la pantalla: a la izquierda menú o atrás, a la
+            derecha los avisos. El título va dentro de la pantalla, arriba, y se va con el scroll. */}
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start justify-between px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden">
           {mobileBack ? (
-            // Pantalla de detalle (como en Finanzas): flecha de atrás a la izquierda y su nombre al lado.
-            <button type="button" onClick={goBack} aria-label={`Volver a ${mobileBack.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
+            <button type="button" onClick={goBack} aria-label={`Volver a ${mobileBack.label}`} className={FLOAT_BTN}>
               <ArrowLeft className="h-5 w-5" />
             </button>
           ) : (
-            <button type="button" onClick={() => setOpen(true)} aria-label="Abrir el menú" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
+            <button type="button" onClick={() => setOpen(true)} aria-label="Abrir el menú" className={FLOAT_BTN}>
               <Menu className="h-5 w-5" />
             </button>
           )}
-          {back ? (
-            <>
-              <h1 className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-semibold text-slate-900">
-                {meta?.color && <AgentAvatar color={meta.color} size="sm" />}
-                <span className="truncate">{title}</span>
-              </h1>
-              <BellButton unread={unread} onClick={() => setNotesOpen(true)} />
-            </>
-          ) : (
-            <>
-              <h1 className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-semibold text-slate-900">
-                <Icon className="h-4 w-4 shrink-0 text-blue-600" />
-                <span className="truncate">{title}</span>
-              </h1>
-              <BellButton unread={unread} onClick={() => setNotesOpen(true)} />
-            </>
-          )}
-        </header>
+          <BellButton unread={unread} onClick={() => setNotesOpen(true)} floating />
+        </div>
 
         {/* Tablet y ordenador: cabecera grande. */}
         <div className="hidden shrink-0 items-start gap-3 px-6 pb-3 pt-5 md:flex lg:px-8">
@@ -174,10 +162,16 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
 
         <main
           ref={scroller}
-          className={`min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-3 md:px-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pt-0 lg:px-8 ${
+          // Móvil: arriba, sitio para los botones flotantes (el título va a su altura); abajo, para la barra flotante,
+          // así lo último de cada pantalla siempre se puede ver entero por encima de ella.
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+0.5rem)] md:px-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pt-0 lg:px-8 ${
             fitted ? "lg:flex lg:flex-col lg:overflow-hidden lg:pb-6" : ""
           }`}
         >
+          <h1 className="mb-2 flex h-11 min-w-0 items-center justify-center gap-2 px-12 text-[17px] font-semibold text-slate-900 md:hidden">
+            {back ? meta?.color && <AgentAvatar color={meta.color} size="sm" /> : <Icon className="h-4 w-4 shrink-0 text-blue-600" />}
+            <span className="truncate">{title}</span>
+          </h1>
           <MetaContext.Provider value={setMeta}>
             <PullToRefresh scroller={scroller}>{children}</PullToRefresh>
           </MetaContext.Provider>
