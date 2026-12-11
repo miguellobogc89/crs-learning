@@ -44,7 +44,7 @@ export function useNotifications() {
 export function BellButton({ unread, onClick, className = "", floating = false }: { unread: number; onClick: () => void; className?: string; floating?: boolean }) {
   // «floating»: botón redondo que flota sobre la pantalla (móvil, sin barra de arriba).
   const look = floating
-    ? "pointer-events-auto rounded-full border border-slate-200/70 bg-white/90 shadow-[0_2px_12px_rgba(15,23,42,0.12)] backdrop-blur"
+    ? "pointer-events-auto rounded-full text-slate-800 active:bg-white/80 border border-white/60 bg-white/55 shadow-[0_4px_16px_rgba(15,23,42,0.10),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl backdrop-saturate-150"
     : "rounded-xl hover:bg-slate-100";
   return (
     <button

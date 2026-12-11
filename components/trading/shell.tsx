@@ -41,9 +41,9 @@ export function ShellMeta({ title, back, color }: Meta) {
 
 const hrefOf = (key: string) => `/trading/${key}`;
 
-/** Botón redondo flotante (móvil): menú o atrás. */
+/** Botón redondo flotante (móvil): menú o atrás. Cristal translúcido (el líquido de verdad, en la app nativa). */
 const FLOAT_BTN =
-  "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-slate-200/70 bg-white/90 text-slate-700 shadow-[0_2px_12px_rgba(15,23,42,0.12)] backdrop-blur active:bg-slate-100";
+  "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full text-slate-800 active:bg-white/80 border border-white/60 bg-white/55 shadow-[0_4px_16px_rgba(15,23,42,0.10),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl backdrop-saturate-150";
 
 /**
  * Va en el layout de /trading: se queda montada al cambiar de sección (el menú, Mi dinero y la barra no
