@@ -123,7 +123,9 @@ export function opsFromPositions(positions: PositionView[], origin: string | nul
         exitPrice: p.exitPrice ?? null,
         stop: p.stop ?? 0,
         initialStop: p.initialStop || p.stop || 0,
-        target: p.target ?? 0,
+        // Los cortos que dejan correr la caída (ENJAMBRE, CENTINELA…) guardan un «objetivo» simbólico a la mitad del
+        // precio que nunca se usa: no se enseña (su salida es el stop que baja detrás del precio).
+        target: short && entry && (p.target ?? 0) > 0 && (p.target ?? 0) <= entry * 0.6 ? 0 : p.target ?? 0,
         result: (p.status === "cerrada" ? p.pnl : p.unrealized) ?? null,
         openedAt: p.entryDay ?? p.createdAt ?? null,
         closedAt: p.exitDay ?? null,
