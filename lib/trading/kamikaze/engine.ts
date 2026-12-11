@@ -400,6 +400,8 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
   if (row.last_decision_at && Math.floor(row.last_decision_at.getTime() / HOUR) === Math.floor(Date.now() / HOUR)) return;
   row = await prisma.trading_kamikaze_rounds.update({ where: { id: row.id }, data: { last_decision_at: new Date() } });
   if (def.engine === "avalancha") return crashScan(def, state, market, rules, actions, note);
+  // Texto de la fase para las notas: «En defensa» con la fase de Bitcoin; con el freno H, cómo está el índice.
+  let phaseTxt = "En defensa";
   if (def.marketGate === "indice-h") {
     const g = await indexGateH(market);
     if (!g) {
@@ -414,6 +416,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
       );
       return;
     }
+    phaseTxt = `Mercado flojo (índice ${(g.vsMa * 100).toFixed(1).replace(".", ",")} % frente a su media de 20 días)`;
   } else {
     const btcPair = market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
     const phase = attackDays(await dailyCloses(btcPair, 240)).get(new Date().toISOString().slice(0, 10));
@@ -509,7 +512,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
   }
   if (entered.length) actions.push(`Entró en corto en ${entered.join(", ")}`);
   const fundingNote = skippedFunding.length ? ` (descarta ${skippedFunding.join(", ")}: funding negativo, ya está todo el mundo en corto)` : "";
-  await note((entered.length ? `Abre cortos en ${entered.join(", ")}` : "En defensa, pero ninguna moneda grande está ahora en la parte baja de un rango") + fundingNote);
+  await note((entered.length ? `Abre cortos en ${entered.join(", ")}` : `${phaseTxt}, pero ninguna moneda grande está ahora en la parte baja de un rango`) + fundingNote);
 }
 
 /**
