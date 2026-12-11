@@ -83,14 +83,15 @@ function SplitDraft() {
   const committed = slots.reduce((s, x) => s + x.committed, 0);
   const assigned = slots.reduce((s, x) => s + (x.copied ? x.budget : 0), 0);
 
-  // Reparto propuesto en %: arranca con el reparto de ahora (los pausados a 0 %).
-  const [w, setW] = useState<number[] | null>(null);
-  useEffect(() => {
-    if (!slots.length || w) return;
+  // Reparto propuesto en %: arranca con el reparto de ahora (los pausados a 0 %) hasta que lo muevas.
+  const start = useMemo(() => {
+    if (!slots.length) return null;
     const now = slots.map((s) => (s.copied && !s.paused ? Math.max(0, s.budget) : 0));
     const sum = now.reduce((a, v) => a + v, 0);
-    setW(sum > 0 ? now.map((v) => (v / sum) * 100) : slots.map((_, i) => (i === 0 ? 100 : 0)));
-  }, [slots, w]);
+    return sum > 0 ? now.map((v) => (v / sum) * 100) : slots.map((_, i) => (i === 0 ? 100 : 0));
+  }, [slots]);
+  const [moved, setW] = useState<number[] | null>(null);
+  const w = moved ?? start;
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!data || !w) return <Section title="Repartir el dinero"><EmptyState>Cargando…</EmptyState></Section>;
