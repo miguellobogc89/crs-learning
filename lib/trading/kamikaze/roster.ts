@@ -87,6 +87,9 @@ export type KamikazeDef = {
   /** ENJAMBRE: freno en vez de la fase de Bitcoin. «semaforo» (11/12/2026): sigue al agente SEMÁFORO
    * (lib/trading/semaforo.ts) y solo abre cortos con el mercado «flojo» (lab: regla «detectores», detector H). */
   marketGate?: "semaforo";
+  /** De prueba (11/12/2026): solo lo ve el admin, con el selector «De prueba» de Agentes. También pasan a prueba, solos,
+   * los que aún no han hecho ninguna operación. */
+  testing?: boolean;
 };
 
 /** Capital igual para todos los agentes desde el 16/11/2026: así su rentabilidad se compara limpia. */
@@ -298,8 +301,10 @@ ALL_KAMIKAZES.push(
   // ENJAMBRE (18/11/2026): el ruido al revés. Simulado: +16 % en un año bajista con costes de Kraken.
   crypto({
     key: "enjambre-corto",
-    name: "ENJAMBRE",
+    // 11/12/2026: el público es el de apalancamiento x3 («ENJAMBRE»); este, sin apalancar, queda de prueba.
+    name: "ENJAMBRE BASE",
     label: "Defensa",
+    testing: true,
     color: "rose",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -311,8 +316,9 @@ ALL_KAMIKAZES.push(
   }),
   crypto({
     key: "enjambre-x2",
-    name: "ENJAMBRE x2",
-    label: "Defensa x2",
+    name: "ENJAMBRE MEDIO",
+    label: "Defensa",
+    testing: true,
     color: "orange",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -320,12 +326,13 @@ ALL_KAMIKAZES.push(
     engine: "enjambre-corto",
     leverage: 2,
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "El ENJAMBRE con apalancamiento x2: mismas operaciones, cada corto 2 veces más grande. Gana y pierde unas 2 veces más (simulado en un año: +33 % con caída máxima del −12 %).",
+    tagline: "ENJAMBRE con apalancamiento x2: mismas operaciones, cada corto 2 veces más grande. Gana y pierde unas 2 veces más (simulado en un año: +33 % con caída máxima del −12 %).",
   }),
   crypto({
     key: "enjambre-x3",
-    name: "ENJAMBRE x3",
-    label: "Defensa x3",
+    // 11/12/2026: el único ENJAMBRE público (antes «ENJAMBRE x3»); el apalancamiento va en una pastilla.
+    name: "ENJAMBRE",
+    label: "Defensa",
     color: "fuchsia",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -333,7 +340,7 @@ ALL_KAMIKAZES.push(
     engine: "enjambre-corto",
     leverage: 3,
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "El ENJAMBRE con apalancamiento x3: mismas operaciones, cada corto 3 veces más grande. Gana y pierde unas 3 veces más (simulado en un año: +52 % con caída máxima del −18 %).",
+    tagline: "Gana cuando el mercado cae: con el mercado en defensa, vende en corto las monedas grandes que pierden el suelo de su rango y deja correr la caída con un stop que baja detrás del precio. Cada corto con apalancamiento x3.",
   }),
   // ENJAMBRE FUNDING (8/12/2026): ENJAMBRE x3 que no abre cortos en monedas con funding negativo en 24 h.
   // Laboratorio (…/lab/swarm?regla=funding): en el último año +81 % y caída máx. −23 % (frente a +70 % y −31 %),
@@ -341,7 +348,7 @@ ALL_KAMIKAZES.push(
   crypto({
     key: "enjambre-funding",
     name: "ENJAMBRE FUNDING",
-    label: "Defensa x3 · funding",
+    label: "Defensa · funding",
     color: "violet",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -350,7 +357,7 @@ ALL_KAMIKAZES.push(
     leverage: 3,
     fundingFilter: "coin",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "El ENJAMBRE x3, pero no se apunta a cortos en monedas donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h): ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
+    tagline: "Como ENJAMBRE, pero no se apunta a cortos en monedas donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h): ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
   }),
   // OLEADA (9/12/2026): ENJAMBRE que añade a la que funciona, con x2 para no arriesgar más que ENJAMBRE x3.
   // Laboratorio (…/lab/swarm?regla=anadir): último año +53 % y caída máx. −16 % (ENJAMBRE x3: +38 % y −18 %), 10 de 13
@@ -358,7 +365,7 @@ ALL_KAMIKAZES.push(
   crypto({
     key: "oleada",
     name: "OLEADA",
-    label: "Defensa x2 · añade",
+    label: "Defensa · añade",
     color: "blue",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -368,7 +375,7 @@ ALL_KAMIKAZES.push(
     pyramid: { armR: 1 },
     // Hasta 10 cortos más su añadido cada uno.
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE x3.",
+    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE.",
   }),
   // ENJAMBRE x3 stop ×2 (10/12/2026): ENJAMBRE x3 con el stop el doble de lejos y la mitad de tamaño (mismos euros en
   // riesgo). Laboratorio (…/lab/swarm?regla=costes) con el deslizamiento real (0,18 %): último año +23 % (ENJAMBRE x3
@@ -377,8 +384,9 @@ ALL_KAMIKAZES.push(
   // y en positivo los 6 años 2021-2026 (sin freno +8 %, 4 de 6; con la fase de Bitcoin +7 %, 4 de 6).
   crypto({
     key: "enjambre-x3-ancho",
-    name: "ENJAMBRE x3 stop ×2",
-    label: "Defensa x3 · stop ×2",
+    // 11/12/2026: CENTINELA (antes «ENJAMBRE x3 stop ×2»).
+    name: "CENTINELA",
+    label: "Defensa · semáforo",
     color: "lime",
     sizeOfEquityPct: 10,
     slots: 10,
@@ -388,7 +396,7 @@ ALL_KAMIKAZES.push(
     stopMul: 2,
     marketGate: "semaforo",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "El ENJAMBRE x3 con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. Solo apuesta a la baja cuando el mercado entero está flojo (por debajo de su media de 20 días) y no viene de pegar un tirón al alza. En evaluación, solo virtual.",
+    tagline: "Como ENJAMBRE, pero con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. Solo apuesta a la baja cuando el mercado entero está flojo (por debajo de su media de 20 días) y no viene de pegar un tirón al alza. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE

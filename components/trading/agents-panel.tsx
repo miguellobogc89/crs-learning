@@ -9,7 +9,7 @@ import type { getPortfolio } from "@/lib/trading/agents/copy";
 import { api, errorText, eur, eur0, field, flat, ghost, int, pct, primary, tone } from "./format";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityCurve, withLivePoint } from "./equity-chart";
-import { AgentAvatar, cap, card, ErrorNote, Modal, ReturnPill, Rich } from "./ui";
+import { AgentAvatar, cap, card, ErrorNote, Modal, ReturnPill, Rich, Segmented } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { DataTable, Money, useIsMobile } from "./table";
 import { MirrorModal } from "./mirror-modal";
@@ -65,6 +65,8 @@ export function AgentsPanel() {
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<"todos" | "agente" | "chip" | "kamikaze">("todos");
   const [activityFilter, setActivityFilter] = useState<"todos" | "operaron" | "copiados">("todos");
+  // Públicos / de prueba (11/12/2026): los de prueba (marcados así o que aún no han operado) solo los ve el admin.
+  const [scope, setScope] = useState<"publicos" | "prueba">("publicos");
   const [sort, setSort] = useState<SortKey>("actividad");
   const [layoutPick, setLayout] = useState<"cards" | "list">("cards");
   // En móvil, siempre tarjetas (la lista es una tabla ancha pensada para el ordenador).
@@ -86,12 +88,14 @@ export function AgentsPanel() {
   const list = useMemo(() => {
     if (!data) return [];
     const q = query.trim().toLowerCase();
+    const testing = (a: Agent) => a.testing || !a.lastMovementAt;
     return data.agents
+      .filter((a) => (data.canManage && scope === "prueba" ? testing(a) : !testing(a)))
       .filter((a) => (!q || [a.name, a.spec?.style ?? "", a.tagline, CREATOR.name].some((t) => t.toLowerCase().includes(q)))
         && (kindFilter === "todos" || a.kind === kindFilter)
         && (activityFilter === "todos" || (activityFilter === "operaron" ? !!a.lastMovementAt : !!a.mirror || a.copyWeightPct !== null)))
       .sort(SORTS[sort].fn);
-  }, [data, query, sort, kindFilter, activityFilter]);
+  }, [data, query, sort, kindFilter, activityFilter, scope]);
 
   // Animación FLIP: las tarjetas que permanecen se deslizan hacia su nueva posición.
   // Sin dependencias adicionales y respetando la preferencia de movimiento reducido.
@@ -166,6 +170,19 @@ export function AgentsPanel() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      {data.canManage && (
+        <Segmented
+          label="Qué agentes ver"
+          full
+          options={[
+            { value: "publicos", label: "Públicos" },
+            { value: "prueba", label: "De prueba" },
+          ]}
+          value={scope}
+          onChange={setScope}
+        />
+      )}
+
       <TableToolbar
         search={query}
         onSearchChange={setQuery}
@@ -196,7 +213,7 @@ export function AgentsPanel() {
       />
 
       <p className="shrink-0 text-xs text-slate-500">
-        {list.length === data.agents.length ? `${list.length} agentes` : `${list.length} de ${data.agents.length} agentes`}
+        {`${list.length} agentes${scope === "prueba" && data.canManage ? " de prueba (solo los ves tú)" : ""}`}
       </p>
 
       {list.length === 0 ? (

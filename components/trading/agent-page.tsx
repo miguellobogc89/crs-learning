@@ -1,6 +1,6 @@
 "use client";
 // Página de un agente: su gráfica arriba, sus datos y, en pestañas, lo que tiene abierto, su historial,
-// sus decisiones y cómo opera (su ficha). Para cualquier público: todo explicado sin jerga.
+// y cómo opera (su ficha). Sin la pestaña de decisiones desde el 11/12/2026. Para cualquier público: todo explicado sin jerga.
 import { OperationList, opsFromPositions, sortOps } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,9 +14,9 @@ import { AgentPageSkeleton } from "./skeletons";
 import { AgentAvatar, card, ErrorNote, Pill, ReturnPill, Rich } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { MirrorModal } from "./mirror-modal";
-import { agentMenu, ChipMode, CopyBadges, CopyModal, Creator, Decision, DotsMenu, runningFor, when, type Agent, type Data } from "./agents-panel";
+import { agentMenu, ChipMode, CopyBadges, CopyModal, Creator, DotsMenu, runningFor, when, type Agent, type Data } from "./agents-panel";
 
-type Tab = "abiertas" | "historial" | "decisiones" | "ficha";
+type Tab = "abiertas" | "historial" | "ficha";
 
 /** Mayor caída desde un máximo, en % (sobre la curva de patrimonio). */
 function maxDrawdown(points: { equity: number }[]) {
@@ -152,10 +152,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
     { key: "ficha", label: "Cómo opera" },
     { key: "abiertas", label: "Abiertas", count: a.positions.length },
     { key: "historial", label: "Historial", count: a.closed.length },
-    { key: "decisiones", label: "Decisiones", count: a.proposals.length },
   ];
-  const lastRunId = a.lastRun?.id;
-  const pendingIds = new Set(a.positions.filter((p) => p.status === "pendiente").map((p) => p.id));
 
   return (
     // En ordenador, sin scroll exterior (paneles con scroll dentro). En móvil y tablet, todo seguido.
@@ -339,31 +336,6 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
               empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha cerrado ninguna operación.</p>}
             />
           )}
-
-          {tab === "decisiones" &&
-            (a.proposals.length === 0 ? (
-              <div className="px-5 py-8 text-center text-sm text-slate-500">
-                {a.lastRun ? (
-                  <>
-                    <p>
-                      Revisó el mercado por última vez el <b className="font-semibold text-slate-700">{when(a.lastRun.at)}</b>.{" "}
-                      {a.chip ? (a.chip.mode === "defensa" ? "Está en modo defensa: se queda en efectivo." : "Está en modo ataque, esperando una ruptura para entrar.") : "No propuso nada: prefirió esperar."}
-                    </p>
-                    <p className="mt-1 text-xs">Aquí aparecerán sus compras y ventas, con el porqué de cada una.</p>
-                  </>
-                ) : (
-                  "Todavía no ha revisado el mercado."
-                )}
-              </div>
-            ) : (
-              <ul className="divide-y divide-slate-100 px-5">
-                {a.proposals
-                  .filter((p) => p.runId === lastRunId || (p.status !== "rechazada" && p.action !== "vigilar"))
-                  .map((p) => (
-                    <Decision key={p.id} p={p} pending={!!p.positionId && pendingIds.has(p.positionId)} />
-                  ))}
-              </ul>
-            ))}
 
           {tab === "ficha" && <SpecSheet spec={a.spec} />}
         </div>

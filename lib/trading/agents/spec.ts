@@ -17,6 +17,8 @@ export type AgentSpec = {
   market: "Cripto" | "Stock";
   /** Etiqueta corta del estilo (pastilla): Prudente, Equilibrado, Agresivo, Diversificado, Fase… */
   style: string;
+  /** Apalancamiento de sus operaciones (pastilla «Apalanc. x3»); sin pastilla si no apalanca. */
+  leverage?: number;
   /** Las líneas de la ficha. */
   ideas: string;
   when: string;
@@ -29,6 +31,11 @@ const nf = (v: number) => new Intl.NumberFormat("es-ES", { maximumFractionDigits
 
 /** Agentes que toman las ideas que publica el analista de IA. */
 export function kamikazeSpec(k: KamikazeDef): AgentSpec {
+  const spec = kamikazeSpecLines(k);
+  return (k.leverage ?? 1) > 1 ? { ...spec, leverage: k.leverage } : spec;
+}
+
+function kamikazeSpecLines(k: KamikazeDef): AgentSpec {
   const chase = k.maxChasePct ?? MAX_CHASE_PCT;
   const slots = k.slots ?? 1;
   const what =

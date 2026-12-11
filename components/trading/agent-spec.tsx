@@ -10,6 +10,11 @@ export function SpecPills({ spec, className = "" }: { spec: AgentSpec | null; cl
     <span className={`inline-flex items-center gap-1 ${className}`}>
       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${spec.market === "Stock" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-800"}`}>{spec.market}</span>
       <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">{spec.style}</span>
+      {spec.leverage && spec.leverage > 1 && (
+        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700" title={`Cada operación con apalancamiento x${spec.leverage}`}>
+          Apalanc. x{spec.leverage}
+        </span>
+      )}
     </span>
   );
 }

@@ -95,6 +95,8 @@ export async function getAgents(workspaceId?: string) {
         kamikaze,
         key: def.key,
         name: def.name,
+        /** De prueba (solo para el admin): marcado así en su definición. Los que aún no operan también se ven ahí. */
+        testing: "testing" in def && !!def.testing,
         profile: def.profile as AnyDef["profile"],
         tagline: def.tagline,
         color: def.color,

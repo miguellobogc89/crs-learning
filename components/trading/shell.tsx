@@ -112,19 +112,23 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
       >
         {/* Móvil: barra fina con el menú y el título. */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          <button type="button" onClick={() => setOpen(true)} aria-label="Abrir el menú" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
-            <Menu className="h-5 w-5" />
-          </button>
           {back ? (
-            // Pantalla de detalle: menú a la izquierda, su nombre en el centro y cerrar a la derecha.
+            // Pantalla de detalle (como en Finanzas): flecha de atrás a la izquierda y su nombre al lado.
+            <Link href={moduleHref(back.href, hostname)} aria-label={`Volver a ${back.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setOpen(true)} aria-label="Abrir el menú" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
+              <Menu className="h-5 w-5" />
+            </button>
+          )}
+          {back ? (
             <>
-              <h1 className="flex min-w-0 flex-1 items-center justify-center gap-2 text-[17px] font-semibold text-slate-900">
+              <h1 className="flex min-w-0 flex-1 items-center gap-2 text-[17px] font-semibold text-slate-900">
                 {meta?.color && <AgentAvatar color={meta.color} size="sm" />}
                 <span className="truncate">{title}</span>
               </h1>
-              <Link href={back.href} aria-label={`Cerrar y volver a ${back.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
-                <X className="h-5 w-5" />
-              </Link>
+              <BellButton unread={unread} onClick={() => setNotesOpen(true)} />
             </>
           ) : (
             <>
