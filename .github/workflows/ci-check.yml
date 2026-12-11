@@ -1,0 +1,25 @@
+name: ci-check (temporal)
+on:
+  push:
+    branches: [ci-check]
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/crs_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Regenerar package-lock.json
+        run: npm install --package-lock-only --no-audit --no-fund
+      - name: Comprobar que npm ci funciona
+        run: npm ci --no-audit --no-fund && npx prisma generate && npx tsc --noEmit
+      - name: Subir el lock a otra rama
+        run: |
+          git config user.name "lock-fix" && git config user.email "lock-fix@users.noreply.github.com"
+          git add package-lock.json && git commit -m "package-lock regenerado" && git push origin HEAD:ci-check-lock -f
