@@ -5,6 +5,7 @@ import { CarteraPanel } from "./cartera-panel";
 import { AgentsPanel } from "./agents-panel";
 import { HomePanel } from "./home-panel";
 import { IntegrationsPanel } from "./integrations-panel";
+import { LabPanel } from "./lab-panel";
 import { MarketsPanel } from "./markets-panel";
 import { PortfolioPanel } from "./portfolio-panel";
 import { PushSettingsPanel } from "./push-settings";
@@ -29,6 +30,7 @@ export function TradingWorkspace({ tab, virtual = false }: { tab: TradingTab; vi
   else if (tab === "agentes") body = <AgentsPanel />;
   else if (tab === "integraciones") body = <IntegrationsPanel />;
   else if (tab === "notificaciones") body = <PushSettingsPanel />;
+  else if (tab === "laboratorio") body = <LabPanel />;
 
   const fitted = isFittedTab(tab);
   return (

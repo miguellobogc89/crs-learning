@@ -1,13 +1,13 @@
 // components/trading/tabs.ts
 // Secciones del módulo de trading (panel lateral y rutas /trading/<clave>).
 import type { ComponentType } from "react";
-import { Activity, Bell, Bot, Home, Plug, Wallet } from "lucide-react";
+import { Activity, Bell, Bot, FlaskConical, Home, Plug, Wallet } from "lucide-react";
 
 export const VIRTUAL_PORTFOLIO_TITLE = "Mi cartera virtual";
 export const CARTERA_REAL_HREF = "/trading/cartera";
 export const CARTERA_VIRTUAL_HREF = `${CARTERA_REAL_HREF}?modo=virtual`;
 
-export const TRADING_TAB_KEYS = ["inicio", "mercado", "agentes", "cartera", "integraciones", "notificaciones"] as const;
+export const TRADING_TAB_KEYS = ["inicio", "mercado", "agentes", "cartera", "integraciones", "notificaciones", "laboratorio"] as const;
 export type TradingTab = (typeof TRADING_TAB_KEYS)[number];
 type TabDef = { key: TradingTab; label: string; icon: ComponentType<{ className?: string }>; description: string };
 
@@ -26,6 +26,12 @@ export const TRADING_SECTIONS: { title: string | null; items: TabDef[] }[] = [
     items: [
       { key: "integraciones", label: "Conexiones", icon: Plug, description: "Tus brókeres conectados: cuentas, entorno demo o real, permisos y registro de órdenes." },
       { key: "notificaciones", label: "Notificaciones", icon: Bell, description: "Avisos en el móvil: qué te llega (compras y ventas, stops, fallos) y en qué dispositivos." },
+    ],
+  },
+  {
+    title: "Pruebas",
+    items: [
+      { key: "laboratorio", label: "Laboratorio", icon: FlaskConical, description: "Borradores de pantallas con tus datos reales, para decidir cómo deben quedar. Nada de lo que toques aquí se guarda." },
     ],
   },
 ];
