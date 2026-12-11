@@ -84,6 +84,10 @@ export type KamikazeDef = {
   /** ENJAMBRE: stop (y su distancia al bajar detrás del precio) tantas veces más lejos, con el tamaño dividido por lo
    * mismo: se arriesgan los mismos euros, pero cada cierre con deslizamiento cuesta menos (lab: regla «costes»). */
   stopMul?: number;
+  /** ENJAMBRE: freno propio en vez de la fase de Bitcoin. «indice-h» (11/12/2026): solo abre cortos si el índice de
+   * las monedas (a partes iguales) está por debajo de su media de 20 días y ayer no subió más de un 2 %
+   * (lab: regla «detectores», el único freno que gana los 6 años 2021-2026 con el stop ×2). */
+  marketGate?: "indice-h";
 };
 
 /** Capital igual para todos los agentes desde el 16/11/2026: así su rentabilidad se compara limpia. */
@@ -370,6 +374,8 @@ ALL_KAMIKAZES.push(
   // ENJAMBRE x3 stop ×2 (10/12/2026): ENJAMBRE x3 con el stop el doble de lejos y la mitad de tamaño (mismos euros en
   // riesgo). Laboratorio (…/lab/swarm?regla=costes) con el deslizamiento real (0,18 %): último año +23 % (ENJAMBRE x3
   // −17 %), 2022 +35 % (+13 %); también gana con ×1,5 y ×3. En evaluación, solo virtual, junto a ENJAMBRE x3.
+  // Desde el 11/12/2026, con el freno «indice-h» en vez de la fase de Bitcoin (lab: regla «detectores»): +17 % de media
+  // y en positivo los 6 años 2021-2026 (sin freno +8 %, 4 de 6; con la fase de Bitcoin +7 %, 4 de 6).
   crypto({
     key: "enjambre-x3-ancho",
     name: "ENJAMBRE x3 stop ×2",
@@ -381,8 +387,9 @@ ALL_KAMIKAZES.push(
     engine: "enjambre-corto",
     leverage: 3,
     stopMul: 2,
+    marketGate: "indice-h",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "El ENJAMBRE x3 con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. En evaluación, solo virtual.",
+    tagline: "El ENJAMBRE x3 con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. Solo apuesta a la baja cuando el mercado entero está flojo (por debajo de su media de 20 días) y no viene de pegar un tirón al alza. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE

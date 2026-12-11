@@ -21,7 +21,7 @@ import { boardIdeas, faroTick, lastMarketView, noiseScan, setLive } from "../far
 import { chooseIdea, trailingStop, type BoardIdea } from "../faro/logic";
 import { allInQuantity, exitNow, noiseLevels, noiseStop, positionBudget, protectedStop, type Ticker } from "./logic";
 import { barsSince, dailyCloses, eurPairs, hourly, hourlyN, priceEur, tickers } from "./market";
-import { KAMIKAZES, kamikazeByKey, type KamikazeDef } from "./roster";
+import { BIG_COINS, KAMIKAZES, kamikazeByKey, type KamikazeDef } from "./roster";
 import { CARTA, isCartaKind, noiseIdea, refuerzoStop } from "../carta";
 import { attackDays } from "../lab/swarm";
 import { AVALANCHA, crashIdea } from "./avalancha";
@@ -400,11 +400,27 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
   if (row.last_decision_at && Math.floor(row.last_decision_at.getTime() / HOUR) === Math.floor(Date.now() / HOUR)) return;
   row = await prisma.trading_kamikaze_rounds.update({ where: { id: row.id }, data: { last_decision_at: new Date() } });
   if (def.engine === "avalancha") return crashScan(def, state, market, rules, actions, note);
-  const btcPair = market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
-  const phase = attackDays(await dailyCloses(btcPair, 240)).get(new Date().toISOString().slice(0, 10));
-  if (phase !== false) {
-    await note(phase ? "Mercado en ataque: no abre cortos (espera a que el mercado pase a defensa)" : "Sin datos de la fase del mercado");
-    return;
+  if (def.marketGate === "indice-h") {
+    const g = await indexGateH(market);
+    if (!g) {
+      await note("Sin datos del índice del mercado: no abre cortos");
+      return;
+    }
+    if (!g.allow) {
+      await note(
+        g.belowMa
+          ? `Ayer el mercado subió un ${(g.rise1 * 100).toFixed(1).replace(".", ",")} %: no abre cortos hoy (freno H)`
+          : `El mercado está por encima de su media de 20 días (${(g.vsMa * 100).toFixed(1).replace(".", ",")} %): no abre cortos (freno H)`,
+      );
+      return;
+    }
+  } else {
+    const btcPair = market.find((t) => t.base === "BTC" && t.pair.endsWith("EUR"))?.pair ?? "BTCEUR";
+    const phase = attackDays(await dailyCloses(btcPair, 240)).get(new Date().toISOString().slice(0, 10));
+    if (phase !== false) {
+      await note(phase ? "Mercado en ataque: no abre cortos (espera a que el mercado pase a defensa)" : "Sin datos de la fase del mercado");
+      return;
+    }
   }
   if (def.engine === "rebote") return reboteScan(def, state, market, actions, note);
   const open = state.positions.filter((p) => p.status === "abierta" || p.status === "pendiente");
@@ -839,4 +855,45 @@ export async function resetKamikaze(key: string) {
     prisma.trading_kamikaze_rounds.deleteMany({ where: { agent: key } }),
     prisma.trading_accounts.update({ where: { id: account.id }, data: { cash: def.capital, initial_capital: def.capital, ...def.settings, created_at: new Date(), updated_at: new Date() } }),
   ]);
+}
+
+
+/**
+ * Freno H (11/12/2026, lab: regla «detectores»): índice de las monedas a partes iguales (las 40 de más volumen y las
+ * grandes) con los cierres diarios ya terminados. Deja abrir cortos solo si el último cierre está por debajo de la
+ * media de los 20 anteriores y ese día no subió más de un 2 %. Lo mismo que en el laboratorio, que mira el nivel a
+ * la apertura de cada día (= cierre del anterior).
+ */
+async function indexGateH(market: Ticker[]): Promise<{ allow: boolean; belowMa: boolean; vsMa: number; rise1: number } | null> {
+  const DAY = 24 * HOUR;
+  const today = Math.floor(Date.now() / DAY) * DAY;
+  const pool = market
+    .filter((t) => t.price > 0 && t.volume24h > 0)
+    .sort((a, b) => b.volume24h - a.volume24h)
+    .filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i);
+  const pick = [...pool.slice(0, 40), ...pool.filter((t) => BIG_COINS.includes(t.base))].filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i);
+  const ratios = new Map<number, number[]>();
+  for (let i = 0; i < pick.length; i += 8) {
+    await Promise.all(pick.slice(i, i + 8).map(async (t) => {
+      const cs = (await dailyCloses(t.pair, 30).catch(() => [])).filter((b) => b.t < today);
+      for (let j = 1; j < cs.length; j++) {
+        if (cs[j].t - cs[j - 1].t !== DAY || !(cs[j - 1].c > 0)) continue;
+        (ratios.get(cs[j].t) ?? ratios.set(cs[j].t, []).get(cs[j].t)!).push(cs[j].c / cs[j - 1].c);
+      }
+    }));
+  }
+  const days = [...ratios.keys()].sort((a, b) => a - b).filter((d) => ratios.get(d)!.length >= 5);
+  if (days.length < 21 || days[days.length - 1] !== today - DAY) return null;
+  const lvl: number[] = [];
+  let x = 1;
+  for (const d of days) {
+    const r = ratios.get(d)!;
+    x *= r.reduce((a, v) => a + v, 0) / r.length;
+    lvl.push(x);
+  }
+  const last = lvl[lvl.length - 1];
+  const ma = lvl.slice(-21, -1).reduce((a, v) => a + v, 0) / 20;
+  const rise1 = last / lvl[lvl.length - 2] - 1;
+  const belowMa = last < ma;
+  return { allow: belowMa && rise1 < 0.02, belowMa, vsMa: last / ma - 1, rise1 };
 }
