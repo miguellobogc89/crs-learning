@@ -49,7 +49,7 @@ function SplitDraft() {
   const [data, setData] = useState<MirrorData | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<MirrorData>("/api/trading/mirror").then(setData, (e) => setError(errorText(e)));
+    api<MirrorData>("mirror").then(setData, (e) => setError(errorText(e)));
   }, []);
 
   const slots = useMemo<Slot[]>(() => {
