@@ -10,6 +10,10 @@ export const DAILY_JOBS: Job[] = [
   { name: "finanzas", path: "/api/finance/cron", at: "05:37" },
   { name: "licitaciones", path: "/api/tenders/cron", at: "06:17" },
   { name: "enjambres-lab", path: "/api/trading/lab/swarm?desde=2026-11-18", at: "06:23" },
+  // SEMÁFORO (11/12/2026): decisión del día y aciertos de las de hace una semana o más.
+  { name: "semaforo", path: "/api/trading/semaforo/cron", at: "00:20" },
+  // Una vez: reconstruye las decisiones de los últimos 60 días para empezar con historial.
+  { name: "semaforo-rellenar", path: "/api/trading/semaforo/cron?rellenar=60", at: "00:00", onDay: "2026-12-11" },
   { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
   { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
   // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.

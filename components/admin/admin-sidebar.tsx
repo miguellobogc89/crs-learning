@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
+  Bot,
   Database,
   FileText,
   Zap,
@@ -24,6 +25,11 @@ const adminSidebarItems = [
     href: "/admin/storage",
     icon: Database,
     label: "Almacenamiento",
+  },
+  {
+    href: "/admin/agentes",
+    icon: Bot,
+    label: "Agentes",
   },
   {
     href: "/admin/ai-usage",
