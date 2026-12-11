@@ -506,9 +506,20 @@ function ManageModal({ r, funds, onClose }: { r: Row; funds: Mirrors["funds"]["k
       setBusy(null);
     }
   };
+  // Lo que tiene abierto con tu dinero: retirarlo todo lo cierra ya (11/12/2026: antes se cerraba sin avisar).
+  const openNow = r.mirror?.legs.filter((l) => HOLDING.includes(l.status) && l.mode === r.mirror?.mode) ?? [];
+  const openNames = [...new Set(openNow.map((l) => l.symbol.replace(/-EUR$/, "")))].join(", ");
   const save = () =>
     target <= 0
-      ? call("guardar", "mirror/stop", { agent: r.key }, `${name} ya no trabaja con tu dinero.`)
+      ? call(
+          "guardar",
+          "mirror/stop",
+          { agent: r.key },
+          `${name} ya no trabaja con tu dinero.`,
+          openNow.length
+            ? `Retirarlo todo cierra ahora a mercado sus ${openNow.length} posiciones abiertas (${openNames}). ¿Seguro?\n\nSi prefieres que terminen solas con su stop, cancela, pausa la copia y déjale 5 €.`
+            : undefined,
+        )
       : call("guardar", "mirror/set", { agent: r.key, budget: target, mode: "real" }, mode === "add" ? `Ahora le das ${eur(target, 2)}.` : `Ahora le das ${eur(target, 2)}.`);
 
   return (
@@ -578,7 +589,13 @@ function ManageModal({ r, funds, onClose }: { r: Row; funds: Mirrors["funds"]["k
             </button>
           </div>
           <p className="text-xs text-slate-500">
-            {value > 0 ? (target <= 0 ? "Retiras todo: deja de trabajar con tu dinero." : `Le quedarán ${eur(target, 2)} para sus próximas compras.`) : "Mínimo 5 €. Se aplica a sus próximas compras."}
+            {value > 0
+              ? target <= 0
+                ? openNow.length
+                  ? `Retiras todo: deja de trabajar con tu dinero y se cierran ya sus posiciones abiertas (${openNames}). Para que terminen solas, déjale 5 €.`
+                  : "Retiras todo: deja de trabajar con tu dinero."
+                : `Le quedarán ${eur(target, 2)} para sus próximas compras. Lo que tiene abierto sigue igual.`
+              : "Mínimo 5 €. Se aplica a sus próximas compras; lo que tiene abierto sigue igual."}
             {r.mirror?.mode !== "real" && r.mirror && " Al guardar, pasa a dinero real."}
           </p>
 
