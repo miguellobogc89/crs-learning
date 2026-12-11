@@ -324,7 +324,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
           {tab === "abiertas" && (
             <OperationList
               className="px-4"
-              ops={sortOps(opsFromPositions(a.positions as PositionView[], a.name))}
+              ops={sortOps(opsFromPositions(a.positions as PositionView[], a.name, 0, a.spec?.leverage ?? null))}
               empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Ahora mismo no tiene nada: todo en efectivo.</p>}
             />
           )}
@@ -332,7 +332,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
           {tab === "historial" && (
             <OperationList
               className="px-4"
-              ops={sortOps(opsFromPositions(a.closed as PositionView[], a.name))}
+              ops={sortOps(opsFromPositions(a.closed as PositionView[], a.name, 0, a.spec?.leverage ?? null))}
               empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha cerrado ninguna operación.</p>}
             />
           )}

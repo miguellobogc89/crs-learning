@@ -1,4 +1,5 @@
 "use client";
+import { kamikazeByKey } from "@/lib/trading/kamikaze/roster";
 // Resumen (primera pestaña de Inicio): ¿cómo va mi dinero? Con dinero real, las mismas cifras que Mi cartera,
 // la rentabilidad sin contar ingresos (día, semana, mes, todo), lo que hay abierto y las últimas operaciones.
 // Los indicadores detallados del mercado quedan en un desplegable al final.
@@ -169,7 +170,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const closedOps = realOps.filter((o) => !isOpen(o));
   const waiting = (mirrors?.mirrors ?? []).filter(m => m.active && m.mode === "real");
   // Virtual se ve exactamente igual que real: mismo saldo con su %, misma gráfica de rentabilidad y mismas listas.
-  const virtualOps = sortOps((virtual?.copies ?? []).flatMap((c) => opsFromPositions([...c.positions, ...c.closed] as PositionView[], c.name)));
+  const virtualOps = sortOps((virtual?.copies ?? []).flatMap((c) => opsFromPositions([...c.positions, ...c.closed] as PositionView[], c.name, 0, kamikazeByKey(c.agent)?.leverage ?? null)));
   const virtualEvents = (virtual?.copies ?? [])
     .flatMap((c) => c.closed.map((p) => ({ at: new Date(p.exitDay ?? p.createdAt).toISOString(), result: p.pnl ?? 0, kind: "agente" as const, agent: c.agent, symbol: p.symbol })))
     .sort((a, b) => a.at.localeCompare(b.at));

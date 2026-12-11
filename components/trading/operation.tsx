@@ -101,8 +101,8 @@ export function opsFromManual(trades: ManualTrade[]): Op[] {
     }));
 }
 
-/** Posiciones simuladas de un agente (su ficha) o de una copia virtual. */
-export function opsFromPositions(positions: PositionView[], origin: string | null, feePct = 0): Op[] {
+/** Posiciones simuladas de un agente (su ficha) o de una copia virtual. `leverage`: el del agente (sus cortos). */
+export function opsFromPositions(positions: PositionView[], origin: string | null, feePct = 0, leverage: number | null = null): Op[] {
   return positions
     .filter((p) => p.status === "abierta" || p.status === "pendiente" || p.status === "cerrada")
     .map((p) => {
@@ -115,8 +115,8 @@ export function opsFromPositions(positions: PositionView[], origin: string | nul
         mode: "virtual",
         status: p.status,
         short,
-        leverage: null,
-        margin: null,
+        leverage: short && leverage && leverage > 1 ? leverage : null,
+        margin: short && leverage && leverage > 1 && entry && p.quantity ? (entry * p.quantity) / leverage : null,
         invested: entry && p.quantity ? entry * p.quantity : 0,
         entry,
         price: p.lastPrice ?? null,
@@ -319,7 +319,7 @@ function detailRows(o: Op): [string, string, string][] {
   const rows: [string, string, string][] = o.short
     ? [
         ["Garantía", o.margin != null ? eur(o.margin, 2) : "—", "text-slate-900"],
-        ["Apalancamiento", o.leverage ? `x${o.leverage}` : "x1", "text-slate-900"],
+        ["Apalancamiento", o.leverage && o.leverage > 1 ? `x${o.leverage}` : "Sin apalancar", "text-slate-900"],
         ["Tamaño del corto", eur(o.invested, 2), "text-slate-900"],
       ]
     : [["Invertido", eur(o.invested, 2), "text-slate-900"]];
