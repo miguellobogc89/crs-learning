@@ -22,7 +22,7 @@ export function TradingWorkspace({ tab, virtual = false }: { tab: TradingTab; vi
   else if (tab === "cartera") {
     body = virtual ? (
       <>
-        <ShellMeta title={VIRTUAL_PORTFOLIO_TITLE} />
+        <ShellMeta title={VIRTUAL_PORTFOLIO_TITLE} back={{ href: "/trading/cartera", label: "Mi cartera" }} />
         <PortfolioPanel onOpenChart={(symbol) => router.push(`/trading/mercado?${new URLSearchParams({ tab: "valores", symbol })}`)} />
       </>
     ) : <CarteraPanel />;

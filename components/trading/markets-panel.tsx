@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ShellMeta } from "./shell";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { api, errorText } from "./format";
@@ -70,6 +71,7 @@ export function MarketsPanel() {
           <LibraryPanel />
         ) : symbol ? (
           <div className="space-y-4">
+            <ShellMeta title={symbol.replace(/-EUR$/, "")} back={{ href: `${BASE}?tab=valores`, label: "Valores" }} />
             <button
               type="button"
               onClick={backToValues}

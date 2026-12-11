@@ -7,7 +7,7 @@
 //   con la hamburguesa de la barra.
 // - tablet en horizontal y ordenador (≥ 1024 px): barra lateral completa, como antes.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { moduleHref } from "@/lib/app/module-domains";
 import { useModuleHostname } from "@/lib/app/use-module-hostname";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -54,7 +54,14 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
   const tabDef = TRADING_TABS.find((t) => t.key === section) ?? TRADING_TABS[0];
   const [meta, setMeta] = useState<Meta | null>(null);
   const title = meta?.title ?? (child ? "" : tabDef.label);
-  const back = child ? meta?.back ?? { href: `/trading/${section}`, label: tabDef.label } : undefined;
+  const back = meta?.back ?? (child ? { href: `/trading/${section}`, label: tabDef.label } : undefined);
+  // Móvil (como Finanzas): flecha de atrás en todo lo que no es una de las cuatro secciones de la barra de abajo
+  // (detalles, ficha de un valor, cartera virtual, y Conexiones, Notificaciones o Laboratorio, que se abren desde
+  // el menú). Atrás vuelve a la pantalla anterior; si no hay (enlace directo), a su sección o a Inicio.
+  const root = ["inicio", "mercado", "agentes", "cartera"].includes(section);
+  const mobileBack = back ?? (root ? undefined : { href: "/trading/inicio", label: "Inicio" });
+  const router = useRouter();
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push(moduleHref(mobileBack?.href ?? "/trading/inicio", hostname)));
   const fitted = child || isFittedTab(section);
   const Icon = tabDef.icon;
   const [open, setOpen] = useState(false);
@@ -112,11 +119,11 @@ export function TradingShell({ children, user }: { children: ReactNode; user: Tr
       >
         {/* Móvil: barra fina con el menú y el título. */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          {back ? (
+          {mobileBack ? (
             // Pantalla de detalle (como en Finanzas): flecha de atrás a la izquierda y su nombre al lado.
-            <Link href={moduleHref(back.href, hostname)} aria-label={`Volver a ${back.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
+            <button type="button" onClick={goBack} aria-label={`Volver a ${mobileBack.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
               <ArrowLeft className="h-5 w-5" />
-            </Link>
+            </button>
           ) : (
             <button type="button" onClick={() => setOpen(true)} aria-label="Abrir el menú" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100">
               <Menu className="h-5 w-5" />
