@@ -59,6 +59,11 @@ export type SwarmVariant = {
    */
   stopRule?: { breakeven?: { armR: number }; tighten?: { armR: number; trailR: number }; partial?: { atR: number } };
   /**
+   * Asegurar en % (11/12/2026): cuando el corto llega a ir armPct % a favor, el stop baja como poco a entrada − lockPct %
+   * (0 = a la entrada); con trailPct, además, desde ahí persigue a trailPct % del mínimo.
+   */
+  lock?: { armPct: number; lockPct: number; trailPct?: number };
+  /**
    * Cortos de ENJAMBRE «a tiro corto»: stop fijo a stopR·R por encima de la entrada y objetivo fijo a targetR·R por
    * debajo (R = riesgo de la regla normal), sin stop que baja. Con velas de 1 h no se sabe qué tocó antes si en la
    * misma hora se tocan los dos: «optimistic» cuenta el objetivo; si no, el stop (lo prudente).
@@ -365,6 +370,11 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
             const gainR = (p.entry - p.low) / p.risk;
             if (sr.breakeven && gainR >= sr.breakeven.armR) p.stop = Math.min(p.stop, p.entry * (1 - entryFee - exitFee));
             if (sr.tighten && gainR >= sr.tighten.armR) p.stop = Math.min(p.stop, p.low + sr.tighten.trailR * p.risk);
+          }
+          const lk = variant.lock;
+          if (lk && p.short && p.hedgeFor === undefined && p.low !== undefined && (p.entry - p.low) / p.entry >= lk.armPct / 100) {
+            p.stop = Math.min(p.stop, p.entry * (1 - lk.lockPct / 100));
+            if (lk.trailPct) p.stop = Math.min(p.stop, p.low * (1 + lk.trailPct / 100));
           }
           const gR = p.risk && p.risk > 0 ? (p.entry - p.low) / p.risk : 0;
           // Dejar correr: a partir de armR·R el stop baja más despacio (a trailR·R del mínimo).

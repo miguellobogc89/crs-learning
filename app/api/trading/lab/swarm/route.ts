@@ -65,7 +65,9 @@ export async function GET(req: Request) {
   const marketsRule = q.get("regla") === "mercados";
   // «regla=detectores» (10/12/2026): reglas que, mirando solo el pasado, deciden cada día si se permiten cortos.
   const detRule = q.get("regla") === "detectores";
-  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : detRule ? 32 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
+  // «regla=asegurar» (11/12/2026): CENTINELA (stop ×2 + freno H) asegurando beneficio al ir un % a favor.
+  const lockRule = q.get("regla") === "asegurar";
+  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : detRule || lockRule ? 32 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < bases.length; i += 8) {
@@ -487,7 +489,7 @@ export async function GET(req: Request) {
   // Detectores: true = «ataque» (no se abren cortos), false = «defensa» (se permiten). Con datos hasta la apertura del día.
   const detMaps: { name: string; map: Map<string, boolean> }[] = [];
   let detStats: unknown = null;
-  if (detRule) {
+  if (detRule || lockRule) {
     const { DAY, dayList, idxv, label } = marketIndex();
     const key = (d: number) => new Date(d).toISOString().slice(0, 10);
     const ret = (d: number, n: number) => {
@@ -534,7 +536,21 @@ export async function GET(req: Request) {
       };
     });
   }
-  const sims = detRule
+  const hMap = detMaps.find((m) => m.name.startsWith("H ·"))?.map;
+  const cen = (name: string, extra: Partial<SwarmVariant> = {}) =>
+    simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 }, ...extra }), from, 1000, hMap ?? attack, funding);
+  const sims = lockRule
+    ? [
+        cen("CENTINELA como ahora"),
+        cen("Al +1 %: stop a la entrada", { lock: { armPct: 1, lockPct: 0 } }),
+        cen("Al +2 %: stop a la entrada", { lock: { armPct: 2, lockPct: 0 } }),
+        cen("Al +2 %: asegura +1 %", { lock: { armPct: 2, lockPct: 1 } }),
+        cen("Al +3 %: asegura +2 %", { lock: { armPct: 3, lockPct: 2 } }),
+        cen("Al +4 %: asegura +2 %", { lock: { armPct: 4, lockPct: 2 } }),
+        cen("Al +2 %: persigue a 2 % del mínimo", { lock: { armPct: 2, lockPct: 0, trailPct: 2 } }),
+        cen("Al +3 %: persigue a 1,5 % del mínimo", { lock: { armPct: 3, lockPct: 1, trailPct: 1.5 } }),
+      ]
+    : detRule
     ? [
         simulateSwarm(series, btc, all(x3("ENJAMBRE x3 sin freno", { slippage: RS })), from, 1000, attack, funding),
         simulateSwarm(series, btc, x3("ENJAMBRE x3 con el freno actual", { slippage: RS }), from, 1000, attack, funding),
@@ -600,6 +616,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
