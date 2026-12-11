@@ -103,7 +103,7 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
   const last = L(1);
   const prevs = Array.from({ length: 20 }, (_, i) => L(i + 2));
   if (!last || prevs.some((v) => !v) || !L(4) || !L(8)) return null;
-  const ma = prevs.reduce((a, v) => a + v!, 0) / 20;
+  const ma = prevs.reduce<number>((a, v) => a + (v ?? 0), 0) / 20;
   const ret1 = last / L(2)! - 1;
   const ret3 = last / L(4)! - 1;
   const ret7 = last / L(8)! - 1;
