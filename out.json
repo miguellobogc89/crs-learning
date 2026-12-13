@@ -1,0 +1,2470 @@
+{
+ "monedas": 29,
+ "ideas_probadas": 2880,
+ "periodos": {
+  "busqueda": [
+   "2020-01-01",
+   "2023-07-01"
+  ],
+  "validacion": [
+   "2023-07-01",
+   "2025-01-01"
+  ],
+  "examen": [
+   "2025-01-01",
+   "2100-01-01"
+  ]
+ },
+ "costes": {
+  "kraken": 0.0028,
+  "barato": 0.0008
+ },
+ "candidatas_kraken": 0,
+ "pasan_validacion_kraken": [],
+ "candidatas_barato": 0,
+ "pasan_validacion_barato": [],
+ "ventaja_bruta_por_nivel": [
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 16080,
+   "bruto_op_pct": 0.061
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 3397,
+   "bruto_op_pct": 0.058
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 3988,
+   "bruto_op_pct": 0.048
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 14687,
+   "bruto_op_pct": 0.044
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 9225,
+   "bruto_op_pct": 0.041
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 8109,
+   "bruto_op_pct": 0.038
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 65791,
+   "bruto_op_pct": 0.028
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 15119,
+   "bruto_op_pct": 0.027
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 46485,
+   "bruto_op_pct": 0.027
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 19805,
+   "bruto_op_pct": 0.027
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 58418,
+   "bruto_op_pct": 0.024
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 15683,
+   "bruto_op_pct": 0.023
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 60244,
+   "bruto_op_pct": 0.021
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 10315,
+   "bruto_op_pct": 0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 11580,
+   "bruto_op_pct": 0.019
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 179743,
+   "bruto_op_pct": 0.019
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 11464,
+   "bruto_op_pct": 0.017
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 15898,
+   "bruto_op_pct": 0.016
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 53035,
+   "bruto_op_pct": 0.016
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 38455,
+   "bruto_op_pct": 0.014
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 202169,
+   "bruto_op_pct": 0.014
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 10302,
+   "bruto_op_pct": 0.014
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 205560,
+   "bruto_op_pct": 0.014
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 40123,
+   "bruto_op_pct": 0.014
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 48863,
+   "bruto_op_pct": 0.013
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 56263,
+   "bruto_op_pct": 0.013
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 13286,
+   "bruto_op_pct": 0.012
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 262573,
+   "bruto_op_pct": 0.012
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 54457,
+   "bruto_op_pct": 0.012
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 93021,
+   "bruto_op_pct": 0.011
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 56726,
+   "bruto_op_pct": 0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 74841,
+   "bruto_op_pct": 0.01
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 69367,
+   "bruto_op_pct": 0.01
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 35975,
+   "bruto_op_pct": 0.009
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 179183,
+   "bruto_op_pct": 0.009
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 18900,
+   "bruto_op_pct": 0.008
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 33206,
+   "bruto_op_pct": 0.008
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 85632,
+   "bruto_op_pct": 0.007
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 62784,
+   "bruto_op_pct": 0.007
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 12838,
+   "bruto_op_pct": 0.007
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 43172,
+   "bruto_op_pct": 0.007
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 44275,
+   "bruto_op_pct": 0.007
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 102975,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 17428,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 13430,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 69915,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 81544,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 12206,
+   "bruto_op_pct": 0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 20168,
+   "bruto_op_pct": 0.004
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 51632,
+   "bruto_op_pct": 0.004
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 14620,
+   "bruto_op_pct": 0.003
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 21022,
+   "bruto_op_pct": 0.003
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 36151,
+   "bruto_op_pct": 0.003
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 48311,
+   "bruto_op_pct": 0.002
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 203135,
+   "bruto_op_pct": 0.002
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 11139,
+   "bruto_op_pct": 0.002
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 96506,
+   "bruto_op_pct": 0.001
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 76994,
+   "bruto_op_pct": -0.0
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 62220,
+   "bruto_op_pct": 0.0
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 74858,
+   "bruto_op_pct": 0.0
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 22065,
+   "bruto_op_pct": 0.0
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 7026,
+   "bruto_op_pct": 0.0
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 61879,
+   "bruto_op_pct": -0.0
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 18171,
+   "bruto_op_pct": -0.0
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 15848,
+   "bruto_op_pct": -0.001
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 68549,
+   "bruto_op_pct": -0.001
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 69476,
+   "bruto_op_pct": -0.001
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 85682,
+   "bruto_op_pct": -0.002
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 38823,
+   "bruto_op_pct": -0.002
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 263272,
+   "bruto_op_pct": -0.002
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 17710,
+   "bruto_op_pct": -0.003
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 4861,
+   "bruto_op_pct": -0.003
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 53828,
+   "bruto_op_pct": -0.004
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 105856,
+   "bruto_op_pct": -0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 22771,
+   "bruto_op_pct": -0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "barrido",
+   "lado": "corto",
+   "n": 5479,
+   "bruto_op_pct": -0.005
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 18131,
+   "bruto_op_pct": -0.005
+  },
+  {
+   "tf": 5,
+   "nivel": "poc",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 77534,
+   "bruto_op_pct": -0.006
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 60697,
+   "bruto_op_pct": -0.006
+  },
+  {
+   "tf": 5,
+   "nivel": "vwap",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 40790,
+   "bruto_op_pct": -0.006
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 9495,
+   "bruto_op_pct": -0.007
+  },
+  {
+   "tf": 5,
+   "nivel": "val",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 65724,
+   "bruto_op_pct": -0.008
+  },
+  {
+   "tf": 5,
+   "nivel": "min_ayer",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 13172,
+   "bruto_op_pct": -0.009
+  },
+  {
+   "tf": 5,
+   "nivel": "max_ayer",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 41254,
+   "bruto_op_pct": -0.01
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 17866,
+   "bruto_op_pct": -0.01
+  },
+  {
+   "tf": 5,
+   "nivel": "vah",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 64796,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 16010,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 84605,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 60222,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 206757,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "vwap",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 55550,
+   "bruto_op_pct": -0.011
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 24572,
+   "bruto_op_pct": -0.012
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 81991,
+   "bruto_op_pct": -0.012
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 76201,
+   "bruto_op_pct": -0.013
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "toque",
+   "lado": "corto",
+   "n": 18522,
+   "bruto_op_pct": -0.013
+  },
+  {
+   "tf": 15,
+   "nivel": "poc",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 69448,
+   "bruto_op_pct": -0.014
+  },
+  {
+   "tf": 15,
+   "nivel": "val",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 24378,
+   "bruto_op_pct": -0.014
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 6497,
+   "bruto_op_pct": -0.014
+  },
+  {
+   "tf": 5,
+   "nivel": "resistencia_1h",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 46313,
+   "bruto_op_pct": -0.016
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 46813,
+   "bruto_op_pct": -0.017
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 46412,
+   "bruto_op_pct": -0.018
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 62218,
+   "bruto_op_pct": -0.018
+  },
+  {
+   "tf": 5,
+   "nivel": "max_semana",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 16642,
+   "bruto_op_pct": -0.019
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 19418,
+   "bruto_op_pct": -0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 65642,
+   "bruto_op_pct": -0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "min_ayer",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 50539,
+   "bruto_op_pct": -0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 22038,
+   "bruto_op_pct": -0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 39832,
+   "bruto_op_pct": -0.02
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 53462,
+   "bruto_op_pct": -0.021
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "ruptura",
+   "lado": "largo",
+   "n": 45462,
+   "bruto_op_pct": -0.022
+  },
+  {
+   "tf": 15,
+   "nivel": "resistencia_1h",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 13447,
+   "bruto_op_pct": -0.022
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 40710,
+   "bruto_op_pct": -0.023
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 63740,
+   "bruto_op_pct": -0.024
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 15227,
+   "bruto_op_pct": -0.027
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "lado": "largo",
+   "n": 15929,
+   "bruto_op_pct": -0.028
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 5241,
+   "bruto_op_pct": -0.033
+  },
+  {
+   "tf": 15,
+   "nivel": "max_ayer",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 12089,
+   "bruto_op_pct": -0.034
+  },
+  {
+   "tf": 15,
+   "nivel": "vah",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 19095,
+   "bruto_op_pct": -0.037
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "ruptura",
+   "lado": "corto",
+   "n": 14073,
+   "bruto_op_pct": -0.039
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "barrido",
+   "lado": "largo",
+   "n": 5681,
+   "bruto_op_pct": -0.054
+  }
+ ],
+ "mejor_bruto_busqueda": [
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 442,
+    "net_op_pct": 0.035,
+    "bruto_op_pct": 0.315,
+    "acierto_pct": 32.1,
+    "anual_pct": 0.2,
+    "t": 0.16,
+    "anos": {
+     "2020": 0.2,
+     "2021": -0.7,
+     "2022": 1.9,
+     "2023": -0.8
+    }
+   },
+   "busqueda_barato": {
+    "n": 442,
+    "net_op_pct": 0.235,
+    "bruto_op_pct": 0.315,
+    "acierto_pct": 32.1,
+    "anual_pct": 1.0,
+    "t": 1.05,
+    "anos": {
+     "2020": 0.7,
+     "2021": -0.0,
+     "2022": 3.5,
+     "2023": -0.5
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 227,
+    "net_op_pct": 0.001,
+    "bruto_op_pct": 0.281,
+    "acierto_pct": 31.7,
+    "anual_pct": 0.0,
+    "t": 0.0,
+    "anos": {
+     "2020": 0.7,
+     "2021": -0.8,
+     "2022": 1.0,
+     "2023": -0.9
+    }
+   },
+   "busqueda_barato": {
+    "n": 227,
+    "net_op_pct": 0.201,
+    "bruto_op_pct": 0.281,
+    "acierto_pct": 31.7,
+    "anual_pct": 0.5,
+    "t": 0.67,
+    "anos": {
+     "2020": 1.0,
+     "2021": -0.5,
+     "2022": 1.8,
+     "2023": -0.7
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 606,
+    "net_op_pct": -0.045,
+    "bruto_op_pct": 0.235,
+    "acierto_pct": 32.5,
+    "anual_pct": -0.3,
+    "t": -0.28,
+    "anos": {
+     "2020": 0.2,
+     "2021": -0.7,
+     "2022": 1.0,
+     "2023": -1.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 606,
+    "net_op_pct": 0.155,
+    "bruto_op_pct": 0.235,
+    "acierto_pct": 32.8,
+    "anual_pct": 0.9,
+    "t": 0.95,
+    "anos": {
+     "2020": 0.8,
+     "2021": 0.1,
+     "2022": 3.2,
+     "2023": -0.9
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 483,
+    "net_op_pct": -0.048,
+    "bruto_op_pct": 0.232,
+    "acierto_pct": 30.0,
+    "anual_pct": -0.2,
+    "t": -0.43,
+    "anos": {
+     "2020": 0.3,
+     "2021": -1.0,
+     "2022": -0.1,
+     "2023": 0.0
+    }
+   },
+   "busqueda_barato": {
+    "n": 483,
+    "net_op_pct": 0.152,
+    "bruto_op_pct": 0.232,
+    "acierto_pct": 30.0,
+    "anual_pct": 0.7,
+    "t": 1.31,
+    "anos": {
+     "2020": 0.8,
+     "2021": -0.1,
+     "2022": 1.6,
+     "2023": 0.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 227,
+    "net_op_pct": -0.055,
+    "bruto_op_pct": 0.225,
+    "acierto_pct": 37.9,
+    "anual_pct": -0.1,
+    "t": -0.24,
+    "anos": {
+     "2020": 0.5,
+     "2021": -0.0,
+     "2022": -0.1,
+     "2023": -0.8
+    }
+   },
+   "busqueda_barato": {
+    "n": 227,
+    "net_op_pct": 0.145,
+    "bruto_op_pct": 0.225,
+    "acierto_pct": 37.9,
+    "anual_pct": 0.3,
+    "t": 0.64,
+    "anos": {
+     "2020": 0.8,
+     "2021": 0.3,
+     "2022": 0.6,
+     "2023": -0.6
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "sin filtro",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 1125,
+    "net_op_pct": -0.057,
+    "bruto_op_pct": 0.223,
+    "acierto_pct": 29.8,
+    "anual_pct": -0.6,
+    "t": -0.5,
+    "anos": {
+     "2020": -0.6,
+     "2021": -1.0,
+     "2022": -0.2,
+     "2023": -0.4
+    }
+   },
+   "busqueda_barato": {
+    "n": 1125,
+    "net_op_pct": 0.143,
+    "bruto_op_pct": 0.223,
+    "acierto_pct": 29.8,
+    "anual_pct": 1.6,
+    "t": 1.23,
+    "anos": {
+     "2020": 0.6,
+     "2021": 1.2,
+     "2022": 3.5,
+     "2023": 0.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 442,
+    "net_op_pct": -0.078,
+    "bruto_op_pct": 0.202,
+    "acierto_pct": 37.3,
+    "anual_pct": -0.3,
+    "t": -0.46,
+    "anos": {
+     "2020": -0.1,
+     "2021": -0.4,
+     "2022": -0.1,
+     "2023": -0.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 442,
+    "net_op_pct": 0.122,
+    "bruto_op_pct": 0.202,
+    "acierto_pct": 37.3,
+    "anual_pct": 0.5,
+    "t": 0.71,
+    "anos": {
+     "2020": 0.4,
+     "2021": 0.3,
+     "2022": 1.4,
+     "2023": -0.2
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 757,
+    "net_op_pct": -0.086,
+    "bruto_op_pct": 0.194,
+    "acierto_pct": 32.6,
+    "anual_pct": -0.6,
+    "t": -0.86,
+    "anos": {
+     "2020": -0.9,
+     "2021": -2.3,
+     "2022": 0.8,
+     "2023": 0.1
+    }
+   },
+   "busqueda_barato": {
+    "n": 757,
+    "net_op_pct": 0.114,
+    "bruto_op_pct": 0.194,
+    "acierto_pct": 32.6,
+    "anual_pct": 0.9,
+    "t": 1.15,
+    "anos": {
+     "2020": 0.1,
+     "2021": -0.6,
+     "2022": 2.9,
+     "2023": 0.6
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 1065,
+    "net_op_pct": -0.087,
+    "bruto_op_pct": 0.193,
+    "acierto_pct": 30.7,
+    "anual_pct": -0.9,
+    "t": -0.71,
+    "anos": {
+     "2020": -0.9,
+     "2021": -1.1,
+     "2022": 0.6,
+     "2023": -1.8
+    }
+   },
+   "busqueda_barato": {
+    "n": 1065,
+    "net_op_pct": 0.113,
+    "bruto_op_pct": 0.193,
+    "acierto_pct": 30.9,
+    "anual_pct": 1.2,
+    "t": 0.92,
+    "anos": {
+     "2020": 0.2,
+     "2021": 0.3,
+     "2022": 4.5,
+     "2023": -0.8
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 607,
+    "net_op_pct": -0.087,
+    "bruto_op_pct": 0.193,
+    "acierto_pct": 29.8,
+    "anual_pct": -0.5,
+    "t": -0.65,
+    "anos": {
+     "2020": 0.2,
+     "2021": -0.2,
+     "2022": -0.7,
+     "2023": -1.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 607,
+    "net_op_pct": 0.113,
+    "bruto_op_pct": 0.193,
+    "acierto_pct": 29.8,
+    "anual_pct": 0.7,
+    "t": 0.83,
+    "anos": {
+     "2020": 0.9,
+     "2021": 1.0,
+     "2022": 1.3,
+     "2023": -0.8
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "delta+volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 606,
+    "net_op_pct": -0.097,
+    "bruto_op_pct": 0.183,
+    "acierto_pct": 39.1,
+    "anual_pct": -0.6,
+    "t": -0.82,
+    "anos": {
+     "2020": 0.2,
+     "2021": 0.3,
+     "2022": -1.0,
+     "2023": -1.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 606,
+    "net_op_pct": 0.103,
+    "bruto_op_pct": 0.183,
+    "acierto_pct": 39.3,
+    "anual_pct": 0.6,
+    "t": 0.86,
+    "anos": {
+     "2020": 0.8,
+     "2021": 1.0,
+     "2022": 1.2,
+     "2023": -0.9
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 483,
+    "net_op_pct": -0.104,
+    "bruto_op_pct": 0.176,
+    "acierto_pct": 36.4,
+    "anual_pct": -0.5,
+    "t": -1.22,
+    "anos": {
+     "2020": 0.2,
+     "2021": -0.7,
+     "2022": -1.1,
+     "2023": -0.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 483,
+    "net_op_pct": 0.096,
+    "bruto_op_pct": 0.176,
+    "acierto_pct": 36.4,
+    "anual_pct": 0.5,
+    "t": 1.09,
+    "anos": {
+     "2020": 0.7,
+     "2021": 0.2,
+     "2022": 0.7,
+     "2023": 0.0
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 2203,
+    "net_op_pct": -0.11,
+    "bruto_op_pct": 0.17,
+    "acierto_pct": 32.5,
+    "anual_pct": -2.4,
+    "t": -0.68,
+    "anos": {
+     "2020": 0.3,
+     "2021": 2.3,
+     "2022": -7.2,
+     "2023": -3.7
+    }
+   },
+   "busqueda_barato": {
+    "n": 2203,
+    "net_op_pct": 0.09,
+    "bruto_op_pct": 0.17,
+    "acierto_pct": 33.3,
+    "anual_pct": 2.0,
+    "t": 0.55,
+    "anos": {
+     "2020": 2.1,
+     "2021": 5.2,
+     "2022": 0.8,
+     "2023": -1.3
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 3549,
+    "net_op_pct": -0.117,
+    "bruto_op_pct": 0.163,
+    "acierto_pct": 32.4,
+    "anual_pct": -4.1,
+    "t": -1.01,
+    "anos": {
+     "2020": -4.2,
+     "2021": 4.4,
+     "2022": -7.8,
+     "2023": -6.7
+    }
+   },
+   "busqueda_barato": {
+    "n": 3549,
+    "net_op_pct": 0.083,
+    "bruto_op_pct": 0.163,
+    "acierto_pct": 33.2,
+    "anual_pct": 2.9,
+    "t": 0.71,
+    "anos": {
+     "2020": -0.1,
+     "2021": 9.8,
+     "2022": 3.3,
+     "2023": -2.9
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 224,
+    "net_op_pct": -0.118,
+    "bruto_op_pct": 0.162,
+    "acierto_pct": 29.5,
+    "anual_pct": -0.3,
+    "t": -0.71,
+    "anos": {
+     "2020": -0.1,
+     "2021": -0.8,
+     "2022": -0.0,
+     "2023": 0.0
+    }
+   },
+   "busqueda_barato": {
+    "n": 224,
+    "net_op_pct": 0.082,
+    "bruto_op_pct": 0.162,
+    "acierto_pct": 29.5,
+    "anual_pct": 0.2,
+    "t": 0.5,
+    "anos": {
+     "2020": 0.2,
+     "2021": -0.4,
+     "2022": 0.8,
+     "2023": 0.1
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 2457,
+    "net_op_pct": -0.125,
+    "bruto_op_pct": 0.155,
+    "acierto_pct": 30.5,
+    "anual_pct": -3.0,
+    "t": -1.28,
+    "anos": {
+     "2020": -2.1,
+     "2021": 1.6,
+     "2022": -8.1,
+     "2023": -2.0
+    }
+   },
+   "busqueda_barato": {
+    "n": 2457,
+    "net_op_pct": 0.075,
+    "bruto_op_pct": 0.155,
+    "acierto_pct": 30.9,
+    "anual_pct": 1.8,
+    "t": 0.76,
+    "anos": {
+     "2020": 0.2,
+     "2021": 4.6,
+     "2022": 0.9,
+     "2023": 0.7
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 607,
+    "net_op_pct": -0.126,
+    "bruto_op_pct": 0.154,
+    "acierto_pct": 36.2,
+    "anual_pct": -0.8,
+    "t": -1.13,
+    "anos": {
+     "2020": -0.0,
+     "2021": -0.5,
+     "2022": -1.0,
+     "2023": -1.1
+    }
+   },
+   "busqueda_barato": {
+    "n": 607,
+    "net_op_pct": 0.074,
+    "bruto_op_pct": 0.154,
+    "acierto_pct": 36.2,
+    "anual_pct": 0.4,
+    "t": 0.65,
+    "anos": {
+     "2020": 0.6,
+     "2021": 0.7,
+     "2022": 1.0,
+     "2023": -0.8
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "sin filtro",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 3865,
+    "net_op_pct": -0.126,
+    "bruto_op_pct": 0.154,
+    "acierto_pct": 31.0,
+    "anual_pct": -4.8,
+    "t": -1.08,
+    "anos": {
+     "2020": -2.2,
+     "2021": 1.1,
+     "2022": -10.2,
+     "2023": -5.4
+    }
+   },
+   "busqueda_barato": {
+    "n": 3865,
+    "net_op_pct": 0.074,
+    "bruto_op_pct": 0.154,
+    "acierto_pct": 31.5,
+    "anual_pct": 2.8,
+    "t": 0.63,
+    "anos": {
+     "2020": 1.2,
+     "2021": 6.6,
+     "2022": 3.6,
+     "2023": -1.5
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 4016,
+    "net_op_pct": -0.128,
+    "bruto_op_pct": 0.152,
+    "acierto_pct": 30.2,
+    "anual_pct": -5.1,
+    "t": -1.74,
+    "anos": {
+     "2020": -5.1,
+     "2021": 4.4,
+     "2022": -10.6,
+     "2023": -6.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 4016,
+    "net_op_pct": 0.072,
+    "bruto_op_pct": 0.152,
+    "acierto_pct": 30.6,
+    "anual_pct": 2.8,
+    "t": 0.96,
+    "anos": {
+     "2020": -0.1,
+     "2021": 10.7,
+     "2022": 1.7,
+     "2023": -2.3
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 2746,
+    "net_op_pct": -0.133,
+    "bruto_op_pct": 0.147,
+    "acierto_pct": 30.6,
+    "anual_pct": -3.6,
+    "t": -1.47,
+    "anos": {
+     "2020": -2.9,
+     "2021": 1.8,
+     "2022": -9.3,
+     "2023": -2.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 2746,
+    "net_op_pct": 0.067,
+    "bruto_op_pct": 0.147,
+    "acierto_pct": 30.9,
+    "anual_pct": 1.8,
+    "t": 0.72,
+    "anos": {
+     "2020": -0.3,
+     "2021": 5.3,
+     "2022": 0.7,
+     "2023": 0.6
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 1037,
+    "net_op_pct": -0.137,
+    "bruto_op_pct": 0.143,
+    "acierto_pct": 30.3,
+    "anual_pct": -1.4,
+    "t": -1.1,
+    "anos": {
+     "2020": -0.1,
+     "2021": -2.1,
+     "2022": -0.8,
+     "2023": -1.9
+    }
+   },
+   "busqueda_barato": {
+    "n": 1037,
+    "net_op_pct": 0.063,
+    "bruto_op_pct": 0.143,
+    "acierto_pct": 30.7,
+    "anual_pct": 0.6,
+    "t": 0.5,
+    "anos": {
+     "2020": 1.2,
+     "2021": -0.5,
+     "2022": 2.5,
+     "2023": -1.0
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 2203,
+    "net_op_pct": -0.137,
+    "bruto_op_pct": 0.143,
+    "acierto_pct": 38.2,
+    "anual_pct": -3.0,
+    "t": -1.03,
+    "anos": {
+     "2020": -0.2,
+     "2021": 1.8,
+     "2022": -7.5,
+     "2023": -4.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 2203,
+    "net_op_pct": 0.063,
+    "bruto_op_pct": 0.143,
+    "acierto_pct": 38.6,
+    "anual_pct": 1.4,
+    "t": 0.47,
+    "anos": {
+     "2020": 1.6,
+     "2021": 4.7,
+     "2022": 0.6,
+     "2023": -2.0
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 4506,
+    "net_op_pct": -0.138,
+    "bruto_op_pct": 0.142,
+    "acierto_pct": 30.1,
+    "anual_pct": -6.1,
+    "t": -1.97,
+    "anos": {
+     "2020": -6.4,
+     "2021": 4.8,
+     "2022": -12.9,
+     "2023": -6.9
+    }
+   },
+   "busqueda_barato": {
+    "n": 4506,
+    "net_op_pct": 0.062,
+    "bruto_op_pct": 0.142,
+    "acierto_pct": 30.5,
+    "anual_pct": 2.8,
+    "t": 0.87,
+    "anos": {
+     "2020": -0.9,
+     "2021": 12.0,
+     "2022": 0.9,
+     "2023": -2.3
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 472,
+    "net_op_pct": -0.142,
+    "bruto_op_pct": 0.138,
+    "acierto_pct": 29.4,
+    "anual_pct": -0.7,
+    "t": -1.43,
+    "anos": {
+     "2020": -0.5,
+     "2021": -1.2,
+     "2022": -0.5,
+     "2023": -0.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 472,
+    "net_op_pct": 0.058,
+    "bruto_op_pct": 0.138,
+    "acierto_pct": 29.4,
+    "anual_pct": 0.3,
+    "t": 0.57,
+    "anos": {
+     "2020": 0.0,
+     "2021": -0.1,
+     "2022": 1.0,
+     "2023": 0.0
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 767,
+    "net_op_pct": -0.146,
+    "bruto_op_pct": 0.134,
+    "acierto_pct": 28.6,
+    "anual_pct": -1.1,
+    "t": -0.93,
+    "anos": {
+     "2020": -1.1,
+     "2021": -1.3,
+     "2022": -0.3,
+     "2023": -1.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 767,
+    "net_op_pct": 0.054,
+    "bruto_op_pct": 0.134,
+    "acierto_pct": 28.6,
+    "anual_pct": 0.4,
+    "t": 0.34,
+    "anos": {
+     "2020": -0.1,
+     "2021": 0.3,
+     "2022": 2.0,
+     "2023": -0.8
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "sin filtro",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 1125,
+    "net_op_pct": -0.147,
+    "bruto_op_pct": 0.133,
+    "acierto_pct": 35.6,
+    "anual_pct": -1.6,
+    "t": -1.58,
+    "anos": {
+     "2020": -0.8,
+     "2021": -1.7,
+     "2022": -2.8,
+     "2023": -0.4
+    }
+   },
+   "busqueda_barato": {
+    "n": 1125,
+    "net_op_pct": 0.053,
+    "bruto_op_pct": 0.133,
+    "acierto_pct": 35.6,
+    "anual_pct": 0.6,
+    "t": 0.58,
+    "anos": {
+     "2020": 0.4,
+     "2021": 0.6,
+     "2022": 0.9,
+     "2023": 0.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 1,
+   "lado": "largo",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 335,
+    "net_op_pct": -0.148,
+    "bruto_op_pct": 0.132,
+    "acierto_pct": 51.6,
+    "anual_pct": -0.5,
+    "t": -1.12,
+    "anos": {
+     "2020": -0.8,
+     "2021": 1.0,
+     "2022": -1.6,
+     "2023": -0.4
+    }
+   },
+   "busqueda_barato": {
+    "n": 335,
+    "net_op_pct": 0.052,
+    "bruto_op_pct": 0.132,
+    "acierto_pct": 51.6,
+    "anual_pct": 0.2,
+    "t": 0.39,
+    "anos": {
+     "2020": -0.2,
+     "2021": 1.7,
+     "2022": -0.7,
+     "2023": -0.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 3147,
+    "net_op_pct": -0.149,
+    "bruto_op_pct": 0.131,
+    "acierto_pct": 32.3,
+    "anual_pct": -4.6,
+    "t": -1.27,
+    "anos": {
+     "2020": -4.1,
+     "2021": 2.8,
+     "2022": -8.6,
+     "2023": -6.3
+    }
+   },
+   "busqueda_barato": {
+    "n": 3147,
+    "net_op_pct": 0.051,
+    "bruto_op_pct": 0.131,
+    "acierto_pct": 33.1,
+    "anual_pct": 1.6,
+    "t": 0.43,
+    "anos": {
+     "2020": -0.4,
+     "2021": 7.6,
+     "2022": 1.2,
+     "2023": -2.8
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "sin filtro",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 3865,
+    "net_op_pct": -0.152,
+    "bruto_op_pct": 0.128,
+    "acierto_pct": 37.5,
+    "anual_pct": -5.8,
+    "t": -1.65,
+    "anos": {
+     "2020": -2.0,
+     "2021": 0.1,
+     "2022": -12.3,
+     "2023": -6.1
+    }
+   },
+   "busqueda_barato": {
+    "n": 3865,
+    "net_op_pct": 0.048,
+    "bruto_op_pct": 0.128,
+    "acierto_pct": 37.7,
+    "anual_pct": 1.8,
+    "t": 0.51,
+    "anos": {
+     "2020": 1.5,
+     "2021": 5.6,
+     "2022": 1.5,
+     "2023": -2.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "max_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "largo",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 556,
+    "net_op_pct": -0.153,
+    "bruto_op_pct": 0.127,
+    "acierto_pct": 26.8,
+    "anual_pct": -0.8,
+    "t": -1.14,
+    "anos": {
+     "2020": -1.9,
+     "2021": 0.2,
+     "2022": -0.6,
+     "2023": -0.6
+    }
+   },
+   "busqueda_barato": {
+    "n": 556,
+    "net_op_pct": 0.047,
+    "bruto_op_pct": 0.127,
+    "acierto_pct": 27.0,
+    "anual_pct": 0.3,
+    "t": 0.35,
+    "anos": {
+     "2020": -1.0,
+     "2021": 1.8,
+     "2022": 0.3,
+     "2023": -0.2
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 4716,
+    "net_op_pct": -0.153,
+    "bruto_op_pct": 0.127,
+    "acierto_pct": 32.6,
+    "anual_pct": -7.2,
+    "t": -1.59,
+    "anos": {
+     "2020": -2.0,
+     "2021": -8.8,
+     "2022": -4.6,
+     "2023": -9.4
+    }
+   },
+   "busqueda_barato": {
+    "n": 4716,
+    "net_op_pct": 0.047,
+    "bruto_op_pct": 0.127,
+    "acierto_pct": 33.5,
+    "anual_pct": 2.2,
+    "t": 0.48,
+    "anos": {
+     "2020": 2.4,
+     "2021": -1.8,
+     "2022": 10.9,
+     "2023": -3.9
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 5633,
+    "net_op_pct": -0.154,
+    "bruto_op_pct": 0.126,
+    "acierto_pct": 30.3,
+    "anual_pct": -8.6,
+    "t": -2.53,
+    "anos": {
+     "2020": -6.9,
+     "2021": -7.4,
+     "2022": -8.6,
+     "2023": -7.0
+    }
+   },
+   "busqueda_barato": {
+    "n": 5633,
+    "net_op_pct": 0.046,
+    "bruto_op_pct": 0.126,
+    "acierto_pct": 30.7,
+    "anual_pct": 2.6,
+    "t": 0.75,
+    "anos": {
+     "2020": -1.5,
+     "2021": 0.8,
+     "2022": 10.4,
+     "2023": -0.7
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "largo",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 335,
+    "net_op_pct": -0.154,
+    "bruto_op_pct": 0.126,
+    "acierto_pct": 34.3,
+    "anual_pct": -0.5,
+    "t": -0.76,
+    "anos": {
+     "2020": -1.0,
+     "2021": 1.6,
+     "2022": -2.1,
+     "2023": -0.3
+    }
+   },
+   "busqueda_barato": {
+    "n": 335,
+    "net_op_pct": 0.046,
+    "bruto_op_pct": 0.126,
+    "acierto_pct": 34.6,
+    "anual_pct": 0.2,
+    "t": 0.23,
+    "anos": {
+     "2020": -0.4,
+     "2021": 2.2,
+     "2022": -1.2,
+     "2023": -0.0
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 224,
+    "net_op_pct": -0.156,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 35.3,
+    "anual_pct": -0.4,
+    "t": -1.29,
+    "anos": {
+     "2020": -0.2,
+     "2021": -0.4,
+     "2022": -0.5,
+     "2023": -0.1
+    }
+   },
+   "busqueda_barato": {
+    "n": 224,
+    "net_op_pct": 0.044,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 35.3,
+    "anual_pct": 0.1,
+    "t": 0.37,
+    "anos": {
+     "2020": 0.1,
+     "2021": -0.0,
+     "2022": 0.3,
+     "2023": -0.0
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 5059,
+    "net_op_pct": -0.156,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 37.7,
+    "anual_pct": -7.8,
+    "t": -3.0,
+    "anos": {
+     "2020": -6.6,
+     "2021": -4.2,
+     "2022": -10.2,
+     "2023": -6.2
+    }
+   },
+   "busqueda_barato": {
+    "n": 5059,
+    "net_op_pct": 0.044,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 37.9,
+    "anual_pct": 2.2,
+    "t": 0.83,
+    "anos": {
+     "2020": -1.7,
+     "2021": 2.9,
+     "2022": 7.1,
+     "2023": -0.6
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "filtro": "delta+volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 5059,
+    "net_op_pct": -0.156,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 30.4,
+    "anual_pct": -7.8,
+    "t": -2.42,
+    "anos": {
+     "2020": -6.7,
+     "2021": -7.0,
+     "2022": -7.0,
+     "2023": -6.5
+    }
+   },
+   "busqueda_barato": {
+    "n": 5059,
+    "net_op_pct": 0.044,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 30.8,
+    "anual_pct": 2.2,
+    "t": 0.67,
+    "anos": {
+     "2020": -1.7,
+     "2021": 0.0,
+     "2022": 10.2,
+     "2023": -0.9
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "volumen",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "todas",
+   "busqueda": {
+    "n": 1721,
+    "net_op_pct": -0.156,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 29.3,
+    "anual_pct": -2.7,
+    "t": -1.63,
+    "anos": {
+     "2020": -3.0,
+     "2021": -2.0,
+     "2022": -1.5,
+     "2023": -2.7
+    }
+   },
+   "busqueda_barato": {
+    "n": 1721,
+    "net_op_pct": 0.044,
+    "bruto_op_pct": 0.124,
+    "acierto_pct": 29.6,
+    "anual_pct": 0.7,
+    "t": 0.45,
+    "anos": {
+     "2020": -0.9,
+     "2021": 0.7,
+     "2022": 4.0,
+     "2023": -1.2
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "soporte_1h",
+   "tipo": "ruptura",
+   "filtro": "volumen",
+   "R": 2,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 5633,
+    "net_op_pct": -0.157,
+    "bruto_op_pct": 0.123,
+    "acierto_pct": 37.6,
+    "anual_pct": -8.8,
+    "t": -3.2,
+    "anos": {
+     "2020": -6.5,
+     "2021": -4.7,
+     "2022": -12.2,
+     "2023": -7.0
+    }
+   },
+   "busqueda_barato": {
+    "n": 5633,
+    "net_op_pct": 0.043,
+    "bruto_op_pct": 0.123,
+    "acierto_pct": 37.8,
+    "anual_pct": 2.4,
+    "t": 0.86,
+    "anos": {
+     "2020": -1.1,
+     "2021": 3.4,
+     "2022": 6.8,
+     "2023": -0.8
+    }
+   }
+  },
+  {
+   "tf": 5,
+   "nivel": "min_semana",
+   "tipo": "barrido",
+   "filtro": "delta+volumen",
+   "R": 1,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 224,
+    "net_op_pct": -0.158,
+    "bruto_op_pct": 0.122,
+    "acierto_pct": 52.7,
+    "anual_pct": -0.4,
+    "t": -1.66,
+    "anos": {
+     "2020": -0.1,
+     "2021": -0.4,
+     "2022": -0.6,
+     "2023": -0.1
+    }
+   },
+   "busqueda_barato": {
+    "n": 224,
+    "net_op_pct": 0.042,
+    "bruto_op_pct": 0.122,
+    "acierto_pct": 52.7,
+    "anual_pct": 0.1,
+    "t": 0.47,
+    "anos": {
+     "2020": 0.2,
+     "2021": 0.1,
+     "2022": 0.2,
+     "2023": -0.0
+    }
+   }
+  },
+  {
+   "tf": 15,
+   "nivel": "min_semana",
+   "tipo": "toque",
+   "filtro": "sin filtro",
+   "R": 3,
+   "lado": "corto",
+   "semaforo": "semáforo",
+   "busqueda": {
+    "n": 2952,
+    "net_op_pct": -0.158,
+    "bruto_op_pct": 0.122,
+    "acierto_pct": 28.7,
+    "anual_pct": -4.6,
+    "t": -2.64,
+    "anos": {
+     "2020": -2.2,
+     "2021": -4.8,
+     "2022": -5.1,
+     "2023": -3.9
+    }
+   },
+   "busqueda_barato": {
+    "n": 2952,
+    "net_op_pct": 0.042,
+    "bruto_op_pct": 0.122,
+    "acierto_pct": 28.8,
+    "anual_pct": 1.2,
+    "t": 0.73,
+    "anos": {
+     "2020": 0.5,
+     "2021": -0.5,
+     "2022": 5.3,
+     "2023": -1.1
+    }
+   }
+  }
+ ]
+}
