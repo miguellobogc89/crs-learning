@@ -599,6 +599,11 @@ export async function GET(req: Request) {
         return a === null || b === null || b === 0 ? null : a / b;
       };
       const both = (...xs: (boolean | null)[]) => (xs.some((x) => x === null) ? null : xs.every(Boolean));
+      if (q.get("umbrales")) {
+        // Robustez del filtro de volatilidad: ¿la mejora aguanta con otros umbrales o solo con 1,5?
+        for (const t of [1.2, 1.3, 1.5, 1.75, 2, 2.5])
+          mk(`H+ · volatilidad 7 d < ${String(t).replace(".", ",")}× 60 d`, (d) => { const v = volRatio(d); return both(h(d), v === null ? null : v < t); });
+      } else {
       mk("H+ · y funding de 3 días no negativo", (d) => { const f = fund(d, 3); return both(h(d), f === null ? null : f >= 0); });
       mk("H+ · y funding de 7 días no negativo", (d) => { const f = fund(d, 7); return both(h(d), f === null ? null : f >= 0); });
       mk("H+ · y menos del 40 % de monedas sobre su media", (d) => { const b = breadth(d); return both(h(d), b === null ? null : b.above < 0.4); });
@@ -606,6 +611,7 @@ export async function GET(req: Request) {
       mk("H+ · y menos de la mitad suben en 3 días", (d) => { const b = breadth(d); return both(h(d), b === null ? null : b.up3 < 0.5); });
       mk("H+ · y volatilidad sin disparar (7 d < 1,5× 60 d)", (d) => { const v = volRatio(d); return both(h(d), v === null ? null : v < 1.5); });
       mk("H+ · funding 3 d no negativo y menos del 40 % sobre su media", (d) => { const f = fund(d, 3), b = breadth(d); return both(h(d), f === null ? null : f >= 0, b === null ? null : b.above < 0.4); });
+      }
     }
     mk("Perfecto (a toro pasado): no hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l !== "subida" && l !== "subida fuerte"; });
     const fromDay = key(from);
@@ -726,6 +732,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? "semaforo-2" : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
