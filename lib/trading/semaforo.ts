@@ -12,6 +12,11 @@
 // «H v2» (13/12/2026, lab: regla «semaforo2»): además, no da cortos si la volatilidad de la última semana se ha
 // disparado (más de 1,5 veces la de 60 días): suele ser el rebote tras un desplome. En 6 años: +14 % → +17 % al año
 // y 5 de 6 años en positivo en vez de 4; aguanta con umbrales de 1,3 a 1,75.
+//
+// «H v3» (13/12/2026, lab: regla «semaforo2&posicion», funding de Binance desde 2020): tampoco da cortos si el funding
+// medio de las monedas en los 3 días anteriores es negativo: mucha gente ya está en corto pagando por estarlo y suele
+// venir un rebote que la barre. En 6 años: +14 % → +19 % al año y 6 de 6 años en positivo; aguanta midiéndolo de
+// cuatro formas. Aquí se usa el funding de Kraken (perpetuos PF_): solo importa el signo.
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { attackDays } from "./lab/swarm";
@@ -22,7 +27,7 @@ import { BIG_COINS } from "./kamikaze/roster";
 const DAY = 86_400_000;
 /** H v2: sin cortos si la volatilidad de 7 días pasa de 1,5 veces la de 60. */
 const VOL_MAX = 1.5;
-export const SEMAFORO_DETECTOR = "H v2";
+export const SEMAFORO_DETECTOR = "H v3";
 export type MarketState = "flojo" | "lateral" | "fuerte";
 
 export type MarketSignal = {
@@ -49,6 +54,10 @@ export type SignalInputs = {
   ret7: number;
   /** Volatilidad diaria del índice en 20 días (desviación de los cambios diarios). */
   vol20: number;
+  /** Funding medio de las monedas en los 3 días anteriores (Kraken, por periodo). Null si no hay datos. */
+  fund3?: number | null;
+  /** Cuántas monedas tienen funding. */
+  fundCoins?: number;
   /** Volatilidad de 7 días frente a la de 60 (sin contar ayer, como en el laboratorio). Null si faltan datos. */
   volRatio?: number | null;
   /** Parte de las monedas que subieron ayer. */
@@ -70,7 +79,31 @@ function universe(market: Ticker[]) {
   return [...pool.slice(0, 40), ...pool.filter((t) => BIG_COINS.includes(t.base))].filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i);
 }
 
-type MarketIndex = { level: Map<number, number>; breadthUp: Map<number, number>; coins: Map<number, number>; btc: Map<number, number> };
+type MarketIndex = { level: Map<number, number>; breadthUp: Map<number, number>; coins: Map<number, number>; btc: Map<number, number>; funding: Map<string, [number, number][]> };
+
+/** Historial de funding de Kraken (PF_<moneda>USD; Bitcoin es XBT): [hora, tasa] ordenados. */
+async function krakenFunding(base: string): Promise<[number, number][] | null> {
+  try {
+    const sym = `PF_${base === "BTC" ? "XBT" : base}USD`;
+    const res = await fetch(`https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=${sym}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const j = (await res.json()) as { rates?: { timestamp: string; relativeFundingRate: number }[] };
+    if (!j.rates?.length) return null;
+    return j.rates.map((x) => [Date.parse(x.timestamp), Number(x.relativeFundingRate) || 0] as [number, number]).sort((a, b) => a[0] - b[0]);
+  } catch {
+    return null;
+  }
+}
+
+/** Funding medio de las monedas entre d−3 días y d (cada moneda pesa igual). */
+function fundingBefore(funding: Map<string, [number, number][]>, d: number): { fund3: number | null; coins: number } {
+  const means: number[] = [];
+  for (const rows of funding.values()) {
+    let sum = 0, n = 0;
+    for (const [t, r] of rows) if (t >= d - 3 * DAY && t < d) { sum += r; n++; }
+    if (n) means.push(sum / n);
+  }
+  return { fund3: means.length >= 5 ? means.reduce((a, v) => a + v, 0) / means.length : null, coins: means.length };
+}
 
 /** Cierres diarios ya terminados de cada moneda → índice a partes iguales (nivel al cierre de cada día). */
 async function loadIndex(market: Ticker[], days: number): Promise<MarketIndex> {
@@ -78,11 +111,14 @@ async function loadIndex(market: Ticker[], days: number): Promise<MarketIndex> {
   const pick = universe(market);
   const ratios = new Map<number, number[]>();
   const btc = new Map<number, number>();
+  const funding = new Map<string, [number, number][]>();
   for (let i = 0; i < pick.length; i += 8) {
     await Promise.all(
       pick.slice(i, i + 8).map(async (t) => {
         const cs = (await dailyCloses(t.pair, days + 1).catch(() => [])).filter((b) => b.t < today);
         if (t.base === "BTC") for (const b of cs) btc.set(b.t, b.c);
+        const f = await krakenFunding(t.base);
+        if (f) funding.set(t.base, f);
         for (let j = 1; j < cs.length; j++) {
           if (cs[j].t - cs[j - 1].t !== DAY || !(cs[j - 1].c > 0)) continue;
           (ratios.get(cs[j].t) ?? ratios.set(cs[j].t, []).get(cs[j].t)!).push(cs[j].c / cs[j - 1].c);
@@ -102,7 +138,7 @@ async function loadIndex(market: Ticker[], days: number): Promise<MarketIndex> {
     breadthUp.set(d, r.filter((v) => v > 1).length / r.length);
     coins.set(d, r.length);
   }
-  return { level, breadthUp, coins, btc };
+  return { level, breadthUp, coins, btc, funding };
 }
 
 /** La decisión del día `d` (medianoche UTC) con lo que se sabía al empezarlo: cierres hasta el día anterior. */
@@ -130,6 +166,7 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
   };
   const s7 = sd(7), s60 = sd(60);
   const volRatio = s7 === null || s60 === null || s60 === 0 ? null : s7 / s60;
+  const fb = fundingBefore(ix.funding, d);
   const b1 = ix.btc.get(d - DAY), b2 = ix.btc.get(d - 2 * DAY), b8 = ix.btc.get(d - 8 * DAY);
   const inputs: SignalInputs = {
     vsMa20: last / ma - 1,
@@ -138,6 +175,8 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
     ret7,
     vol20,
     volRatio,
+    fund3: fb.fund3,
+    fundCoins: fb.coins,
     breadthUp: ix.breadthUp.get(d - DAY) ?? 0,
     coins: ix.coins.get(d - DAY) ?? 0,
     btcRet1: b1 && b2 ? b1 / b2 - 1 : null,
@@ -146,11 +185,14 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
   };
   const below = inputs.vsMa20 < 0;
   const wild = volRatio !== null && volRatio >= VOL_MAX;
-  const state: MarketState = below && ret1 < 0.02 && !wild ? "flojo" : !below && ret7 > 0 ? "fuerte" : "lateral";
+  const crowded = fb.fund3 !== null && fb.fund3 < 0;
+  const state: MarketState = below && ret1 < 0.02 && !wild && !crowded ? "flojo" : !below && ret7 > 0 ? "fuerte" : "lateral";
   const pct = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1).replace(".", ",")} %`;
   const reason =
     state === "flojo"
       ? `Mercado flojo: el índice está ${pct(inputs.vsMa20)} frente a su media de 20 días y ayer ${pct(ret1)}.`
+      : below && ret1 < 0.02 && crowded && !wild
+        ? `El mercado está bajo su media de 20 días (${pct(inputs.vsMa20)}), pero el funding de 3 días es negativo: mucha gente ya está en corto y suele venir un rebote. No es día de cortos.`
       : below && ret1 < 0.02 && wild
         ? `El mercado está bajo su media de 20 días (${pct(inputs.vsMa20)}), pero la volatilidad de la semana se ha disparado (×${volRatio!.toFixed(1).replace(".", ",")} la normal): suele ser rebote, no es día de cortos.`
       : below
