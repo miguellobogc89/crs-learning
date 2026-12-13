@@ -8,6 +8,10 @@
 // grandes). «flojo» si el índice está por debajo de su media de 20 días y ayer no subió más de un 2 %: se permiten
 // cortos (con el stop ×2 gana los 6 años 2021-2026). «fuerte» si está por encima de su media y sube en 7 días: se
 // permitirían largos (aún no lo sigue ninguno). «lateral» en lo demás: ni una cosa ni otra.
+//
+// «H v2» (13/12/2026, lab: regla «semaforo2»): además, no da cortos si la volatilidad de la última semana se ha
+// disparado (más de 1,5 veces la de 60 días): suele ser el rebote tras un desplome. En 6 años: +14 % → +17 % al año
+// y 5 de 6 años en positivo en vez de 4; aguanta con umbrales de 1,3 a 1,75.
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { attackDays } from "./lab/swarm";
@@ -16,7 +20,9 @@ import type { Ticker } from "./kamikaze/logic";
 import { BIG_COINS } from "./kamikaze/roster";
 
 const DAY = 86_400_000;
-export const SEMAFORO_DETECTOR = "H v1";
+/** H v2: sin cortos si la volatilidad de 7 días pasa de 1,5 veces la de 60. */
+const VOL_MAX = 1.5;
+export const SEMAFORO_DETECTOR = "H v2";
 export type MarketState = "flojo" | "lateral" | "fuerte";
 
 export type MarketSignal = {
@@ -43,6 +49,8 @@ export type SignalInputs = {
   ret7: number;
   /** Volatilidad diaria del índice en 20 días (desviación de los cambios diarios). */
   vol20: number;
+  /** Volatilidad de 7 días frente a la de 60 (sin contar ayer, como en el laboratorio). Null si faltan datos. */
+  volRatio?: number | null;
   /** Parte de las monedas que subieron ayer. */
   breadthUp: number;
   /** Cuántas monedas forman el índice ayer. */
@@ -110,6 +118,18 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
   const logs = Array.from({ length: 20 }, (_, i) => Math.log(L(i + 1)! / L(i + 2)!));
   const mean = logs.reduce((a, v) => a + v, 0) / logs.length;
   const vol20 = Math.sqrt(logs.reduce((a, v) => a + (v - mean) ** 2, 0) / logs.length);
+  const sd = (n: number) => {
+    const xs: number[] = [];
+    for (let i = 1; i <= n; i++) {
+      const a = L(i + 1), b = L(i + 2);
+      if (!a || !b) return null;
+      xs.push(Math.log(a / b));
+    }
+    const m = xs.reduce((a, v) => a + v, 0) / xs.length;
+    return Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / xs.length);
+  };
+  const s7 = sd(7), s60 = sd(60);
+  const volRatio = s7 === null || s60 === null || s60 === 0 ? null : s7 / s60;
   const b1 = ix.btc.get(d - DAY), b2 = ix.btc.get(d - 2 * DAY), b8 = ix.btc.get(d - 8 * DAY);
   const inputs: SignalInputs = {
     vsMa20: last / ma - 1,
@@ -117,6 +137,7 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
     ret3,
     ret7,
     vol20,
+    volRatio,
     breadthUp: ix.breadthUp.get(d - DAY) ?? 0,
     coins: ix.coins.get(d - DAY) ?? 0,
     btcRet1: b1 && b2 ? b1 / b2 - 1 : null,
@@ -124,11 +145,14 @@ function decide(ix: MarketIndex, d: number, btcPhase: "ataque" | "defensa" | nul
     btcPhase,
   };
   const below = inputs.vsMa20 < 0;
-  const state: MarketState = below && ret1 < 0.02 ? "flojo" : !below && ret7 > 0 ? "fuerte" : "lateral";
+  const wild = volRatio !== null && volRatio >= VOL_MAX;
+  const state: MarketState = below && ret1 < 0.02 && !wild ? "flojo" : !below && ret7 > 0 ? "fuerte" : "lateral";
   const pct = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1).replace(".", ",")} %`;
   const reason =
     state === "flojo"
       ? `Mercado flojo: el índice está ${pct(inputs.vsMa20)} frente a su media de 20 días y ayer ${pct(ret1)}.`
+      : below && ret1 < 0.02 && wild
+        ? `El mercado está bajo su media de 20 días (${pct(inputs.vsMa20)}), pero la volatilidad de la semana se ha disparado (×${volRatio!.toFixed(1).replace(".", ",")} la normal): suele ser rebote, no es día de cortos.`
       : below
         ? `Ayer el mercado subió ${pct(ret1)}: aunque sigue bajo su media de 20 días (${pct(inputs.vsMa20)}), no es día de cortos.`
         : state === "fuerte"
@@ -163,7 +187,7 @@ export async function semaforoToday(market: Ticker[]): Promise<MarketSignal | nu
   const d = todayTs();
   const have = await read(dayKey(d));
   if (have) return have;
-  const [ix, phases] = await Promise.all([loadIndex(market, 30), btcPhases(market)]);
+  const [ix, phases] = await Promise.all([loadIndex(market, 75), btcPhases(market)]);
   const r = decide(ix, d, phaseOf(phases, d));
   if (!r) return null;
   await save(d, r, false);
@@ -176,7 +200,7 @@ export async function semaforoToday(market: Ticker[]): Promise<MarketSignal | nu
  */
 export async function backfillSignals(market: Ticker[], days: number): Promise<number> {
   const today = todayTs();
-  const [ix, phases] = await Promise.all([loadIndex(market, days + 30), btcPhases(market)]);
+  const [ix, phases] = await Promise.all([loadIndex(market, days + 75), btcPhases(market)]);
   const have = new Set((await prisma.$queryRaw<{ day: string }[]>`SELECT day::text AS day FROM trading_market_signals`).map((r) => r.day));
   let n = 0;
   for (let d = today - days * DAY; d < today; d += DAY) {
