@@ -26,12 +26,12 @@ DATA, OUT = sys.argv[1], sys.argv[2]
 
 
 def ts(x):
-    x = pd.to_numeric(x, errors="coerce")
-    if x.notna().all():
-        x = x.astype("int64")
+    n = pd.to_numeric(x, errors="coerce")
+    if n.notna().all():
+        x = n.astype("int64")
         x = np.where(x > 10**14, x // 1000, x)
-        return pd.DatetimeIndex(pd.to_datetime(x, unit="ms"))
-    return pd.DatetimeIndex(pd.to_datetime(x))
+        return pd.DatetimeIndex(pd.to_datetime(x, unit="ms")).as_unit("ns")
+    return pd.DatetimeIndex(pd.to_datetime(x)).as_unit("ns")
 
 
 def pct_rank(s, n=90):
@@ -58,7 +58,7 @@ def main():
         d = d[[tcol, rcol]].dropna()
         d = d[pd.to_numeric(d[tcol], errors="coerce").notna()]
         r = pd.Series(d[rcol].astype(float).values, index=ts(d[tcol])).sort_index()
-        F[s] = r.groupby(r.index.floor("D")).mean()
+        F[s] = r.groupby(np.asarray(r.index.floor("D"))).mean()
     for f in sorted(glob.glob(os.path.join(DATA, "*_metrics.csv"))):
         s = os.path.basename(f)[: -len("_metrics.csv")]
         d = pd.read_csv(f)
@@ -66,7 +66,7 @@ def main():
             continue
         d.index = ts(d["create_time"])
         d = d.sort_index()
-        day = d.index.floor("D")
+        day = np.asarray(d.index.floor("D"))
         num = lambda c: pd.to_numeric(d[c], errors="coerce")  # noqa: E731
         LSR[s] = num("count_long_short_ratio").groupby(day).mean()
         TOP[s] = num("sum_toptrader_long_short_ratio").groupby(day).mean()
@@ -74,7 +74,7 @@ def main():
         OI[s] = num("sum_open_interest_value").groupby(day).last()
     print("funding:", len(F), "monedas; métricas:", len(LSR), "monedas", flush=True)
     fund = pd.DataFrame(F).mean(axis=1)
-    idx = pd.date_range(fund.index.min(), pd.Timestamp.utcnow().tz_localize(None).floor("D"), freq="D")
+    idx = pd.date_range(fund.index.min(), pd.Timestamp.now("UTC").tz_localize(None).floor("D"), freq="D")
     fund = fund.reindex(idx)
     lsr = pd.DataFrame(LSR).reindex(idx).mean(axis=1) if LSR else pd.Series(np.nan, index=idx)
     top = pd.DataFrame(TOP).reindex(idx).mean(axis=1) if TOP else pd.Series(np.nan, index=idx)
