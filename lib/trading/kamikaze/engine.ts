@@ -143,6 +143,10 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
       return;
     }
     try {
+      if (def.engine === "tramos") {
+        await tramosTurn(def, account.id, market, rules, actions);
+        return;
+      }
       if (def.engine === "enjambre-corto" || def.engine === "avalancha" || def.engine === "rebote") {
         await shortSwarmTurn(def, account.id, market, rules, actions);
         return;
@@ -320,6 +324,86 @@ async function realStopFor(symbol: string, openedAt: Date, signalKey: string | n
 /** Marcas en signal_key de OLEADA: el corto añadido y el corto al que ya se le añadió. */
 const ADDED = ":anadido";
 const DID_ADD = ":anadio";
+
+/**
+ * TRAMOS (13/12/2026): largo de días o semanas en los tramos de subida. Si el SEMÁFORO dice «fuerte» (el índice sobre
+ * su media de 20 días y subiendo en 7) y Bitcoin está en fase de ataque, tiene compradas las monedas grandes a partes
+ * iguales; si deja de cumplirse, lo vende todo. Sin stop ni objetivo de verdad: sale cuando se acaba el tramo
+ * (lab: …/lab/swarm?regla=semaforo2&alcistas=1, «mercado fuerte y Bitcoin en ataque»).
+ */
+async function tramosTurn(def: KamikazeDef, accountId: string, market: Ticker[], rules: Map<string, unknown>, actions: string[]) {
+  const row = await stateRow(def);
+  const note = (text: string | null) => prisma.trading_kamikaze_rounds.update({ where: { id: row.id }, data: { last_note: text, last_note_at: new Date() } });
+  let state = await accountState(WS, def.key);
+  const open = state.positions.filter((p) => p.status === "abierta" || p.status === "pendiente");
+  for (const pos of open) {
+    const price = await priceEur(pairFor(pos.symbol, rules)).catch(() => null);
+    const inst = await prisma.market_instruments.findUnique({ where: { symbol: pos.symbol }, select: { id: true } });
+    if (price && inst) await setLive(inst.id, price);
+  }
+  const sig = await semaforoToday(market).catch(() => null);
+  const phase = (sig?.inputs as { btcPhase?: string } | undefined)?.btcPhase ?? null;
+  const on = !!sig && sig.state === "fuerte" && phase === "ataque";
+  if (!on) {
+    for (const pos of open) {
+      await closePosition(WS, pos.id, def.key, "fin del tramo");
+      actions.push(`${pos.symbol}: fin del tramo`);
+    }
+    state = await accountState(WS, def.key);
+    await snapshotEquity(accountId, state.summary.equity, state.summary.cash, state.summary.invested);
+    const why = !sig
+      ? "Sin señal del semáforo hoy: no compra"
+      : sig.state !== "fuerte"
+        ? `El semáforo no ve tramo de subida (${sig.state}): fuera del mercado`
+        : "El mercado está fuerte, pero Bitcoin no está en fase de ataque: fuera del mercado";
+    return void (await note(open.length ? `Vende todo: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : why));
+  }
+  // Tramo de subida: las monedas grandes que falten, a partes iguales del patrimonio.
+  const coins = (def.coins ?? []).filter((b) => market.some((t) => t.base === b && t.price > 0));
+  const held = new Set(open.map((p) => p.symbol.replace(/-EUR$/, "")));
+  const missing = coins.filter((b) => !held.has(b));
+  const bought: string[] = [];
+  for (const b of missing) {
+    const st = await accountState(WS, def.key);
+    const budget = Math.min(st.summary.available, st.summary.equity / Math.max(1, coins.length));
+    if (budget < 10) break;
+    const t = market.find((x) => x.base === b && x.price > 0)!;
+    const px = (await priceEur(t.pair).catch(() => null)) ?? null;
+    if (!px) continue;
+    const symbol = `${b}-EUR`;
+    const inst = await prisma.market_instruments.findUnique({ where: { symbol }, select: { id: true } });
+    if (!inst) continue;
+    await setLive(inst.id, px);
+    try {
+      await placeOrder(
+        WS,
+        null,
+        {
+          symbol,
+          direction: "long",
+          quantity: allInQuantity(budget, px, costOf(st.account)),
+          // Simbólicos: sale cuando se acaba el tramo, no por precio.
+          stop: px * 0.3,
+          target: px * 10,
+          execution: "now",
+          maxHoldDays: null,
+          notes: `${def.name}: tramo de subida (semáforo «fuerte» y Bitcoin en ataque). Compra ${b} con una parte igual del dinero y la mantiene hasta que se acabe el tramo.`,
+          source: "agente",
+          signalKey: `tramos:${b}:${Date.now()}`,
+          features: { engine: def.engine, semaforo: sig.state, btcPhase: phase },
+        },
+        def.key,
+      );
+      bought.push(b);
+    } catch (e) {
+      actions.push(`${b}: no pudo comprar (${e instanceof Error ? e.message.slice(0, 100) : "error"})`);
+    }
+  }
+  if (bought.length) actions.push(`Entró en ${bought.join(", ")}`);
+  state = await accountState(WS, def.key);
+  await snapshotEquity(accountId, state.summary.equity, state.summary.cash, state.summary.invested);
+  await note(bought.length ? `Tramo de subida: compra ${bought.join(", ")}` : `Tramo de subida: mantiene ${held.size} monedas grandes`);
+}
 
 async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticker[], rules: Map<string, unknown>, actions: string[]) {
   await prisma.trading_accounts.updateMany({ where: { id: accountId, allow_short: false }, data: { allow_short: true } });
@@ -831,7 +915,7 @@ export async function kamikazeView(key: string) {
     capital: def.capital,
     slots: def.slots ?? 1,
     /** No vende en un objetivo: el stop va siguiendo al precio (el «objetivo» guardado es solo un tope técnico). */
-    noTarget: def.engine === "enjambre-corto" || def.engine === "avalancha" || def.engine === "rebote",
+    noTarget: def.engine === "enjambre-corto" || def.engine === "avalancha" || def.engine === "rebote" || def.engine === "tramos",
     /** Qué está haciendo ahora (o por qué no entra) y si está en pausa tras una pérdida. */
     note: row?.last_note ?? null,
     noteAt: row?.last_note_at?.toISOString() ?? null,

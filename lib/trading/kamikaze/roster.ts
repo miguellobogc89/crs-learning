@@ -73,7 +73,7 @@ export type KamikazeDef = {
   targetFraction?: number;
   /** Motor propio en vez de tomar ideas de FARO: «enjambre-corto» = cortos de ruido roto, solo en defensa;
    * «avalancha» = cortos en caídas bruscas de todo el mercado (lib/trading/kamikaze/avalancha.ts), en cualquier fase. */
-  engine?: "enjambre-corto" | "avalancha" | "rebote";
+  engine?: "enjambre-corto" | "avalancha" | "rebote" | "tramos";
   /** Apalancamiento de los cortos del ENJAMBRE (el tamaño de cada corto se multiplica por esto). */
   leverage?: number;
   /** ENJAMBRE: no abre cortos en monedas cuyo funding de Kraken de las últimas 24 h es negativo (ya está todo el mundo en corto). */
@@ -412,6 +412,23 @@ ALL_KAMIKAZES.push(
     engine: "rebote",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
     tagline: "Gana cuando el mercado cae a trompicones: con el mercado en defensa, espera a que una moneda grande en caída rebote un 5-10 % y la vende en corto cuando el rebote se gira, con un 10 % de su dinero (hasta 10) y el stop justo encima del rebote.",
+  }),
+  // TRAMOS (13/12/2026): la parte alcista. Largo de días o semanas en las monedas grandes cuando el SEMÁFORO dice «fuerte»
+  // y Bitcoin está en ataque; fuera del mercado si no. Lab (…/lab/swarm?regla=semaforo2&alcistas=1): 2021 +541 %, 2022 0 %
+  // (no entró), 2023 +36 %, 2024 +31 %, 2025 −10 %, último año +15 %; peor bache −29 %. Gana en las subidas, cuando
+  // CENTINELA está parado. En evaluación, solo virtual.
+  crypto({
+    key: "tramos",
+    name: "TRAMOS",
+    label: "Subidas · semáforo",
+    color: "amber",
+    slots: 12,
+    coins: BIG_COINS,
+    engine: "tramos",
+    marketGate: "semaforo",
+    testing: true,
+    settings: { ...SETTINGS, commission_pct: 0.1, commission_min: 0, slippage_bps: 10, max_open_positions: 12 },
+    tagline: "Se sube a los tramos de subida y los aguanta días o semanas: cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en la semana) y Bitcoin en fase de ataque, compra las monedas grandes a partes iguales; cuando se acaba el tramo, lo vende todo y espera fuera. En evaluación, solo virtual.",
   }),
   // AVALANCHA (21/11/2026): cubre lo que ENJAMBRE deja fuera, las caídas fuertes que ya están en marcha.
   // Archivada (22/11/2026): perdía en el laboratorio (…/lab/swarm?regla=caidas). Se deja para la historia.

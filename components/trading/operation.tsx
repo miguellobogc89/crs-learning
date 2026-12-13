@@ -121,11 +121,12 @@ export function opsFromPositions(positions: PositionView[], origin: string | nul
         entry,
         price: p.lastPrice ?? null,
         exitPrice: p.exitPrice ?? null,
-        stop: p.stop ?? 0,
-        initialStop: p.initialStop || p.stop || 0,
+        stop: !short && entry && (p.stop ?? 0) > 0 && (p.stop ?? 0) <= entry * 0.35 ? 0 : p.stop ?? 0,
+        initialStop: !short && entry && (p.initialStop || p.stop || 0) <= entry * 0.35 ? 0 : p.initialStop || p.stop || 0,
         // Los cortos que dejan correr la caída (ENJAMBRE, CENTINELA…) guardan un «objetivo» simbólico a la mitad del
         // precio que nunca se usa: no se enseña (su salida es el stop que baja detrás del precio).
-        target: short && entry && (p.target ?? 0) > 0 && (p.target ?? 0) <= entry * 0.6 ? 0 : p.target ?? 0,
+        // Igual los largos de TRAMOS: objetivo ×10 y stop a −70 % simbólicos (salen cuando se acaba el tramo).
+        target: entry && (p.target ?? 0) > 0 && (short ? (p.target ?? 0) <= entry * 0.6 : (p.target ?? 0) >= entry * 5) ? 0 : p.target ?? 0,
         result: (p.status === "cerrada" ? p.pnl : p.unrealized) ?? null,
         openedAt: p.entryDay ?? p.createdAt ?? null,
         closedAt: p.exitDay ?? null,

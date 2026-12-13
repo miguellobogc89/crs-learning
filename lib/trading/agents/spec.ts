@@ -49,6 +49,15 @@ function kamikazeSpecLines(k: KamikazeDef): AgentSpec {
           ? `Cualquiera de las que publica el analista de IA, pero solo con convicción alta (${k.minConviction ?? 4} o más de 5).`
           : "Las de rebote que publica el analista de IA.";
   const stop = k.stopMode === "idea" ? "su stop (justo donde la idea deja de valer)" : "su stop (donde la idea deja de valer, entre un 5 % y un 40 % por debajo)";
+  if (k.engine === "tramos")
+    return {
+      market: "Cripto",
+      style: k.label ?? "Subidas",
+      ideas: "No usa las ideas del analista de IA: sigue al SEMÁFORO y compra las monedas grandes (Bitcoin, Ethereum, Solana…).",
+      when: "Solo en los tramos de subida: cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en 7) y Bitcoin está en fase de ataque. Lo revisa en cada pasada; el semáforo decide una vez al día.",
+      size: `Reparte todo su dinero a partes iguales entre las ${k.coins?.length ?? 12} monedas grandes (empezó con ${nf(k.capital)} €). Sin apalancamiento.`,
+      exit: "Sin stop ni objetivo: lo vende todo cuando se acaba el tramo (el semáforo deja de decir «fuerte» o Bitcoin pasa a defensa).",
+    };
   if (k.engine === "rebote")
     return {
       market: "Cripto",
