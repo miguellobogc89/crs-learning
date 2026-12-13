@@ -625,9 +625,22 @@ export async function GET(req: Request) {
           lm(`mercado fuerte salvo funding en su ${Math.round((1 - p) * 100)} % más alto`, (d) => { const a = fuerte(d); if (a === null) return null; const x = f(d, "fund3_pct"); return a && !(x !== undefined && x > p); });
         lm("Perfecto (a toro pasado): hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l === "subida" || l === "subida fuerte"; });
         const allowStrong = new Map(longMaps.map(({ name, map }) => [name, map]));
-        const gates: [string, (d: number) => boolean][] = [["siempre", () => true], ...[...allowStrong.entries()].map(([n, m]) => [n, (d: number) => m.get(key(d)) === true] as [string, (d: number) => boolean])];
+        const strong = allowStrong.get("mercado fuerte (sobre su media de 20 d y sube en 7)")!;
+        const perfect = allowStrong.get("Perfecto (a toro pasado): hay subida")!;
+        const btcUp = (d: number) => attack.get(key(d)) === true;
+        // Fuerte varios días seguidos (no a la primera, para no comprar rebotes).
+        const strongFor = (d: number, n: number) => { for (let i = 0; i < n; i++) if (strong.get(key(d - i * DAY)) !== true) return false; return true; };
+        const gates: [string, (d: number) => boolean][] = [
+          ["siempre", () => true],
+          ["mercado fuerte", (d) => strong.get(key(d)) === true],
+          ["Bitcoin en fase de ataque (Detector B)", btcUp],
+          ["mercado fuerte y Bitcoin en ataque", (d) => strong.get(key(d)) === true && btcUp(d)],
+          ["mercado fuerte 5 días seguidos", (d) => strongFor(d, 5)],
+          ["mercado fuerte 10 días seguidos", (d) => strongFor(d, 10)],
+          ["Perfecto (a toro pasado)", (d) => perfect.get(key(d)) === true],
+        ];
         const coinsAll = [...closes.keys()];
-        for (const lev of [1, 2])
+        for (const lev of [1])
           for (const own of [false, true])
             for (const [gn, allow] of gates) {
               let eq = 1, peak = 1, dd = 0, daysIn = 0, up = 0;
@@ -639,10 +652,7 @@ export async function GET(req: Request) {
                     const m = closes.get(b)!;
                     const c0 = m.get(d - DAY), c1 = m.get(d);
                     if (!c0 || !c1) continue;
-                    if (own) {
-                      const prev = Array.from({ length: 20 }, (_, i) => m.get(d - (i + 1) * DAY));
-                      if (prev.some((v) => !v) || !(c0 > prev.reduce<number>((a, v) => a + (v ?? 0), 0) / 20)) continue;
-                    }
+                    if (own && !BIG_COINS.includes(b)) continue;
                     pick.push(b);
                   }
                 const nw = new Map(pick.map((b) => [b, 1 / pick.length]));
@@ -657,7 +667,7 @@ export async function GET(req: Request) {
                 dd = Math.max(dd, 1 - eq / peak);
                 w = nw;
               }
-              tramos.push({ variant: `TRAMOS x${lev} · ${own ? "solo monedas sobre su media" : "todas las monedas"} · ${gn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
+              tramos.push({ variant: `TRAMOS x${lev} · ${own ? "solo las grandes" : "todas las monedas"} · ${gn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
             }
         hv3Map = new Map();
         for (const d of dayList) { const a = hv3(d); if (a !== null) hv3Map.set(key(d), !a); }
@@ -834,6 +844,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas-2" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas-3" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
