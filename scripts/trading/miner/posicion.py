@@ -81,7 +81,8 @@ def main():
     tk = pd.DataFrame(TK).reindex(idx).mean(axis=1) if TK else pd.Series(np.nan, index=idx)
     oi_df = pd.DataFrame(OI).reindex(idx)
     # Interés abierto total solo con las monedas que tienen dato en los dos días comparados.
-    oi3 = (oi_df / oi_df.shift(3)).mean(axis=1) - 1 if OI else pd.Series(np.nan, index=idx)
+    oi_df = oi_df.where(oi_df > 0)
+    oi3 = (oi_df / oi_df.shift(3)).replace([np.inf, -np.inf], np.nan).mean(axis=1) - 1 if OI else pd.Series(np.nan, index=idx)
     fund3 = fund.rolling(3, min_periods=2).mean()
     tk3 = tk.rolling(3, min_periods=2).mean()
     feats = pd.DataFrame({
@@ -97,7 +98,7 @@ def main():
     feats = feats.shift(1)
     out = {}
     for d, row in feats.iterrows():
-        vals = {k: round(float(v), 6) for k, v in row.items() if pd.notna(v)}
+        vals = {k: round(float(v), 6) for k, v in row.items() if pd.notna(v) and np.isfinite(v)}
         if vals:
             out[str(d.date())] = vals
     with open(OUT, "w") as fh:
