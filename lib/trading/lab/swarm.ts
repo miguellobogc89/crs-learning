@@ -64,6 +64,13 @@ export type SwarmVariant = {
    */
   lock?: { armPct: number; lockPct: number; trailPct?: number };
   /**
+   * Barridos (13/12/2026, idea del modelo «barrido + cambio de estructura»): cortos de ENJAMBRE.
+   * «skip»: no entra en una moneda que en las últimas `hours` horas ha hecho un barrido (una vela que perfora el
+   * mínimo de las 24 h anteriores y cierra otra vez por encima). «confirm»: no entra a la primera; espera `hours`
+   * horas y solo entra si la moneda sigue más abajo que cuando dio la señal (no ha recuperado).
+   */
+  sweep?: { skipHours?: number; confirmHours?: number };
+  /**
    * Cortos de ENJAMBRE «a tiro corto»: stop fijo a stopR·R por encima de la entrada y objetivo fijo a targetR·R por
    * debajo (R = riesgo de la regla normal), sin stop que baja. Con velas de 1 h no se sabe qué tocó antes si en la
    * misma hora se tocan los dos: «optimistic» cuenta el objetivo; si no, el stop (lo prudente).
@@ -201,6 +208,8 @@ export type Funding = Map<string, Map<number, number>>;
 
 export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant: SwarmVariant, from: number, startCash = 1000, attack?: Map<string, boolean>, funding?: Funding) {
   const crash = variant.side === "caida";
+  // Barridos (variant.sweep.confirmHours): señales a la espera de confirmar, por moneda.
+  const sweepWait = new Map<string, { t: number; c: number }>();
   const rebound = variant.side === "rebote";
   const rp: ReboteParams = { ...REBOTE, ...(variant.rebote ?? {}) };
   const short = variant.side === "short" || crash || rebound;
@@ -665,6 +674,31 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       const price = bars[bars.length - 1].c;
       const r = noiseIdea(bars, price);
       if (!r) continue;
+      if (short && variant.sweep?.skipHours && i >= 24 + variant.sweep.skipHours) {
+        const all = series.get(b)!;
+        let swept = false;
+        for (let k = i - variant.sweep.skipHours + 1; k <= i && !swept; k++) {
+          let prevLow = Infinity;
+          for (let j = k - 24; j < k; j++) prevLow = Math.min(prevLow, all[j].l);
+          if (all[k].l < prevLow && all[k].c > prevLow) swept = true;
+        }
+        if (swept) continue;
+      }
+      if (short && variant.sweep?.confirmHours) {
+        let pend = sweepWait.get(b);
+        // Una señal vieja (sin confirmar a tiempo) no vale: se empieza de nuevo.
+        if (pend && t - pend.t > (variant.sweep.confirmHours + 2) * HOUR) {
+          sweepWait.delete(b);
+          pend = undefined;
+        }
+        if (!pend) {
+          if (r.entry >= price) sweepWait.set(b, { t, c: price });
+          continue;
+        }
+        if (t - pend.t < variant.sweep.confirmHours * HOUR) continue;
+        sweepWait.delete(b);
+        if (!(price < pend.c)) continue;
+      }
       const budget = Math.min(cash, equity * (variant.size ?? SIZE) * sizeMul);
       if (budget < 10) break;
       if (short) {
