@@ -9,6 +9,7 @@ import { venueCoverage } from "@/lib/trading/agents/venues";
 import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
 import regimeDaily from "@/lib/trading/lab/regime-daily.json";
 import { attackDays, dailyCorrelation, phaseDays, simulateSwarm, type Funding, type HBar, type PhaseRule, type SwarmVariant } from "@/lib/trading/lab/swarm";
+import mlProbs from "@/lib/trading/lab/semaforo-ml.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -599,7 +600,17 @@ export async function GET(req: Request) {
         return a === null || b === null || b === 0 ? null : a / b;
       };
       const both = (...xs: (boolean | null)[]) => (xs.some((x) => x === null) ? null : xs.every(Boolean));
-      if (q.get("umbrales")) {
+      if (q.get("ml")) {
+        // Semáforo con aprendizaje (13/12/2026): probabilidad de que el mercado suba en 7 días, de un modelo
+        // entrenado cada año solo con los anteriores (scripts/trading/miner/semaforo_ml.py). ¿Mejora a H v2?
+        const P = mlProbs as Record<string, number>;
+        const hv2 = (d: number) => { const v = volRatio(d); return both(h(d), v === null ? null : v < 1.5); };
+        const p = (d: number) => P[key(d)] ?? null;
+        mk("H v2 (el de ahora)", hv2);
+        mk("Solo el modelo: P(sube) < 0,5", (d) => { const x = p(d); return x === null ? null : x < 0.5; });
+        for (const t of [0.4, 0.45, 0.5, 0.55, 0.6])
+          mk(`H v2 y P(sube) < ${String(t).replace(".", ",")}`, (d) => { const x = p(d); return both(hv2(d), x === null ? null : x < t); });
+      } else if (q.get("umbrales")) {
         // Robustez del filtro de volatilidad: ¿la mejora aguanta con otros umbrales o solo con 1,5?
         for (const t of [1.2, 1.3, 1.5, 1.75, 2, 2.5])
           mk(`H+ · volatilidad 7 d < ${String(t).replace(".", ",")}× 60 d`, (d) => { const v = volRatio(d); return both(h(d), v === null ? null : v < t); });
@@ -732,6 +743,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
