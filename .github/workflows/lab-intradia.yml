@@ -1,0 +1,59 @@
+# Minero intradía (13/12/2026): velas de 5 min (con el volumen comprador agresivo) de ~30 monedas del archivo
+# público de Binance → scripts/trading/miner/intraday.py prueba entradas y salidas en los niveles de los traders
+# (máx./mín. de ayer y de la semana, POC/VAH/VAL, VWAP, soportes y resistencias de 1 h) con velas de 5 y 15 min.
+# Deja el resultado en la rama «lab-intradia».
+name: lab-intradia
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Monedas separadas por espacio"
+        default: "BTC ETH BNB SOL XRP ADA DOGE AVAX LINK DOT LTC TRX BCH ETC XLM ATOM UNI FIL NEAR AAVE ALGO VET ICP APT ARB OP INJ SUI HBAR"
+      from:
+        description: "Primer mes (AAAA-MM)"
+        default: "2020-01"
+      to:
+        description: "Último mes completo (AAAA-MM)"
+        default: "2026-11"
+permissions:
+  contents: write
+jobs:
+  mine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas numpy
+      - name: Descargar velas de 5 min
+        run: |
+          mkdir -p data raw && cd raw
+          S=https://data.binance.vision/data/spot/monthly/klines
+          : > urls.txt
+          for s in ${{ inputs.symbols }}; do
+            m="${{ inputs.from }}"
+            while [ "$(date -d "$m-01" +%s)" -le "$(date -d "${{ inputs.to }}-01" +%s)" ]; do
+              echo "$S/${s}USDT/5m/${s}USDT-5m-$m.zip" >> urls.txt
+              m=$(date -d "$m-01 +1 month" +%Y-%m)
+            done
+          done
+          xargs -P 12 -n 1 curl -fsSLO < urls.txt || true
+          for s in ${{ inputs.symbols }}; do
+            for z in ${s}USDT-5m-*.zip; do [ -f "$z" ] && unzip -oq "$z" && rm -f "$z"; done
+            (cat ${s}USDT-5m-*.csv 2>/dev/null | grep -v '^open_time' || true) > ../data/${s}.csv
+            rm -f ${s}USDT-5m-*.csv
+            echo "$s: $(wc -l < ../data/${s}.csv) velas"
+          done
+          free -g
+      - name: Minar
+        run: python scripts/trading/miner/intraday.py data out.json 2>&1 | tee mine.log
+      - name: Subir a la rama lab-intradia
+        if: always()
+        run: |
+          mkdir -p pub && (mv out.json pub/ 2>/dev/null || true) && mv mine.log pub/ && cd pub
+          git init -q && git checkout -q -b lab-intradia
+          git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
+          git add . && git commit -qm "Minero intradía ${{ inputs.from }} → ${{ inputs.to }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lab-intradia
