@@ -10,6 +10,7 @@ import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
 import regimeDaily from "@/lib/trading/lab/regime-daily.json";
 import { attackDays, dailyCorrelation, phaseDays, simulateSwarm, type Funding, type HBar, type PhaseRule, type SwarmVariant } from "@/lib/trading/lab/swarm";
 import mlProbs from "@/lib/trading/lab/semaforo-ml.json";
+import posicion from "@/lib/trading/lab/posicion.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -600,7 +601,25 @@ export async function GET(req: Request) {
         return a === null || b === null || b === 0 ? null : a / b;
       };
       const both = (...xs: (boolean | null)[]) => (xs.some((x) => x === null) ? null : xs.every(Boolean));
-      if (q.get("ml")) {
+      if (q.get("posicion")) {
+        // Posicionamiento (13/12/2026, scripts/trading/miner/posicion.py): ¿frenar los cortos cuando la gente ya está
+        // en corto (funding bajo, muchas cuentas en corto, ventas agresivas) evita los rebotes? Sin dato → como H v2.
+        const PS = posicion as Record<string, Record<string, number>>;
+        const hv2 = (d: number) => { const v = volRatio(d); return both(h(d), v === null ? null : v < 1.5); };
+        const f = (d: number, k: string) => PS[key(d)]?.[k];
+        const unless = (name: string, crowded: (d: number) => boolean) => mk(name, (d) => { const a = hv2(d); return a === null ? null : a && !crowded(d); });
+        mk("H v2 (el de ahora)", hv2);
+        for (const t of [0, -0.00005])
+          unless(`H v2 salvo funding 3 d < ${t === 0 ? "0" : "−0,005 %"}`, (d) => { const x = f(d, "fund3"); return x !== undefined && x < t; });
+        for (const p of [0.1, 0.2]) {
+          const pc = `${Math.round(p * 100)} %`;
+          unless(`H v2 salvo funding en su ${pc} más bajo de 90 d`, (d) => { const x = f(d, "fund3_pct"); return x !== undefined && x < p; });
+          unless(`H v2 salvo cuentas en largo en su ${pc} más bajo`, (d) => { const x = f(d, "lsr_pct"); return x !== undefined && x < p; });
+          unless(`H v2 salvo grandes traders en largo en su ${pc} más bajo`, (d) => { const x = f(d, "top_pct"); return x !== undefined && x < p; });
+          unless(`H v2 salvo compras agresivas en su ${pc} más bajo`, (d) => { const x = f(d, "tk3_pct"); return x !== undefined && x < p; });
+          unless(`H v2 salvo interés abierto subiendo en su ${pc} más alto`, (d) => { const x = f(d, "oi3_pct"); return x !== undefined && x > 1 - p; });
+        }
+      } else if (q.get("ml")) {
         // Semáforo con aprendizaje (13/12/2026): probabilidad de que el mercado suba en 7 días, de un modelo
         // entrenado cada año solo con los anteriores (scripts/trading/miner/semaforo_ml.py). ¿Mejora a H v2?
         const P = mlProbs as Record<string, number>;
@@ -743,6 +762,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
