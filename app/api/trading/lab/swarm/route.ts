@@ -70,9 +70,12 @@ export async function GET(req: Request) {
   const det2Rule = q.get("regla") === "detectores2";
   // «regla=barridos» (13/12/2026): CENTINELA sin entrar en barridos (rompe el mínimo y vuelve a cerrar encima).
   const sweepRule = q.get("regla") === "barridos";
+  // «regla=semaforo2» (13/12/2026): el freno H con información nueva para distinguir caída de rebote: funding medio
+  // (¿todo el mundo en corto?), amplitud (cuántas monedas recuperan su media o suben) y volatilidad tras un desplome.
+  const sem2Rule = q.get("regla") === "semaforo2";
   // «regla=asegurar» (11/12/2026): CENTINELA (stop ×2 + freno H) asegurando beneficio al ir un % a favor.
   const lockRule = q.get("regla") === "asegurar";
-  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : detRule || lockRule || det2Rule || sweepRule ? 32 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
+  const warmup = (q.get("regla") === "apalancamiento" ? 31 * 24 : rebotes || q.get("regla") === "detector" ? 21 * 24 : detRule || lockRule || det2Rule || sweepRule || sem2Rule ? 62 * 24 : marketsRule ? 8 * 24 : 24) * HOUR;
   const series = new Map<string, HBar[]>();
   const failed: string[] = [];
   for (let i = 0; i < bases.length; i += 8) {
@@ -494,7 +497,7 @@ export async function GET(req: Request) {
   // Detectores: true = «ataque» (no se abren cortos), false = «defensa» (se permiten). Con datos hasta la apertura del día.
   const detMaps: { name: string; map: Map<string, boolean> }[] = [];
   let detStats: unknown = null;
-  if (detRule || lockRule || det2Rule || sweepRule) {
+  if (detRule || lockRule || det2Rule || sweepRule || sem2Rule) {
     const { DAY, dayList, idxv, label } = marketIndex();
     const key = (d: number) => new Date(d).toISOString().slice(0, 10);
     const ret = (d: number, n: number) => {
@@ -546,6 +549,64 @@ export async function GET(req: Request) {
       mk("H+ · y no ha rebotado un 8 % desde su mínimo de 20 días", (d) => { const l = low(d, 20); return both(h(d), l === null ? null : idxv.get(d)! / l < 1.08); });
       mk("I · bajo su media de 10 días y ayer no subió un 2 %", (d) => { const m = ma(d, 10), r = ret(d, 1); return m === null || r === null ? null : idxv.get(d)! < m && r < 0.02; });
     }
+    if (sem2Rule) {
+      const h = (d: number) => { const m = ma(d, 20), r = ret(d, 1); return m === null || r === null ? null : idxv.get(d)! < m && r < 0.02; };
+      // Cierre diario de cada moneda (la última vela de 1 h del día).
+      const closes = new Map<string, Map<number, number>>();
+      for (const [b, bars] of series) {
+        const m = new Map<number, number>();
+        for (const x of bars) if ((x.t + HOUR) % DAY === 0) m.set(x.t + HOUR - DAY, x.c);
+        closes.set(b, m);
+      }
+      // Funding medio por moneda en los `days` días antes de d (suma de los tramos de cada moneda, media entre monedas).
+      const fund = (d: number, days: number) => {
+        const xs: number[] = [];
+        for (const f of funding.values()) {
+          let sum = 0, n = 0;
+          for (let t = d - days * DAY; t < d; t += HOUR) {
+            const v = f.get(t);
+            if (v !== undefined) { sum += v; n++; }
+          }
+          if (n >= days * 2) xs.push(sum);
+        }
+        return xs.length >= 5 ? xs.reduce((a, v) => a + v, 0) / xs.length : null;
+      };
+      // Parte de las monedas por encima de su media de 20 días, y que suben en 3 días (con el cierre de ayer).
+      const breadth = (d: number) => {
+        let above = 0, up3 = 0, n = 0;
+        for (const m of closes.values()) {
+          const c = m.get(d - DAY), c3 = m.get(d - 4 * DAY);
+          const prev = Array.from({ length: 20 }, (_, i) => m.get(d - (i + 2) * DAY));
+          if (!c || !c3 || prev.some((v) => !v)) continue;
+          n++;
+          if (c > prev.reduce<number>((a, v) => a + (v ?? 0), 0) / 20) above++;
+          if (c > c3) up3++;
+        }
+        return n >= 5 ? { above: above / n, up3: up3 / n } : null;
+      };
+      const volRatio = (d: number) => {
+        const lr = (n: number) => {
+          const xs: number[] = [];
+          for (let i = 1; i <= n; i++) {
+            const a = idxv.get(d - i * DAY), b = idxv.get(d - (i + 1) * DAY);
+            if (!a || !b) return null;
+            xs.push(Math.log(a / b));
+          }
+          const m = xs.reduce((s2, v) => s2 + v, 0) / xs.length;
+          return Math.sqrt(xs.reduce((s2, v) => s2 + (v - m) ** 2, 0) / xs.length);
+        };
+        const a = lr(7), b = lr(60);
+        return a === null || b === null || b === 0 ? null : a / b;
+      };
+      const both = (...xs: (boolean | null)[]) => (xs.some((x) => x === null) ? null : xs.every(Boolean));
+      mk("H+ · y funding de 3 días no negativo", (d) => { const f = fund(d, 3); return both(h(d), f === null ? null : f >= 0); });
+      mk("H+ · y funding de 7 días no negativo", (d) => { const f = fund(d, 7); return both(h(d), f === null ? null : f >= 0); });
+      mk("H+ · y menos del 40 % de monedas sobre su media", (d) => { const b = breadth(d); return both(h(d), b === null ? null : b.above < 0.4); });
+      mk("H+ · y menos del 25 % de monedas sobre su media", (d) => { const b = breadth(d); return both(h(d), b === null ? null : b.above < 0.25); });
+      mk("H+ · y menos de la mitad suben en 3 días", (d) => { const b = breadth(d); return both(h(d), b === null ? null : b.up3 < 0.5); });
+      mk("H+ · y volatilidad sin disparar (7 d < 1,5× 60 d)", (d) => { const v = volRatio(d); return both(h(d), v === null ? null : v < 1.5); });
+      mk("H+ · funding 3 d no negativo y menos del 40 % sobre su media", (d) => { const f = fund(d, 3), b = breadth(d); return both(h(d), f === null ? null : f >= 0, b === null ? null : b.above < 0.4); });
+    }
     mk("Perfecto (a toro pasado): no hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l !== "subida" && l !== "subida fuerte"; });
     const fromDay = key(from);
     detStats = detMaps.map(({ name, map }) => {
@@ -564,7 +625,14 @@ export async function GET(req: Request) {
   const hMap = detMaps.find((m) => m.name.startsWith("H ·"))?.map;
   const cen = (name: string, extra: Partial<SwarmVariant> = {}) =>
     simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 }, ...extra }), from, 1000, hMap ?? attack, funding);
-  const sims = sweepRule
+  const sims = sem2Rule
+    ? [
+        simulateSwarm(series, btc, all(x3("Stop ×2 sin freno", { slippage: RS, wideStop: { mul: 2 } })), from, 1000, attack, funding),
+        ...detMaps
+          .filter(({ name }) => /^(H|Perfecto)/.test(name))
+          .map(({ name, map }) => simulateSwarm(series, btc, x3(`Stop ×2 · ${name}`, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, funding)),
+      ]
+    : sweepRule
     ? [
         cen("CENTINELA como ahora"),
         cen("Sin barrido en las últimas 3 h", { sweep: { skipHours: 3 } }),
@@ -658,6 +726,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? "semaforo-2" : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
