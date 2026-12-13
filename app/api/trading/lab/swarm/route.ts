@@ -501,6 +501,9 @@ export async function GET(req: Request) {
   // «alcistas» (13/12/2026): días en que se dejan abrir largos (true = sí) y el freno H v3 de los cortos.
   const longMaps: { name: string; map: Map<string, boolean> }[] = [];
   let hv3Map: Map<string, boolean> | undefined;
+  // «alcistas»: TRAMOS (13/12/2026), largo de días/semanas: los días permitidos compra las monedas (todas, o solo las
+  // que están sobre su media de 20 días) y las mantiene; paga 0,2 % por lado en lo que cambia la cartera.
+  const tramos: { variant: string; returnPct: number; maxDrawdownPct: number; trades: number; winRatePct: number; final: number }[] = [];
   let detStats: unknown = null;
   if (detRule || lockRule || det2Rule || sweepRule || sem2Rule) {
     const { DAY, dayList, idxv, label } = marketIndex();
@@ -621,6 +624,41 @@ export async function GET(req: Request) {
         for (const p of [0.9, 0.8])
           lm(`mercado fuerte salvo funding en su ${Math.round((1 - p) * 100)} % más alto`, (d) => { const a = fuerte(d); if (a === null) return null; const x = f(d, "fund3_pct"); return a && !(x !== undefined && x > p); });
         lm("Perfecto (a toro pasado): hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l === "subida" || l === "subida fuerte"; });
+        const allowStrong = new Map(longMaps.map(({ name, map }) => [name, map]));
+        const gates: [string, (d: number) => boolean][] = [["siempre", () => true], ...[...allowStrong.entries()].map(([n, m]) => [n, (d: number) => m.get(key(d)) === true] as [string, (d: number) => boolean])];
+        const coinsAll = [...closes.keys()];
+        for (const lev of [1, 2])
+          for (const own of [false, true])
+            for (const [gn, allow] of gates) {
+              let eq = 1, peak = 1, dd = 0, daysIn = 0, up = 0;
+              let w = new Map<string, number>();
+              for (let d = Math.floor(from / DAY) * DAY; d + DAY <= to; d += DAY) {
+                const pick: string[] = [];
+                if (allow(d))
+                  for (const b of coinsAll) {
+                    const m = closes.get(b)!;
+                    const c0 = m.get(d - DAY), c1 = m.get(d);
+                    if (!c0 || !c1) continue;
+                    if (own) {
+                      const prev = Array.from({ length: 20 }, (_, i) => m.get(d - (i + 1) * DAY));
+                      if (prev.some((v) => !v) || !(c0 > prev.reduce<number>((a, v) => a + (v ?? 0), 0) / 20)) continue;
+                    }
+                    pick.push(b);
+                  }
+                const nw = new Map(pick.map((b) => [b, 1 / pick.length]));
+                let turn = 0;
+                for (const b of new Set([...w.keys(), ...nw.keys()])) turn += Math.abs((nw.get(b) ?? 0) - (w.get(b) ?? 0));
+                let ret = 0;
+                for (const [b, x] of nw) ret += x * (closes.get(b)!.get(d)! / closes.get(b)!.get(d - DAY)! - 1);
+                const day = lev * ret - turn * lev * 0.002;
+                if (pick.length) { daysIn++; if (day > 0) up++; }
+                eq *= Math.max(0, 1 + day);
+                peak = Math.max(peak, eq);
+                dd = Math.max(dd, 1 - eq / peak);
+                w = nw;
+              }
+              tramos.push({ variant: `TRAMOS x${lev} · ${own ? "solo monedas sobre su media" : "todas las monedas"} · ${gn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
+            }
         hv3Map = new Map();
         for (const d of dayList) { const a = hv3(d); if (a !== null) hv3Map.set(key(d), !a); }
       } else if (q.get("posicion")) {
@@ -777,7 +815,7 @@ export async function GET(req: Request) {
   }
   // Con los rebotes: cuánto se parece cada variante a ENJAMBRE (si gana y pierde los mismos días, no aporta).
   const ref = rebotes ? sims[sims.length - 1] : null;
-  const results = sims.map((r) => ({ ...r, daily: undefined, list: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null }));
+  const results = [...sims.map((r) => ({ ...r, daily: undefined, list: undefined, correlationWithEnjambre: ref && r !== ref ? dailyCorrelation(r.daily, ref.daily) : null })), ...tramos];
   const window = [...attack.entries()].filter(([d]) => d >= new Date(from).toISOString().slice(0, 10));
   const btcFrom = btc.find((b) => b.t >= from)?.o ?? null;
   const summary = {
@@ -796,6 +834,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas-2" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
