@@ -174,6 +174,7 @@ def main():
     res["resultados"] = rows
     res["modelo_por_ano"] = coefs
     # Probabilidades de los últimos días (para comparar con lo que dice hoy la app).
+    res["probs"] = {str(k.date()): round(float(v), 3) for k, v in probs.dropna().items()}
     res["ultimos"] = {str(k.date()): round(float(v), 3) for k, v in probs.dropna().tail(14).items()}
     with open(OUT, "w") as fh:
         json.dump(res, fh, ensure_ascii=False, indent=1, default=str)
