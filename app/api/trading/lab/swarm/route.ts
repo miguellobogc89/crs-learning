@@ -498,6 +498,9 @@ export async function GET(req: Request) {
   };
   // Detectores: true = «ataque» (no se abren cortos), false = «defensa» (se permiten). Con datos hasta la apertura del día.
   const detMaps: { name: string; map: Map<string, boolean> }[] = [];
+  // «alcistas» (13/12/2026): días en que se dejan abrir largos (true = sí) y el freno H v3 de los cortos.
+  const longMaps: { name: string; map: Map<string, boolean> }[] = [];
+  let hv3Map: Map<string, boolean> | undefined;
   let detStats: unknown = null;
   if (detRule || lockRule || det2Rule || sweepRule || sem2Rule) {
     const { DAY, dayList, idxv, label } = marketIndex();
@@ -601,7 +604,26 @@ export async function GET(req: Request) {
         return a === null || b === null || b === 0 ? null : a / b;
       };
       const both = (...xs: (boolean | null)[]) => (xs.some((x) => x === null) ? null : xs.every(Boolean));
-      if (q.get("posicion")) {
+      if (q.get("alcistas")) {
+        // Largos en los tramos de subida (13/12/2026): ¿cuándo dejar abrir largos? CENTINELA (cortos con H v3) de referencia.
+        const PS = posicion as Record<string, Record<string, number>>;
+        const f = (d: number, k: string) => PS[key(d)]?.[k];
+        const hv2 = (d: number) => { const v = volRatio(d); return both(h(d), v === null ? null : v < 1.5); };
+        const hv3 = (d: number) => { const a = hv2(d); if (a === null) return null; const x = f(d, "fund3"); return a && !(x !== undefined && x < 0); };
+        const fuerte = (d: number) => { const m = ma(d, 20), r7 = ret(d, 7); return m === null || r7 === null ? null : idxv.get(d)! > m && r7 > 0; };
+        const lm = (name: string, allow: (d: number) => boolean | null) => {
+          const map = new Map<string, boolean>();
+          for (const d of dayList) { const a = allow(d); if (a !== null) map.set(key(d), a); }
+          longMaps.push({ name, map });
+        };
+        lm("mercado fuerte (sobre su media de 20 d y sube en 7)", fuerte);
+        lm("siempre que no haya cortos (todo menos H v3)", (d) => { const a = hv3(d); return a === null ? null : !a; });
+        for (const p of [0.9, 0.8])
+          lm(`mercado fuerte salvo funding en su ${Math.round((1 - p) * 100)} % más alto`, (d) => { const a = fuerte(d); if (a === null) return null; const x = f(d, "fund3_pct"); return a && !(x !== undefined && x > p); });
+        lm("Perfecto (a toro pasado): hay subida", (d) => { const l = label.get(key(d)); return l === undefined ? null : l === "subida" || l === "subida fuerte"; });
+        hv3Map = new Map();
+        for (const d of dayList) { const a = hv3(d); if (a !== null) hv3Map.set(key(d), !a); }
+      } else if (q.get("posicion")) {
         // Posicionamiento (13/12/2026, scripts/trading/miner/posicion.py): ¿frenar los cortos cuando la gente ya está
         // en corto (funding bajo, muchas cuentas en corto, ventas agresivas) evita los rebotes? Sin dato → como H v2.
         const PS = posicion as Record<string, Record<string, number>>;
@@ -661,7 +683,19 @@ export async function GET(req: Request) {
   const hMap = detMaps.find((m) => m.name.startsWith("H ·"))?.map;
   const cen = (name: string, extra: Partial<SwarmVariant> = {}) =>
     simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 }, ...extra }), from, 1000, hMap ?? attack, funding);
-  const sims = sem2Rule
+  const longDefs: SwarmVariant[] = [
+    { key: "ruido-largo", name: "RUIDO (largos en el rango)", side: "long", coins: BIG_COINS },
+    { key: "rupturas", name: "RUPTURAS (largos al romper)", side: "breakout", coins: BIG_COINS },
+  ];
+  const sims = sem2Rule && q.get("alcistas")
+    ? [
+        simulateSwarm(series, btc, x3("CENTINELA · cortos con H v3", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, hv3Map ?? attack, funding),
+        ...longDefs.flatMap((v) => [
+          simulateSwarm(series, btc, { ...v, key: `${v.key}-libre`, name: `${v.name} · sin freno`, regime: undefined }, from, 1000, attack, funding),
+          ...longMaps.map(({ name, map }) => simulateSwarm(series, btc, { ...v, key: `${v.key}-${name}`, name: `${v.name} · ${name}`, regime: "ataque" }, from, 1000, map, funding)),
+        ]),
+      ]
+    : sem2Rule
     ? [
         simulateSwarm(series, btc, all(x3("Stop ×2 sin freno", { slippage: RS, wideStop: { mul: 2 } })), from, 1000, attack, funding),
         ...detMaps
@@ -762,6 +796,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
