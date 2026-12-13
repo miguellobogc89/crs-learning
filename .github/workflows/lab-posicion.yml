@@ -1,0 +1,76 @@
+# Posicionamiento del mercado (13/12/2026): funding (desde 2020) y métricas de futuros (interés abierto, largos/cortos,
+# compras/ventas agresivas) del archivo público de Binance → scripts/trading/miner/posicion.py hace un JSON día a día
+# para el laboratorio. Lo deja en la rama «lab-posicion».
+name: lab-posicion
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Monedas para el funding"
+        default: "BTC ETH BNB SOL XRP ADA DOGE AVAX LINK DOT LTC TRX BCH ETC XLM ATOM UNI FIL NEAR AAVE ALGO VET ICP APT ARB OP INJ SUI HBAR"
+      metric_symbols:
+        description: "Monedas para las métricas (ficheros diarios: pocas)"
+        default: "BTC ETH BNB SOL XRP ADA DOGE AVAX LINK DOT LTC TRX"
+      from:
+        description: "Primer día de métricas (AAAA-MM-DD)"
+        default: "2020-09-01"
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas numpy
+      - name: Descargar funding y métricas
+        run: |
+          mkdir -p data raw && cd raw
+          U=https://data.binance.vision/data/futures/um
+          to=$(date -u -d "yesterday" +%Y-%m-%d)
+          : > urls.txt
+          for s in ${{ inputs.symbols }}; do
+            m=2020-01
+            while [ "$(date -d "$m-01" +%s)" -le "$(date -u +%s)" ]; do
+              echo "$U/monthly/fundingRate/${s}USDT/${s}USDT-fundingRate-$m.zip" >> urls.txt
+              m=$(date -d "$m-01 +1 month" +%Y-%m)
+            done
+          done
+          for s in ${{ inputs.metric_symbols }}; do
+            d="${{ inputs.from }}"
+            while [ "$(date -d "$d" +%s)" -le "$(date -d "$to" +%s)" ]; do
+              echo "$U/daily/metrics/${s}USDT/${s}USDT-metrics-$d.zip" >> urls.txt
+              d=$(date -d "$d +1 day" +%Y-%m-%d)
+            done
+          done
+          wc -l urls.txt
+          xargs -P 32 -n 1 curl -fsSLO < urls.txt || true
+          for s in ${{ inputs.symbols }}; do
+            for z in ${s}USDT-fundingRate-*.zip; do [ -f "$z" ] && unzip -oq "$z" && rm -f "$z"; done
+            if ls ${s}USDT-fundingRate-*.csv >/dev/null 2>&1; then
+              (echo "calc_time,funding_interval_hours,last_funding_rate"; cat ${s}USDT-fundingRate-*.csv | grep -v '^calc_time' || true) > ../data/${s}_funding.csv
+              rm -f ${s}USDT-fundingRate-*.csv
+            fi
+          done
+          for s in ${{ inputs.metric_symbols }}; do
+            n=0
+            for z in ${s}USDT-metrics-*.zip; do [ -f "$z" ] && unzip -oq "$z" && rm -f "$z" && n=$((n+1)); done
+            if ls ${s}USDT-metrics-*.csv >/dev/null 2>&1; then
+              (head -1 $(ls ${s}USDT-metrics-*.csv | head -1); for f in ${s}USDT-metrics-*.csv; do tail -n +2 "$f"; done) > ../data/${s}_metrics.csv
+              rm -f ${s}USDT-metrics-*.csv
+            fi
+            echo "$s: $n días de métricas"
+          done
+      - name: Construir
+        run: python scripts/trading/miner/posicion.py data posicion.json 2>&1 | tee run.log
+      - name: Subir a la rama lab-posicion
+        if: always()
+        run: |
+          mkdir -p pub && (mv posicion.json pub/ 2>/dev/null || true) && mv run.log pub/ && cd pub
+          git init -q && git checkout -q -b lab-posicion
+          git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
+          git add . && git commit -qm "Posicionamiento del mercado"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lab-posicion
