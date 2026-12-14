@@ -11,6 +11,7 @@ import regimeDaily from "@/lib/trading/lab/regime-daily.json";
 import { attackDays, dailyCorrelation, phaseDays, simulateSwarm, type Funding, type HBar, type PhaseRule, type SwarmVariant } from "@/lib/trading/lab/swarm";
 import mlProbs from "@/lib/trading/lab/semaforo-ml.json";
 import posicion from "@/lib/trading/lab/posicion.json";
+import tendencia from "@/lib/trading/lab/tendencia.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -501,6 +502,8 @@ export async function GET(req: Request) {
   // «alcistas» (13/12/2026): días en que se dejan abrir largos (true = sí) y el freno H v3 de los cortos.
   const longMaps: { name: string; map: Map<string, boolean> }[] = [];
   let hv3Map: Map<string, boolean> | undefined;
+  // «tendencia» (14/12/2026): otros frenos de CENTINELA para comparar con H v3 (true = sin cortos).
+  const cenMaps: { name: string; map: Map<string, boolean> }[] = [];
   // «alcistas»: TRAMOS (13/12/2026), largo de días/semanas: los días permitidos compra las monedas (todas, o solo las
   // que están sobre su media de 20 días) y las mantiene; paga 0,2 % por lado en lo que cambia la cartera.
   const tramos: { variant: string; returnPct: number; maxDrawdownPct: number; trades: number; winRatePct: number; final: number }[] = [];
@@ -630,7 +633,42 @@ export async function GET(req: Request) {
         const btcUp = (d: number) => attack.get(key(d)) === true;
         // Fuerte varios días seguidos (no a la primera, para no comprar rebotes).
         const strongFor = (d: number, n: number) => { for (let i = 0; i < n; i++) if (strong.get(key(d - i * DAY)) !== true) return false; return true; };
-        const gates: [string, (d: number) => boolean][] = [
+        // «tendencia» (14/12/2026, scripts/trading/miner/tendencia.py): la regla de Han, Kang y Ryu — comprado cuando la
+        // subida de 28 días del mercado está en el tercio más alto de su historia, 5 días — y tamaño según volatilidad.
+        const TD = tendencia as Record<string, Record<string, number>>;
+        const tv = (d: number, k: string) => TD[key(d)]?.[k];
+        const tsmom = (d: number, th: number, hold: number) => { for (let i = 0; i < hold; i++) { const x = tv(d - i * DAY, "r28_pct"); if (x !== undefined && x >= th) return true; } return false; };
+        const fundHigh = (d: number, t: number) => { const x = f(d, "fund3"); return x !== undefined && x > t; };
+        const volScale = (tgt: number) => (d: number) => { const v = tv(d, "vol20"); return v ? Math.min(1, tgt / (v * Math.sqrt(365))) : 1; };
+        const scales = new Map<string, (d: number) => number>();
+        const trendGates: [string, (d: number) => boolean][] = [
+          ["siempre", () => true],
+          ["mercado fuerte y Bitcoin en ataque (TRAMOS de ahora)", (d) => strong.get(key(d)) === true && btcUp(d)],
+          ["tendencia 28 d en su 40 % alto · 5 días", (d) => tsmom(d, 0.6, 5)],
+          ["tendencia 28 d en su tercio alto · 5 días", (d) => tsmom(d, 2 / 3, 5)],
+          ["tendencia 28 d en su 25 % alto · 5 días", (d) => tsmom(d, 0.75, 5)],
+          ["tendencia 28 d en su tercio alto · 10 días", (d) => tsmom(d, 2 / 3, 10)],
+          ["tendencia tercio alto · 5 días, salvo funding > 0,02 %", (d) => tsmom(d, 2 / 3, 5) && !fundHigh(d, 0.0002)],
+          ["tendencia tercio alto · 5 días, salvo funding > 0,03 %", (d) => tsmom(d, 2 / 3, 5) && !fundHigh(d, 0.0003)],
+          ["tendencia tercio alto · 5 días, tamaño por volatilidad (60 %)", (d) => tsmom(d, 2 / 3, 5)],
+          ["tendencia tercio alto · 5 días, tamaño por volatilidad (90 %)", (d) => tsmom(d, 2 / 3, 5)],
+          ["TRAMOS de ahora, tamaño por volatilidad (60 %)", (d) => strong.get(key(d)) === true && btcUp(d)],
+          ["Perfecto (a toro pasado)", (d) => perfect.get(key(d)) === true],
+        ];
+        scales.set("tendencia tercio alto · 5 días, tamaño por volatilidad (60 %)", volScale(0.6));
+        scales.set("tendencia tercio alto · 5 días, tamaño por volatilidad (90 %)", volScale(0.9));
+        scales.set("TRAMOS de ahora, tamaño por volatilidad (60 %)", volScale(0.6));
+        if (q.get("tendencia")) {
+          const cm = (name: string, allowShorts: (d: number) => boolean | null) => {
+            const map = new Map<string, boolean>();
+            for (const d of dayList) { const a = allowShorts(d); if (a !== null) map.set(key(d), !a); }
+            cenMaps.push({ name, map });
+          };
+          for (const t of [0.0002, 0.0003])
+            cm(`CENTINELA · H v3 o funding muy alto (> ${String(t * 100).replace(".", ",")} %)`, (d) => { const a = hv3(d); return a === null ? null : a || fundHigh(d, t); });
+          cm("CENTINELA · H v3 salvo tendencia 28 d en su tercio alto", (d) => { const a = hv3(d); return a === null ? null : a && !tsmom(d, 2 / 3, 5); });
+        }
+        const gates: [string, (d: number) => boolean][] = q.get("tendencia") ? trendGates : [
           ["siempre", () => true],
           ["mercado fuerte", (d) => strong.get(key(d)) === true],
           ["Bitcoin en fase de ataque (Detector B)", btcUp],
@@ -660,12 +698,16 @@ export async function GET(req: Request) {
                 for (const b of new Set([...w.keys(), ...nw.keys()])) turn += Math.abs((nw.get(b) ?? 0) - (w.get(b) ?? 0));
                 let ret = 0;
                 for (const [b, x] of nw) ret += x * (closes.get(b)!.get(d)! / closes.get(b)!.get(d - DAY)! - 1);
-                const day = lev * ret - turn * lev * 0.002;
+                const k = pick.length ? (scales.get(gn)?.(d) ?? 1) : 0;
+                const nwK = new Map([...nw].map(([b, x]) => [b, x * k]));
+                turn = 0;
+                for (const b of new Set([...w.keys(), ...nwK.keys()])) turn += Math.abs((nwK.get(b) ?? 0) - (w.get(b) ?? 0));
+                const day = lev * k * ret - turn * lev * 0.002;
                 if (pick.length) { daysIn++; if (day > 0) up++; }
                 eq *= Math.max(0, 1 + day);
                 peak = Math.max(peak, eq);
                 dd = Math.max(dd, 1 - eq / peak);
-                w = nw;
+                w = nwK;
               }
               tramos.push({ variant: `TRAMOS x${lev} · ${own ? "solo las grandes" : "todas las monedas"} · ${gn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
             }
@@ -738,7 +780,8 @@ export async function GET(req: Request) {
   const sims = sem2Rule && q.get("alcistas")
     ? [
         simulateSwarm(series, btc, x3("CENTINELA · cortos con H v3", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, hv3Map ?? attack, funding),
-        ...longDefs.flatMap((v) => [
+        ...cenMaps.map(({ name, map }) => simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, funding)),
+        ...(q.get("tendencia") ? [] : longDefs).flatMap((v) => [
           simulateSwarm(series, btc, { ...v, key: `${v.key}-libre`, name: `${v.name} · sin freno`, regime: undefined }, from, 1000, attack, funding),
           ...longMaps.map(({ name, map }) => simulateSwarm(series, btc, { ...v, key: `${v.key}-${name}`, name: `${v.name} · ${name}`, regime: "ataque" }, from, 1000, map, funding)),
         ]),
@@ -844,6 +887,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? "semaforo-alcistas-3" : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
