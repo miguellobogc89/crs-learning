@@ -52,10 +52,12 @@ jobs:
           done
       - name: Entrenar y comparar
         run: python scripts/trading/miner/semaforo_ml.py data out.json 2>&1 | tee run.log
+      - name: Tendencia para el laboratorio
+        run: python scripts/trading/miner/tendencia.py data tendencia.json 2>&1 | tee -a run.log
       - name: Subir a la rama lab-semaforo
         if: always()
         run: |
-          mkdir -p pub && (mv out.json pub/ 2>/dev/null || true) && mv run.log pub/ && cd pub
+          mkdir -p pub && (mv out.json tendencia.json pub/ 2>/dev/null || true) && mv run.log pub/ && cd pub
           git init -q && git checkout -q -b lab-semaforo
           git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
           git add . && git commit -qm "Semáforo con aprendizaje ${{ inputs.from }} → ${{ inputs.to }}"
