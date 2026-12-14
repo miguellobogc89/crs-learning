@@ -105,6 +105,9 @@ export type SwarmVariant = {
   breadth?: number;
   /** Primero las más débiles: las señales se atienden de la que más cae en 24 h a la que menos. */
   weakest?: boolean;
+  /** Por fuerza (14/12/2026): solo abre en las `keep` monedas más débiles (`weakest`) o más fuertes por su cambio en
+   * `days` días (CTREND, Fieberg y otros, JFQA 2025: las débiles siguen peor que las fuertes). */
+  strength?: { days: number; keep: number; weakest: boolean };
   /** % del dinero por operación (por defecto 10 %). */
   size?: number;
   /** Solo abre en esas horas (UTC, desde-hasta) y, si weekdays, de lunes a viernes. */
@@ -599,6 +602,19 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       }
       if (variant.weakest) scanCoins = [...coins].sort((a, b) => change24(a) - change24(b));
     }
+    let allowedCoins: Set<string> | null = null;
+    if (variant.strength) {
+      const st = variant.strength;
+      const ranked: [string, number][] = [];
+      for (const b of coins) {
+        const i = idx.get(b)?.get(t);
+        if (i === undefined || i < st.days * 24) continue;
+        const sr = series.get(b)!;
+        ranked.push([b, sr[i].c / sr[i - st.days * 24].c - 1]);
+      }
+      ranked.sort((a, b) => a[1] - b[1]);
+      allowedCoins = new Set((st.weakest ? ranked.slice(0, st.keep) : ranked.slice(-st.keep)).map((x) => x[0]));
+    }
     // Barrido de cortos reciente: sin cortos nuevos durante blockHours.
     if (variant.squeeze?.blockHours && t - lastSqueeze < variant.squeeze.blockHours * HOUR) continue;
     let openedNow = 0;
@@ -607,6 +623,7 @@ export function simulateSwarm(series: Map<string, HBar[]>, btc: HBar[], variant:
       if (pos.filter((x) => x.hedgeFor === undefined).length + orders.length >= (variant.maxOpen ?? SLOTS)) break;
       if (variant.maxPerHour && openedNow >= variant.maxPerHour) break;
       if (busy.has(b)) continue;
+      if (allowedCoins && !allowedCoins.has(b)) continue;
       // Segunda oportunidad: la moneda que acaba de sacarnos por el stop vuelve a perder su mínimo → otra vez dentro.
       const re = variant.reentry ? reStop.get(b) : undefined;
       if (re) {
