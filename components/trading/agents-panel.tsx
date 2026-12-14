@@ -88,7 +88,7 @@ export function AgentsPanel() {
   const list = useMemo(() => {
     if (!data) return [];
     const q = query.trim().toLowerCase();
-    const testing = (a: Agent) => a.testing || !a.lastMovementAt;
+    const testing = (a: Agent) => a.testing ?? !a.lastMovementAt;
     return data.agents
       .filter((a) => (data.canManage && scope === "prueba" ? testing(a) : !testing(a)))
       .filter((a) => (!q || [a.name, a.spec?.style ?? "", a.tagline, CREATOR.name].some((t) => t.toLowerCase().includes(q)))
@@ -211,10 +211,6 @@ export function AgentsPanel() {
         view={{ value: layoutPick === "cards" ? "grid" : "list", onChange: (value) => setLayout(value === "grid" ? "cards" : "list") }}
         extra={!isMobile ? <button type="button" onClick={() => setCreating(true)} className={`${primary} hidden whitespace-nowrap md:inline-flex`}><Plus className="h-4 w-4" /> Crear agente</button> : undefined}
       />
-
-      <p className="shrink-0 text-xs text-slate-500">
-        {`${list.length} agentes${scope === "prueba" && data.canManage ? " de prueba (solo los ves tú)" : ""}`}
-      </p>
 
       {list.length === 0 ? (
         <div className={`${card} px-6 py-10 text-center text-sm text-slate-500`}>Ningún agente coincide con la búsqueda.</div>

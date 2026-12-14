@@ -88,7 +88,7 @@ export type KamikazeDef = {
    * (lib/trading/semaforo.ts) y solo abre cortos con el mercado «flojo» (lab: regla «detectores», detector H). */
   marketGate?: "semaforo";
   /** De prueba (11/12/2026): solo lo ve el admin, con el selector «De prueba» de Agentes. También pasan a prueba, solos,
-   * los que aún no han hecho ninguna operación. */
+   * los que aún no han hecho ninguna operación, salvo con `testing: false` (público desde el principio). */
   testing?: boolean;
 };
 
@@ -426,7 +426,8 @@ ALL_KAMIKAZES.push(
     coins: BIG_COINS,
     engine: "tramos",
     marketGate: "semaforo",
-    testing: true,
+    // 14/12/2026: público desde el principio, aunque aún no haya operado (lo pidió el usuario).
+    testing: false,
     settings: { ...SETTINGS, commission_pct: 0.1, commission_min: 0, slippage_bps: 10, max_open_positions: 12 },
     tagline: "Se sube a los tramos de subida y los aguanta días o semanas: cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en la semana) y Bitcoin en fase de ataque, compra las monedas grandes a partes iguales; cuando se acaba el tramo, lo vende todo y espera fuera. En evaluación, solo virtual.",
   }),

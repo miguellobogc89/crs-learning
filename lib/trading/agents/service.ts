@@ -96,7 +96,8 @@ export async function getAgents(workspaceId?: string) {
         key: def.key,
         name: def.name,
         /** De prueba (solo para el admin): marcado así en su definición. Los que aún no operan también se ven ahí. */
-        testing: "testing" in def && !!def.testing,
+        // true: de prueba; false: público aunque aún no haya operado; null: público en cuanto opere.
+        testing: "testing" in def && typeof def.testing === "boolean" ? def.testing : null,
         profile: def.profile as AnyDef["profile"],
         tagline: def.tagline,
         color: def.color,
