@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  */
 type WalletView = {
   status: "activa" | "pendiente" | "vencida" | "cancelada"; provider: string | null; priceEur: number; monthlyCrs: number; autoRenew: boolean;
-  periodEnd: string | null; balance: number; messageCost: number; movements: { id: string; delta: number; kind: string; note: string | null; at: string }[];
+  periodEnd: string | null; balance: number; averageMessage: number | null; movements: { id: string; delta: number; kind: string; note: string | null; at: string }[];
 };
 type Data = { workspace: { id: string; name: string }; wallet: WalletView; admin: boolean };
 const STATUS: Record<WalletView["status"], { label: string; className: string }> = {
@@ -72,7 +72,7 @@ export function CrsCoinButton() {
 
   const wallet = data?.wallet;
   const balance = wallet?.balance ?? 0;
-  const PER_MESSAGE = wallet?.messageCost ?? 10;
+  const average = wallet?.averageMessage ?? null;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -127,7 +127,7 @@ export function CrsCoinButton() {
           <section className="rounded-2xl bg-[#0f172a] px-5 py-4 text-white">
             <p className="text-xs text-slate-300">Saldo disponible</p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{crs(balance)}</p>
-            <p className="mt-1 text-xs text-slate-400">≈ {eur(balance * EUR_PER_CRS)} · {Math.floor(balance / PER_MESSAGE)} mensajes del asistente</p>
+            <p className="mt-1 text-xs text-slate-400">≈ {eur(balance * EUR_PER_CRS)}{average ? ` · unos ${Math.floor(Math.max(balance, 0) / average)} mensajes del asistente` : ""}</p>
           </section>
 
           {/* Recarga */}
@@ -164,8 +164,8 @@ export function CrsCoinButton() {
             <h3 className="text-sm font-semibold text-slate-900">Qué cuesta</h3>
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
               <MessageSquare className="size-4 text-slate-500" />
-              <span className="flex-1 text-sm text-slate-700">Cada mensaje del asistente</span>
-              <span className="text-sm font-semibold tabular-nums text-slate-900">{crs(PER_MESSAGE)}</span>
+              <span className="flex-1 text-sm text-slate-700">Cada mensaje del asistente<span className="block text-[11px] text-slate-500">Según lo que gasta en IA: una pregunta larga o con muchos datos cuesta más.</span></span>
+              <span className="text-sm font-semibold tabular-nums text-slate-900">{average ? `≈ ${crs(average)}` : "—"}</span>
             </div>
           </section>
 

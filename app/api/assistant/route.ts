@@ -260,6 +260,7 @@ console.log("AI INPUT DEBUG", {
   let dataQueries = 0;
   let tokensInput = 0;
   let tokensOutput = 0;
+  let tokensCached = 0;
   let response: ModelResponse;
   for (let round = 0; ; round += 1) {
     const useTools = tables.length > 0 && round < MAX_TOOL_ROUNDS;
@@ -272,6 +273,7 @@ console.log("AI INPUT DEBUG", {
     });
     tokensInput += response.usage?.input_tokens ?? 0;
     tokensOutput += response.usage?.output_tokens ?? 0;
+    tokensCached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
     await recordAiUsage("business", "asistente", assistantModel(), response.usage?.input_tokens ?? 0, response.usage?.output_tokens ?? 0);
     const calls = response.output.filter(
       (item): item is ResponseFunctionToolCall => item.type === "function_call",
@@ -403,7 +405,9 @@ const savedAssistantMessage =
     },
   });
 
-  await chargeMessage(activeWorkspace.id, userId, buildConversationTitle(message)).catch((error: unknown) =>
+  // What this answer really cost in OpenAI (every call it made), with the margin, in CRS.
+  await chargeMessage(activeWorkspace.id, userId, buildConversationTitle(message),
+    { model: assistantModel(), input: tokensInput, cachedInput: tokensCached, output: tokensOutput }).catch((error: unknown) =>
     console.error("[crs] no se pudo cobrar el mensaje", error instanceof Error ? error.message : error));
 
   return NextResponse.json({
