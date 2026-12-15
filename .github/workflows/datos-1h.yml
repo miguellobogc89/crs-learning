@@ -1,0 +1,41 @@
+name: datos-1h
+on:
+  push:
+    branches: [lab-abiertas]
+permissions:
+  contents: write
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SYMS: "BTC ETH BNB SOL XRP ADA DOGE AVAX LINK DOT LTC TRX BCH ETC XLM ATOM UNI FIL NEAR AAVE ALGO VET ICP APT ARB OP INJ SUI HBAR"
+    steps:
+      - name: Descargar
+        run: |
+          mkdir -p pub raw && cd raw
+          S=https://data.binance.vision/data
+          : > urls.txt
+          for s in $SYMS; do
+            m=2020-10
+            while [ "$m" \< "2026-12" ]; do
+              echo "$S/spot/monthly/klines/${s}USDT/1h/${s}USDT-1h-$m.zip" >> urls.txt
+              echo "$S/futures/um/monthly/fundingRate/${s}USDT/${s}USDT-fundingRate-$m.zip" >> urls.txt
+              m=$(date -d "$m-01 +1 month" +%Y-%m)
+            done
+            for d in $(seq -w 1 14); do echo "$S/spot/daily/klines/${s}USDT/1h/${s}USDT-1h-2026-12-$d.zip" >> urls.txt; done
+          done
+          xargs -P 16 -n 1 curl -fsSLO --retry 3 < urls.txt || true
+          for s in $SYMS; do
+            for z in ${s}USDT-*.zip; do [ -f "$z" ] && unzip -oq "$z"; done
+            (cat ${s}USDT-1h-*.csv | grep -v '^open_time' | cut -d, -f1-6,10 | gzip -9) > ../pub/$s.csv.gz || true
+            (cat ${s}USDT-fundingRate-*.csv | grep -v '^calc_time' | cut -d, -f1,3 | gzip -9) > ../pub/${s}_f.csv.gz || true
+            echo "$s $(zcat ../pub/$s.csv.gz | wc -l) $(zcat ../pub/${s}_f.csv.gz | wc -l)" | tee -a ../pub/run.log
+          done
+      - name: Subir a datos-1h
+        run: |
+          cd pub && echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          git init -q && git checkout -q -b datos-1h
+          git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
+          git add . && git commit -qm "Velas de 1 h y funding 2020-10 → 2026-12-14"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-1h
