@@ -1,0 +1,3081 @@
+{
+ "por_producto": {
+  "SPY": {
+   "comprar y aguantar": {
+    "anual": 8.6,
+    "bache": 34.0,
+    "sharpe": 0.57,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -2.3,
+    "bache": 38.0,
+    "sharpe": -0.22,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 1.5,
+    "bache": 27.8,
+    "sharpe": 0.2,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 3.4,
+    "bache": 29.7,
+    "sharpe": 0.35,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 3.8,
+    "bache": 19.2,
+    "sharpe": 0.48,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -13.1,
+    "bache": 85.3,
+    "sharpe": -0.99,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "QQQ": {
+   "comprar y aguantar": {
+    "anual": 13.4,
+    "bache": 37.9,
+    "sharpe": 0.7,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -0.8,
+    "bache": 34.3,
+    "sharpe": -0.01,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 6.3,
+    "bache": 31.6,
+    "sharpe": 0.53,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 10.3,
+    "bache": 21.7,
+    "sharpe": 0.71,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.2,
+    "bache": 34.7,
+    "sharpe": 0.17,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -17.1,
+    "bache": 92.1,
+    "sharpe": -1.08,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "IWM": {
+   "comprar y aguantar": {
+    "anual": 4.2,
+    "bache": 44.7,
+    "sharpe": 0.3,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.6,
+    "bache": 49.2,
+    "sharpe": -0.23,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.6,
+    "bache": 44.3,
+    "sharpe": -0.11,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -0.4,
+    "bache": 41.0,
+    "sharpe": 0.05,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.7,
+    "bache": 26.2,
+    "sharpe": 0.2,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -12.4,
+    "bache": 84.0,
+    "sharpe": -0.74,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "DIA": {
+   "comprar y aguantar": {
+    "anual": 6.8,
+    "bache": 37.0,
+    "sharpe": 0.48,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -1.9,
+    "bache": 30.1,
+    "sharpe": -0.17,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 0.7,
+    "bache": 21.4,
+    "sharpe": 0.12,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 1.6,
+    "bache": 35.0,
+    "sharpe": 0.2,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.8,
+    "bache": 25.4,
+    "sharpe": 0.14,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -9.5,
+    "bache": 76.0,
+    "sharpe": -0.71,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "EFA": {
+   "comprar y aguantar": {
+    "anual": 2.3,
+    "bache": 39.6,
+    "sharpe": 0.22,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.0,
+    "bache": 54.1,
+    "sharpe": -0.49,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -1.4,
+    "bache": 34.0,
+    "sharpe": -0.08,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 0.5,
+    "bache": 28.2,
+    "sharpe": 0.1,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.5,
+    "bache": 30.2,
+    "sharpe": -0.12,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -8.7,
+    "bache": 71.8,
+    "sharpe": -0.65,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "EEM": {
+   "comprar y aguantar": {
+    "anual": 0.8,
+    "bache": 43.7,
+    "sharpe": 0.14,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -6.8,
+    "bache": 67.5,
+    "sharpe": -0.51,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.1,
+    "bache": 42.8,
+    "sharpe": -0.1,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 1.7,
+    "bache": 30.2,
+    "sharpe": 0.19,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.3,
+    "bache": 34.8,
+    "sharpe": 0.03,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -11.4,
+    "bache": 82.4,
+    "sharpe": -0.71,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "^GDAXI": {
+   "comprar y aguantar": {
+    "anual": 4.6,
+    "bache": 42.7,
+    "sharpe": 0.33,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -6.1,
+    "bache": 67.2,
+    "sharpe": -0.53,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.8,
+    "bache": 42.2,
+    "sharpe": -0.17,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -0.1,
+    "bache": 41.6,
+    "sharpe": 0.06,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.7,
+    "bache": 27.4,
+    "sharpe": -0.03,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -12.2,
+    "bache": 82.5,
+    "sharpe": -0.84,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "^STOXX50E": {
+   "comprar y aguantar": {
+    "anual": 2.2,
+    "bache": 47.2,
+    "sharpe": 0.21,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -8.1,
+    "bache": 69.4,
+    "sharpe": -0.76,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -4.9,
+    "bache": 52.4,
+    "sharpe": -0.39,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -4.8,
+    "bache": 54.9,
+    "sharpe": -0.35,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.7,
+    "bache": 22.7,
+    "sharpe": -0.03,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -11.8,
+    "bache": 81.6,
+    "sharpe": -0.81,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "^N225": {
+   "comprar y aguantar": {
+    "anual": 7.0,
+    "bache": 33.4,
+    "sharpe": 0.42,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -2.4,
+    "bache": 52.2,
+    "sharpe": -0.14,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.8,
+    "bache": 34.6,
+    "sharpe": 0.01,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -0.9,
+    "bache": 48.6,
+    "sharpe": 0.01,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.9,
+    "bache": 25.8,
+    "sharpe": 0.22,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -11.6,
+    "bache": 83.2,
+    "sharpe": -0.69,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "^IBEX": {
+   "comprar y aguantar": {
+    "anual": 1.9,
+    "bache": 57.7,
+    "sharpe": 0.19,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.0,
+    "bache": 62.1,
+    "sharpe": -0.41,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.3,
+    "bache": 67.7,
+    "sharpe": -0.39,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 0.4,
+    "bache": 51.7,
+    "sharpe": 0.1,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -3.7,
+    "bache": 49.4,
+    "sharpe": -0.34,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -11.0,
+    "bache": 80.5,
+    "sharpe": -0.73,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "^FTSE": {
+   "comprar y aguantar": {
+    "anual": -0.3,
+    "bache": 43.0,
+    "sharpe": 0.05,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -6.2,
+    "bache": 63.1,
+    "sharpe": -0.72,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.8,
+    "bache": 55.1,
+    "sharpe": -0.64,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -5.1,
+    "bache": 56.6,
+    "sharpe": -0.52,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -2.3,
+    "bache": 27.0,
+    "sharpe": -0.26,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -9.2,
+    "bache": 74.4,
+    "sharpe": -0.79,
+    "anos_pos": 4,
+    "anos": 14
+   }
+  },
+  "^HSI": {
+   "comprar y aguantar": {
+    "anual": -4.1,
+    "bache": 65.0,
+    "sharpe": -0.1,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.9,
+    "bache": 64.2,
+    "sharpe": -0.44,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -3.2,
+    "bache": 54.7,
+    "sharpe": -0.19,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -3.0,
+    "bache": 50.3,
+    "sharpe": -0.16,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.4,
+    "bache": 29.9,
+    "sharpe": 0.09,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -6.6,
+    "bache": 65.8,
+    "sharpe": -0.36,
+    "anos_pos": 4,
+    "anos": 14
+   }
+  },
+  "XLK": {
+   "comprar y aguantar": {
+    "anual": 15.2,
+    "bache": 35.6,
+    "sharpe": 0.72,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -1.1,
+    "bache": 39.3,
+    "sharpe": -0.02,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 7.1,
+    "bache": 31.7,
+    "sharpe": 0.54,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 11.0,
+    "bache": 32.1,
+    "sharpe": 0.7,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 6.0,
+    "bache": 32.1,
+    "sharpe": 0.52,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -17.2,
+    "bache": 92.3,
+    "sharpe": -0.97,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "XLF": {
+   "comprar y aguantar": {
+    "anual": 6.8,
+    "bache": 43.7,
+    "sharpe": 0.42,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.4,
+    "bache": 51.3,
+    "sharpe": -0.24,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -1.5,
+    "bache": 46.5,
+    "sharpe": -0.05,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 1.7,
+    "bache": 42.0,
+    "sharpe": 0.19,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.5,
+    "bache": 24.2,
+    "sharpe": 0.2,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -13.8,
+    "bache": 87.8,
+    "sharpe": -0.86,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "XLE": {
+   "comprar y aguantar": {
+    "anual": 2.2,
+    "bache": 77.2,
+    "sharpe": 0.22,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -1.1,
+    "bache": 52.1,
+    "sharpe": 0.02,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 2.1,
+    "bache": 35.9,
+    "sharpe": 0.2,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -0.2,
+    "bache": 53.0,
+    "sharpe": 0.08,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.6,
+    "bache": 45.9,
+    "sharpe": 0.12,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -10.9,
+    "bache": 87.8,
+    "sharpe": -0.45,
+    "anos_pos": 4,
+    "anos": 14
+   }
+  },
+  "XLV": {
+   "comprar y aguantar": {
+    "anual": 7.3,
+    "bache": 28.9,
+    "sharpe": 0.51,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -1.0,
+    "bache": 36.1,
+    "sharpe": -0.06,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.6,
+    "bache": 37.0,
+    "sharpe": -0.19,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 0.4,
+    "bache": 43.9,
+    "sharpe": 0.1,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.5,
+    "bache": 25.5,
+    "sharpe": -0.02,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -12.1,
+    "bache": 83.0,
+    "sharpe": -0.99,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "XLI": {
+   "comprar y aguantar": {
+    "anual": 7.5,
+    "bache": 42.6,
+    "sharpe": 0.48,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -2.2,
+    "bache": 41.4,
+    "sharpe": -0.15,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.8,
+    "bache": 29.3,
+    "sharpe": -0.01,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 2.0,
+    "bache": 36.2,
+    "sharpe": 0.22,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 3.6,
+    "bache": 17.4,
+    "sharpe": 0.4,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -11.8,
+    "bache": 82.1,
+    "sharpe": -0.83,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "XLY": {
+   "comprar y aguantar": {
+    "anual": 7.5,
+    "bache": 42.3,
+    "sharpe": 0.45,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -0.8,
+    "bache": 26.8,
+    "sharpe": -0.02,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.4,
+    "bache": 27.3,
+    "sharpe": 0.03,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 0.3,
+    "bache": 44.5,
+    "sharpe": 0.09,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.8,
+    "bache": 22.6,
+    "sharpe": 0.22,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -13.6,
+    "bache": 86.6,
+    "sharpe": -0.86,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "XLP": {
+   "comprar y aguantar": {
+    "anual": 4.4,
+    "bache": 24.8,
+    "sharpe": 0.38,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -4.9,
+    "bache": 55.0,
+    "sharpe": -0.56,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.8,
+    "bache": 40.8,
+    "sharpe": -0.27,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.2,
+    "bache": 36.9,
+    "sharpe": -0.16,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.8,
+    "bache": 26.5,
+    "sharpe": -0.07,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -10.3,
+    "bache": 79.0,
+    "sharpe": -0.96,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "XLU": {
+   "comprar y aguantar": {
+    "anual": 5.1,
+    "bache": 36.3,
+    "sharpe": 0.36,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.0,
+    "bache": 53.3,
+    "sharpe": -0.42,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.2,
+    "bache": 36.6,
+    "sharpe": -0.13,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.2,
+    "bache": 39.3,
+    "sharpe": -0.12,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.5,
+    "bache": 27.8,
+    "sharpe": -0.11,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -12.6,
+    "bache": 86.0,
+    "sharpe": -0.94,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "XLB": {
+   "comprar y aguantar": {
+    "anual": 4.6,
+    "bache": 42.5,
+    "sharpe": 0.32,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -2.9,
+    "bache": 37.3,
+    "sharpe": -0.2,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.1,
+    "bache": 25.8,
+    "sharpe": 0.05,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -1.2,
+    "bache": 42.7,
+    "sharpe": -0.02,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.6,
+    "bache": 26.2,
+    "sharpe": 0.11,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -9.6,
+    "bache": 75.4,
+    "sharpe": -0.61,
+    "anos_pos": 4,
+    "anos": 14
+   }
+  },
+  "XLRE": {
+   "comprar y aguantar": {
+    "anual": 2.3,
+    "bache": 39.0,
+    "sharpe": 0.21,
+    "anos_pos": 6,
+    "anos": 11
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -4.5,
+    "bache": 42.0,
+    "sharpe": -0.34,
+    "anos_pos": 2,
+    "anos": 11
+   },
+   "sobre su media de 50 días": {
+    "anual": -3.1,
+    "bache": 34.2,
+    "sharpe": -0.18,
+    "anos_pos": 4,
+    "anos": 11
+   },
+   "sobre su media de 200 días": {
+    "anual": -4.2,
+    "bache": 47.8,
+    "sharpe": -0.29,
+    "anos_pos": 3,
+    "anos": 11
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.7,
+    "bache": 17.1,
+    "sharpe": -0.33,
+    "anos_pos": 3,
+    "anos": 11
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -9.7,
+    "bache": 67.8,
+    "sharpe": -0.61,
+    "anos_pos": 2,
+    "anos": 11
+   }
+  },
+  "XLC": {
+   "comprar y aguantar": {
+    "anual": 8.8,
+    "bache": 49.1,
+    "sharpe": 0.49,
+    "anos_pos": 6,
+    "anos": 8
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -4.5,
+    "bache": 45.2,
+    "sharpe": -0.3,
+    "anos_pos": 2,
+    "anos": 8
+   },
+   "sobre su media de 50 días": {
+    "anual": 2.2,
+    "bache": 38.5,
+    "sharpe": 0.22,
+    "anos_pos": 6,
+    "anos": 8
+   },
+   "sobre su media de 200 días": {
+    "anual": 7.0,
+    "bache": 21.4,
+    "sharpe": 0.54,
+    "anos_pos": 6,
+    "anos": 8
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.0,
+    "bache": 0.0,
+    "sharpe": 0,
+    "anos_pos": 0,
+    "anos": 8
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -15.9,
+    "bache": 74.7,
+    "sharpe": -0.95,
+    "anos_pos": 0,
+    "anos": 8
+   }
+  },
+  "SMH": {
+   "comprar y aguantar": {
+    "anual": 22.3,
+    "bache": 47.0,
+    "sharpe": 0.79,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -1.5,
+    "bache": 50.8,
+    "sharpe": 0.02,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 11.5,
+    "bache": 37.5,
+    "sharpe": 0.62,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 14.6,
+    "bache": 41.1,
+    "sharpe": 0.69,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 7.0,
+    "bache": 50.9,
+    "sharpe": 0.45,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -25.4,
+    "bache": 98.1,
+    "sharpe": -1.21,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "AAPL": {
+   "comprar y aguantar": {
+    "anual": 21.8,
+    "bache": 39.1,
+    "sharpe": 0.84,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 10.0,
+    "bache": 29.9,
+    "sharpe": 0.64,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 10.9,
+    "bache": 31.3,
+    "sharpe": 0.65,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 10.2,
+    "bache": 44.0,
+    "sharpe": 0.56,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 9.7,
+    "bache": 36.0,
+    "sharpe": 0.71,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -16.1,
+    "bache": 91.1,
+    "sharpe": -0.76,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "MSFT": {
+   "comprar y aguantar": {
+    "anual": 18.3,
+    "bache": 39.5,
+    "sharpe": 0.76,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -0.5,
+    "bache": 46.6,
+    "sharpe": 0.06,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 2.3,
+    "bache": 46.4,
+    "sharpe": 0.21,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 7.4,
+    "bache": 48.2,
+    "sharpe": 0.44,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 2.7,
+    "bache": 30.3,
+    "sharpe": 0.25,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -20.2,
+    "bache": 95.9,
+    "sharpe": -1.12,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "NVDA": {
+   "comprar y aguantar": {
+    "anual": 49.5,
+    "bache": 67.5,
+    "sharpe": 1.09,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 18.0,
+    "bache": 48.3,
+    "sharpe": 0.72,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 21.4,
+    "bache": 45.5,
+    "sharpe": 0.75,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 42.0,
+    "bache": 51.7,
+    "sharpe": 1.11,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 27.2,
+    "bache": 42.0,
+    "sharpe": 0.95,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -34.9,
+    "bache": 99.7,
+    "sharpe": -1.13,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "AMZN": {
+   "comprar y aguantar": {
+    "anual": 18.8,
+    "bache": 58.7,
+    "sharpe": 0.69,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 1.5,
+    "bache": 44.2,
+    "sharpe": 0.18,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 4.5,
+    "bache": 56.6,
+    "sharpe": 0.31,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 3.7,
+    "bache": 54.2,
+    "sharpe": 0.27,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.7,
+    "bache": 68.5,
+    "sharpe": 0.01,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -18.7,
+    "bache": 94.1,
+    "sharpe": -0.81,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "GOOGL": {
+   "comprar y aguantar": {
+    "anual": 15.8,
+    "bache": 46.4,
+    "sharpe": 0.65,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.9,
+    "bache": 61.4,
+    "sharpe": -0.12,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 7.1,
+    "bache": 55.9,
+    "sharpe": 0.43,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 8.3,
+    "bache": 36.4,
+    "sharpe": 0.47,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 4.8,
+    "bache": 59.5,
+    "sharpe": 0.35,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -22.8,
+    "bache": 97.2,
+    "sharpe": -1.23,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "META": {
+   "comprar y aguantar": {
+    "anual": 18.9,
+    "bache": 77.8,
+    "sharpe": 0.65,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.6,
+    "bache": 79.6,
+    "sharpe": -0.02,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 8.1,
+    "bache": 59.3,
+    "sharpe": 0.43,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 14.0,
+    "bache": 45.0,
+    "sharpe": 0.61,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 2.1,
+    "bache": 52.2,
+    "sharpe": 0.2,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -27.8,
+    "bache": 98.8,
+    "sharpe": -1.13,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "TSLA": {
+   "comprar y aguantar": {
+    "anual": 25.5,
+    "bache": 74.8,
+    "sharpe": 0.68,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 12.5,
+    "bache": 61.2,
+    "sharpe": 0.51,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 16.5,
+    "bache": 72.9,
+    "sharpe": 0.58,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 3.6,
+    "bache": 73.9,
+    "sharpe": 0.3,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 20.9,
+    "bache": 56.6,
+    "sharpe": 0.73,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -19.6,
+    "bache": 94.6,
+    "sharpe": -0.36,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "AVGO": {
+   "comprar y aguantar": {
+    "anual": 38.3,
+    "bache": 48.8,
+    "sharpe": 1.02,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -0.7,
+    "bache": 61.7,
+    "sharpe": 0.1,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 7.2,
+    "bache": 51.2,
+    "sharpe": 0.39,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 21.6,
+    "bache": 46.2,
+    "sharpe": 0.77,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 7.9,
+    "bache": 46.7,
+    "sharpe": 0.46,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -30.9,
+    "bache": 99.3,
+    "sharpe": -1.33,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "JPM": {
+   "comprar y aguantar": {
+    "anual": 11.9,
+    "bache": 44.1,
+    "sharpe": 0.56,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 2.7,
+    "bache": 33.1,
+    "sharpe": 0.25,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 2.1,
+    "bache": 42.0,
+    "sharpe": 0.21,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 4.0,
+    "bache": 37.2,
+    "sharpe": 0.31,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.1,
+    "bache": 43.7,
+    "sharpe": -0.0,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -16.2,
+    "bache": 92.3,
+    "sharpe": -0.82,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "XOM": {
+   "comprar y aguantar": {
+    "anual": 3.9,
+    "bache": 70.1,
+    "sharpe": 0.28,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.5,
+    "bache": 66.1,
+    "sharpe": -0.13,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 2.0,
+    "bache": 48.3,
+    "sharpe": 0.2,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 2.3,
+    "bache": 48.8,
+    "sharpe": 0.22,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.8,
+    "bache": 36.5,
+    "sharpe": 0.19,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -14.1,
+    "bache": 88.5,
+    "sharpe": -0.75,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "LLY": {
+   "comprar y aguantar": {
+    "anual": 24.7,
+    "bache": 36.9,
+    "sharpe": 0.91,
+    "anos_pos": 12,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 2.3,
+    "bache": 40.4,
+    "sharpe": 0.22,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 6.3,
+    "bache": 41.7,
+    "sharpe": 0.4,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 14.7,
+    "bache": 45.5,
+    "sharpe": 0.69,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 8.1,
+    "bache": 40.2,
+    "sharpe": 0.54,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -22.5,
+    "bache": 97.1,
+    "sharpe": -1.14,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "UNH": {
+   "comprar y aguantar": {
+    "anual": 9.7,
+    "bache": 62.5,
+    "sharpe": 0.47,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.5,
+    "bache": 57.0,
+    "sharpe": -0.1,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.0,
+    "bache": 59.7,
+    "sharpe": -0.01,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 0.2,
+    "bache": 61.0,
+    "sharpe": 0.12,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -2.8,
+    "bache": 56.9,
+    "sharpe": -0.09,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -16.8,
+    "bache": 93.3,
+    "sharpe": -0.88,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "V": {
+   "comprar y aguantar": {
+    "anual": 14.6,
+    "bache": 36.6,
+    "sharpe": 0.69,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -6.3,
+    "bache": 68.6,
+    "sharpe": -0.41,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.2,
+    "bache": 49.2,
+    "sharpe": 0.06,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 1.8,
+    "bache": 54.5,
+    "sharpe": 0.19,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 1.1,
+    "bache": 41.7,
+    "sharpe": 0.15,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -21.6,
+    "bache": 96.3,
+    "sharpe": -1.3,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "COST": {
+   "comprar y aguantar": {
+    "anual": 15.5,
+    "bache": 31.7,
+    "sharpe": 0.8,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -0.3,
+    "bache": 34.7,
+    "sharpe": 0.04,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 8.6,
+    "bache": 23.1,
+    "sharpe": 0.62,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 6.8,
+    "bache": 36.1,
+    "sharpe": 0.48,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 6.8,
+    "bache": 24.1,
+    "sharpe": 0.57,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -16.1,
+    "bache": 91.7,
+    "sharpe": -1.1,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "NFLX": {
+   "comprar y aguantar": {
+    "anual": 18.5,
+    "bache": 76.4,
+    "sharpe": 0.62,
+    "anos_pos": 11,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 7.2,
+    "bache": 54.0,
+    "sharpe": 0.39,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 13.7,
+    "bache": 64.3,
+    "sharpe": 0.58,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 16.4,
+    "bache": 53.3,
+    "sharpe": 0.63,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.8,
+    "bache": 58.5,
+    "sharpe": 0.14,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -19.9,
+    "bache": 97.1,
+    "sharpe": -0.65,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "AMD": {
+   "comprar y aguantar": {
+    "anual": 36.8,
+    "bache": 66.6,
+    "sharpe": 0.82,
+    "anos_pos": 10,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 1.3,
+    "bache": 62.1,
+    "sharpe": 0.23,
+    "anos_pos": 9,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 14.7,
+    "bache": 59.9,
+    "sharpe": 0.54,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 17.5,
+    "bache": 60.6,
+    "sharpe": 0.57,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 17.0,
+    "bache": 65.7,
+    "sharpe": 0.6,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -33.1,
+    "bache": 99.7,
+    "sharpe": -0.82,
+    "anos_pos": 4,
+    "anos": 14
+   }
+  },
+  "GLD": {
+   "comprar y aguantar": {
+    "anual": 3.3,
+    "bache": 37.0,
+    "sharpe": 0.28,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -2.5,
+    "bache": 45.5,
+    "sharpe": -0.17,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.8,
+    "bache": 45.7,
+    "sharpe": -0.0,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 3.0,
+    "bache": 34.2,
+    "sharpe": 0.29,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.4,
+    "bache": 39.0,
+    "sharpe": 0.03,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -8.0,
+    "bache": 74.4,
+    "sharpe": -0.7,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "SLV": {
+   "comprar y aguantar": {
+    "anual": 0.8,
+    "bache": 66.2,
+    "sharpe": 0.19,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.7,
+    "bache": 70.9,
+    "sharpe": -0.17,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": 0.1,
+    "bache": 56.9,
+    "sharpe": 0.12,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": 1.9,
+    "bache": 46.6,
+    "sharpe": 0.2,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.3,
+    "bache": 55.3,
+    "sharpe": 0.11,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -10.8,
+    "bache": 86.3,
+    "sharpe": -0.48,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "USO": {
+   "comprar y aguantar": {
+    "anual": -9.8,
+    "bache": 95.9,
+    "sharpe": -0.07,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.2,
+    "bache": 67.4,
+    "sharpe": -0.03,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -1.7,
+    "bache": 60.4,
+    "sharpe": 0.05,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -3.6,
+    "bache": 70.8,
+    "sharpe": -0.03,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 3.6,
+    "bache": 47.7,
+    "sharpe": 0.27,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -3.9,
+    "bache": 87.9,
+    "sharpe": -0.0,
+    "anos_pos": 5,
+    "anos": 14
+   }
+  },
+  "UNG": {
+   "comprar y aguantar": {
+    "anual": -24.5,
+    "bache": 98.8,
+    "sharpe": -0.29,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -13.0,
+    "bache": 89.5,
+    "sharpe": -0.25,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -17.2,
+    "bache": 94.0,
+    "sharpe": -0.35,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -12.9,
+    "bache": 88.9,
+    "sharpe": -0.27,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -16.7,
+    "bache": 92.7,
+    "sharpe": -0.31,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -12.6,
+    "bache": 87.4,
+    "sharpe": -0.21,
+    "anos_pos": 5,
+    "anos": 14
+   }
+  },
+  "DBA": {
+   "comprar y aguantar": {
+    "anual": -2.5,
+    "bache": 64.1,
+    "sharpe": -0.13,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -3.8,
+    "bache": 49.6,
+    "sharpe": -0.44,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -0.8,
+    "bache": 40.9,
+    "sharpe": -0.04,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -1.0,
+    "bache": 40.2,
+    "sharpe": -0.05,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -3.6,
+    "bache": 48.0,
+    "sharpe": -0.36,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -4.3,
+    "bache": 55.7,
+    "sharpe": -0.44,
+    "anos_pos": 6,
+    "anos": 14
+   }
+  },
+  "CPER": {
+   "comprar y aguantar": {
+    "anual": -1.5,
+    "bache": 56.3,
+    "sharpe": 0.11,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -12.4,
+    "bache": 83.1,
+    "sharpe": -0.82,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -9.4,
+    "bache": 74.6,
+    "sharpe": -0.47,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -3.1,
+    "bache": 45.2,
+    "sharpe": -0.09,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -4.4,
+    "bache": 55.7,
+    "sharpe": -0.18,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -20.2,
+    "bache": 96.2,
+    "sharpe": -0.65,
+    "anos_pos": 0,
+    "anos": 14
+   }
+  },
+  "TLT": {
+   "comprar y aguantar": {
+    "anual": -3.1,
+    "bache": 57.6,
+    "sharpe": -0.15,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -7.0,
+    "bache": 64.1,
+    "sharpe": -0.75,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.4,
+    "bache": 58.9,
+    "sharpe": -0.49,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.9,
+    "bache": 50.8,
+    "sharpe": -0.23,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -1.5,
+    "bache": 33.2,
+    "sharpe": -0.1,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -5.7,
+    "bache": 56.0,
+    "sharpe": -0.54,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "IEF": {
+   "comprar y aguantar": {
+    "anual": -2.5,
+    "bache": 34.1,
+    "sharpe": -0.36,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -5.7,
+    "bache": 55.2,
+    "sharpe": -1.36,
+    "anos_pos": 0,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -3.8,
+    "bache": 41.2,
+    "sharpe": -0.79,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.4,
+    "bache": 30.9,
+    "sharpe": -0.51,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -2.5,
+    "bache": 29.4,
+    "sharpe": -0.56,
+    "anos_pos": 1,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -4.7,
+    "bache": 48.3,
+    "sharpe": -1.05,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "HYG": {
+   "comprar y aguantar": {
+    "anual": -0.0,
+    "bache": 22.6,
+    "sharpe": 0.04,
+    "anos_pos": 8,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -4.9,
+    "bache": 48.7,
+    "sharpe": -1.12,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.3,
+    "bache": 28.8,
+    "sharpe": -0.51,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -0.4,
+    "bache": 17.4,
+    "sharpe": -0.08,
+    "anos_pos": 7,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -2.5,
+    "bache": 32.1,
+    "sharpe": -0.6,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -5.1,
+    "bache": 51.6,
+    "sharpe": -0.86,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "EURUSD=X": {
+   "comprar y aguantar": {
+    "anual": -5.5,
+    "bache": 54.0,
+    "sharpe": -0.69,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -8.5,
+    "bache": 70.0,
+    "sharpe": -1.75,
+    "anos_pos": 1,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.0,
+    "bache": 50.4,
+    "sharpe": -0.95,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.1,
+    "bache": 26.9,
+    "sharpe": -0.41,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -3.7,
+    "bache": 43.4,
+    "sharpe": -0.7,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -5.1,
+    "bache": 55.8,
+    "sharpe": -0.93,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "GBPUSD=X": {
+   "comprar y aguantar": {
+    "anual": -5.3,
+    "bache": 55.1,
+    "sharpe": -0.57,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -7.2,
+    "bache": 64.3,
+    "sharpe": -1.29,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.6,
+    "bache": 55.6,
+    "sharpe": -0.93,
+    "anos_pos": 1,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -2.9,
+    "bache": 37.0,
+    "sharpe": -0.48,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -4.0,
+    "bache": 43.1,
+    "sharpe": -0.72,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -4.7,
+    "bache": 49.4,
+    "sharpe": -0.72,
+    "anos_pos": 1,
+    "anos": 14
+   }
+  },
+  "USDJPY=X": {
+   "comprar y aguantar": {
+    "anual": -0.1,
+    "bache": 34.6,
+    "sharpe": 0.03,
+    "anos_pos": 6,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -4.9,
+    "bache": 51.3,
+    "sharpe": -0.84,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -2.6,
+    "bache": 44.0,
+    "sharpe": -0.39,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -1.1,
+    "bache": 27.7,
+    "sharpe": -0.13,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -0.9,
+    "bache": 20.0,
+    "sharpe": -0.14,
+    "anos_pos": 5,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -6.1,
+    "bache": 57.3,
+    "sharpe": -0.97,
+    "anos_pos": 2,
+    "anos": 14
+   }
+  },
+  "AUDUSD=X": {
+   "comprar y aguantar": {
+    "anual": -6.3,
+    "bache": 61.2,
+    "sharpe": -0.6,
+    "anos_pos": 3,
+    "anos": 14
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": -8.6,
+    "bache": 71.7,
+    "sharpe": -1.39,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 50 días": {
+    "anual": -5.2,
+    "bache": 52.5,
+    "sharpe": -0.75,
+    "anos_pos": 2,
+    "anos": 14
+   },
+   "sobre su media de 200 días": {
+    "anual": -5.2,
+    "bache": 52.3,
+    "sharpe": -0.84,
+    "anos_pos": 1,
+    "anos": 14
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": -3.2,
+    "bache": 40.0,
+    "sharpe": -0.46,
+    "anos_pos": 4,
+    "anos": 14
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -5.2,
+    "bache": 55.8,
+    "sharpe": -0.7,
+    "anos_pos": 3,
+    "anos": 14
+   }
+  },
+  "BTC-USD": {
+   "comprar y aguantar": {
+    "anual": 50.8,
+    "bache": 84.1,
+    "sharpe": 0.96,
+    "anos_pos": 8,
+    "anos": 12
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 45.6,
+    "bache": 64.4,
+    "sharpe": 1.12,
+    "anos_pos": 8,
+    "anos": 12
+   },
+   "sobre su media de 50 días": {
+    "anual": 71.8,
+    "bache": 58.9,
+    "sharpe": 1.38,
+    "anos_pos": 10,
+    "anos": 12
+   },
+   "sobre su media de 200 días": {
+    "anual": 53.4,
+    "bache": 70.4,
+    "sharpe": 1.08,
+    "anos_pos": 8,
+    "anos": 12
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 10.5,
+    "bache": 45.4,
+    "sharpe": 0.57,
+    "anos_pos": 6,
+    "anos": 12
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -24.8,
+    "bache": 98.4,
+    "sharpe": -0.41,
+    "anos_pos": 2,
+    "anos": 12
+   }
+  },
+  "ETH-USD": {
+   "comprar y aguantar": {
+    "anual": 8.1,
+    "bache": 84.6,
+    "sharpe": 0.51,
+    "anos_pos": 4,
+    "anos": 9
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 39.3,
+    "bache": 44.7,
+    "sharpe": 0.91,
+    "anos_pos": 6,
+    "anos": 9
+   },
+   "sobre su media de 50 días": {
+    "anual": 44.9,
+    "bache": 57.5,
+    "sharpe": 0.95,
+    "anos_pos": 7,
+    "anos": 9
+   },
+   "sobre su media de 200 días": {
+    "anual": 36.2,
+    "bache": 71.5,
+    "sharpe": 0.83,
+    "anos_pos": 5,
+    "anos": 9
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.0,
+    "bache": 0.0,
+    "sharpe": 0,
+    "anos_pos": 0,
+    "anos": 9
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -22.0,
+    "bache": 97.6,
+    "sharpe": -0.2,
+    "anos_pos": 3,
+    "anos": 9
+   }
+  },
+  "SOL-USD": {
+   "comprar y aguantar": {
+    "anual": 65.1,
+    "bache": 96.4,
+    "sharpe": 1.0,
+    "anos_pos": 3,
+    "anos": 7
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 88.5,
+    "bache": 59.1,
+    "sharpe": 1.23,
+    "anos_pos": 3,
+    "anos": 7
+   },
+   "sobre su media de 50 días": {
+    "anual": 128.9,
+    "bache": 70.2,
+    "sharpe": 1.43,
+    "anos_pos": 4,
+    "anos": 7
+   },
+   "sobre su media de 200 días": {
+    "anual": 114.7,
+    "bache": 65.4,
+    "sharpe": 1.33,
+    "anos_pos": 2,
+    "anos": 7
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.0,
+    "bache": 0.0,
+    "sharpe": 0,
+    "anos_pos": 0,
+    "anos": 7
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -30.7,
+    "bache": 95.0,
+    "sharpe": -0.2,
+    "anos_pos": 2,
+    "anos": 7
+   }
+  },
+  "XRP-USD": {
+   "comprar y aguantar": {
+    "anual": -0.3,
+    "bache": 84.0,
+    "sharpe": 0.47,
+    "anos_pos": 4,
+    "anos": 9
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 31.2,
+    "bache": 69.3,
+    "sharpe": 0.72,
+    "anos_pos": 5,
+    "anos": 9
+   },
+   "sobre su media de 50 días": {
+    "anual": 5.9,
+    "bache": 83.2,
+    "sharpe": 0.41,
+    "anos_pos": 3,
+    "anos": 9
+   },
+   "sobre su media de 200 días": {
+    "anual": -11.0,
+    "bache": 92.1,
+    "sharpe": 0.2,
+    "anos_pos": 1,
+    "anos": 9
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.0,
+    "bache": 0.0,
+    "sharpe": 0,
+    "anos_pos": 0,
+    "anos": 9
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -32.3,
+    "bache": 98.7,
+    "sharpe": -0.24,
+    "anos_pos": 3,
+    "anos": 9
+   }
+  },
+  "BNB-USD": {
+   "comprar y aguantar": {
+    "anual": 41.3,
+    "bache": 76.5,
+    "sharpe": 0.82,
+    "anos_pos": 6,
+    "anos": 9
+   },
+   "fuerte (sobre media 20 d y sube en 7)": {
+    "anual": 31.8,
+    "bache": 49.4,
+    "sharpe": 0.75,
+    "anos_pos": 5,
+    "anos": 9
+   },
+   "sobre su media de 50 días": {
+    "anual": 85.5,
+    "bache": 40.4,
+    "sharpe": 1.29,
+    "anos_pos": 6,
+    "anos": 9
+   },
+   "sobre su media de 200 días": {
+    "anual": 35.3,
+    "bache": 75.2,
+    "sharpe": 0.77,
+    "anos_pos": 6,
+    "anos": 9
+   },
+   "tendencia 28 d en su tercio alto · 5 días": {
+    "anual": 0.0,
+    "bache": 0.0,
+    "sharpe": 0,
+    "anos_pos": 0,
+    "anos": 9
+   },
+   "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+    "anual": -26.2,
+    "bache": 96.5,
+    "sharpe": -0.36,
+    "anos_pos": 2,
+    "anos": 9
+   }
+  }
+ },
+ "resumen": {
+  "comprar y aguantar": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": 21.4,
+    "sharpe_medio": 0.72,
+    "bache_medio": 54.8
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -1.9,
+    "sharpe_medio": -0.16,
+    "bache_medio": 38.1
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": 33.0,
+    "sharpe_medio": 0.75,
+    "bache_medio": 85.1
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -4.3,
+    "sharpe_medio": -0.46,
+    "bache_medio": 51.2
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -5.7,
+    "sharpe_medio": 0.02,
+    "bache_medio": 69.7
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": 7.8,
+    "sharpe_medio": 0.45,
+    "bache_medio": 42.4
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": 4.0,
+    "sharpe_medio": 0.29,
+    "bache_medio": 43.8
+   }
+  },
+  "fuerte (sobre media 20 d y sube en 7)": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": 2.1,
+    "sharpe_medio": 0.16,
+    "bache_medio": 53.1
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -5.9,
+    "sharpe_medio": -1.08,
+    "bache_medio": 56.0
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": 47.3,
+    "sharpe_medio": 0.95,
+    "bache_medio": 57.4
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -7.3,
+    "sharpe_medio": -1.32,
+    "bache_medio": 64.3
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -6.8,
+    "sharpe_medio": -0.31,
+    "bache_medio": 67.7
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": -2.7,
+    "sharpe_medio": -0.19,
+    "bache_medio": 44.2
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": -4.5,
+    "sharpe_medio": -0.39,
+    "bache_medio": 54.3
+   },
+   "gana_en_sharpe_a_aguantar": "6 de 58"
+  },
+  "sobre su media de 50 días": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": 7.7,
+    "sharpe_medio": 0.4,
+    "bache_medio": 50.5
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -3.8,
+    "sharpe_medio": -0.6,
+    "bache_medio": 43.0
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": 67.4,
+    "sharpe_medio": 1.09,
+    "bache_medio": 62.0
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -4.6,
+    "sharpe_medio": -0.76,
+    "bache_medio": 50.6
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -5.0,
+    "sharpe_medio": -0.12,
+    "bache_medio": 62.1
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": 0.8,
+    "sharpe_medio": 0.07,
+    "bache_medio": 35.1
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": -1.7,
+    "sharpe_medio": -0.1,
+    "bache_medio": 42.4
+   },
+   "gana_en_sharpe_a_aguantar": "6 de 58"
+  },
+  "sobre su media de 200 días": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": 10.9,
+    "sharpe_medio": 0.48,
+    "bache_medio": 49.8
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -1.9,
+    "sharpe_medio": -0.27,
+    "bache_medio": 33.0
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": 45.7,
+    "sharpe_medio": 0.84,
+    "bache_medio": 74.9
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -2.8,
+    "sharpe_medio": -0.46,
+    "bache_medio": 36.0
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -2.6,
+    "sharpe_medio": 0.01,
+    "bache_medio": 54.3
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": 2.2,
+    "sharpe_medio": 0.17,
+    "bache_medio": 40.1
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": 0.3,
+    "sharpe_medio": 0.06,
+    "bache_medio": 40.8
+   },
+   "gana_en_sharpe_a_aguantar": "15 de 58"
+  },
+  "tendencia 28 d en su tercio alto · 5 días": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": 6.6,
+    "sharpe_medio": 0.36,
+    "bache_medio": 47.4
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -2.2,
+    "sharpe_medio": -0.42,
+    "bache_medio": 31.6
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": 2.1,
+    "sharpe_medio": 0.11,
+    "bache_medio": 9.1
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -3.0,
+    "sharpe_medio": -0.5,
+    "bache_medio": 36.6
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -3.6,
+    "sharpe_medio": -0.07,
+    "bache_medio": 56.4
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": 1.4,
+    "sharpe_medio": 0.12,
+    "bache_medio": 26.4
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": 0.0,
+    "sharpe_medio": 0.05,
+    "bache_medio": 29.4
+   },
+   "gana_en_sharpe_a_aguantar": "5 de 58"
+  },
+  "corto si flojo (bajo media 20 d y ayer < +2 %)": {
+   "acciones": {
+    "n": 16,
+    "anual_medio": -22.0,
+    "sharpe_medio": -0.96,
+    "bache_medio": 95.4
+   },
+   "bonos": {
+    "n": 3,
+    "anual_medio": -5.2,
+    "sharpe_medio": -0.82,
+    "bache_medio": 52.0
+   },
+   "cripto": {
+    "n": 5,
+    "anual_medio": -27.2,
+    "sharpe_medio": -0.28,
+    "bache_medio": 97.2
+   },
+   "divisas": {
+    "n": 4,
+    "anual_medio": -5.3,
+    "sharpe_medio": -0.83,
+    "bache_medio": 54.6
+   },
+   "materias primas": {
+    "n": 6,
+    "anual_medio": -10.0,
+    "sharpe_medio": -0.41,
+    "bache_medio": 81.3
+   },
+   "sectores": {
+    "n": 12,
+    "anual_medio": -13.6,
+    "sharpe_medio": -0.85,
+    "bache_medio": 83.4
+   },
+   "índices": {
+    "n": 12,
+    "anual_medio": -11.2,
+    "sharpe_medio": -0.76,
+    "bache_medio": 80.0
+   },
+   "gana_en_sharpe_a_aguantar": "2 de 58"
+  }
+ },
+ "carteras": {
+  "rota a lo «fuerte» · todo": {
+   "anual": -3.6,
+   "bache": 42.1,
+   "sharpe": -0.17,
+   "anos_pos": 6,
+   "anos": 12,
+   "por_ano": {
+    "2015": -23.5,
+    "2016": -8.2,
+    "2017": 23.4,
+    "2018": -24.9,
+    "2019": 10.5,
+    "2020": 3.3,
+    "2021": 31.7,
+    "2022": -34.2,
+    "2023": 24.6,
+    "2024": 10.8,
+    "2025": -8.2,
+    "2026": -21.0
+   }
+  },
+  "rota a lo «fuerte» · sin cripto": {
+   "anual": -12.5,
+   "bache": 80.7,
+   "sharpe": -0.99,
+   "anos_pos": 2,
+   "anos": 12,
+   "por_ano": {
+    "2015": -26.6,
+    "2016": -9.6,
+    "2017": -1.9,
+    "2018": -27.6,
+    "2019": -2.1,
+    "2020": -18.6,
+    "2021": -3.4,
+    "2022": -32.1,
+    "2023": 7.5,
+    "2024": 1.3,
+    "2025": -5.8,
+    "2026": -20.0
+   }
+  },
+  "rota a lo que está sobre su media de 50 d · todo": {
+   "anual": 2.5,
+   "bache": 36.1,
+   "sharpe": 0.25,
+   "anos_pos": 7,
+   "anos": 12,
+   "por_ano": {
+    "2015": -14.9,
+    "2016": -3.8,
+    "2017": 17.9,
+    "2018": -24.9,
+    "2019": 16.4,
+    "2020": 4.1,
+    "2021": 42.9,
+    "2022": -25.4,
+    "2023": 31.2,
+    "2024": 13.8,
+    "2025": 7.1,
+    "2026": -10.1
+   }
+  },
+  "rota a tendencia 28 d tercio alto · todo": {
+   "anual": 1.7,
+   "bache": 23.9,
+   "sharpe": 0.2,
+   "anos_pos": 8,
+   "anos": 12,
+   "por_ano": {
+    "2015": -12.6,
+    "2016": 3.3,
+    "2017": 0.9,
+    "2018": -4.0,
+    "2019": 8.7,
+    "2020": 14.6,
+    "2021": 22.3,
+    "2022": -12.2,
+    "2023": 4.2,
+    "2024": 4.8,
+    "2025": 3.0,
+    "2026": -7.1
+   }
+  },
+  "rota a lo «fuerte» sin cripto · solo días laterales de cripto": {
+   "anual": -7.5,
+   "bache": 61.6,
+   "sharpe": -1.17,
+   "anos_pos": 0,
+   "anos": 12,
+   "por_ano": {
+    "2015": 0.0,
+    "2016": 0.0,
+    "2017": 0.0,
+    "2018": 0.0,
+    "2019": 0.0,
+    "2020": -10.7,
+    "2021": -9.2,
+    "2022": -25.5,
+    "2023": -2.7,
+    "2024": -2.8,
+    "2025": -15.9,
+    "2026": -18.4
+   }
+  },
+  "rota a tendencia 28 d sin cripto · solo días laterales de cripto": {
+   "anual": -5.0,
+   "bache": 45.9,
+   "sharpe": -0.76,
+   "anos_pos": 0,
+   "anos": 12,
+   "por_ano": {
+    "2015": 0.0,
+    "2016": 0.0,
+    "2017": 0.0,
+    "2018": 0.0,
+    "2019": 0.0,
+    "2020": -5.1,
+    "2021": -1.6,
+    "2022": -14.1,
+    "2023": -2.6,
+    "2024": -9.1,
+    "2025": -10.9,
+    "2026": -14.3
+   }
+  },
+  "comprar y aguantar todo a partes iguales": {
+   "anual": 14.9,
+   "bache": 29.1,
+   "sharpe": 0.98,
+   "anos_pos": 9,
+   "anos": 12,
+   "por_ano": {
+    "2015": 2.9,
+    "2016": 13.5,
+    "2017": 36.4,
+    "2018": -9.6,
+    "2019": 24.1,
+    "2020": 32.1,
+    "2021": 53.0,
+    "2022": -22.8,
+    "2023": 33.0,
+    "2024": 26.4,
+    "2025": 16.4,
+    "2026": -3.4
+   }
+  },
+  "aguantar todo menos cripto a partes iguales": {
+   "anual": 10.3,
+   "bache": 28.5,
+   "sharpe": 0.77,
+   "anos_pos": 10,
+   "anos": 12,
+   "por_ano": {
+    "2015": 2.0,
+    "2016": 11.9,
+    "2017": 16.7,
+    "2018": -5.2,
+    "2019": 22.1,
+    "2020": 18.8,
+    "2021": 21.0,
+    "2022": -16.8,
+    "2023": 23.0,
+    "2024": 18.3,
+    "2025": 17.3,
+    "2026": 2.8
+   }
+  },
+  "aguantar todo menos cripto · solo días laterales de cripto": {
+   "anual": -2.4,
+   "bache": 29.3,
+   "sharpe": -0.34,
+   "anos_pos": 3,
+   "anos": 12,
+   "por_ano": {
+    "2015": 0.0,
+    "2016": 0.0,
+    "2017": 0.0,
+    "2018": 0.0,
+    "2019": 0.0,
+    "2020": 3.4,
+    "2021": -4.3,
+    "2022": -18.4,
+    "2023": 6.6,
+    "2024": 0.3,
+    "2025": -9.1,
+    "2026": -4.8
+   }
+  },
+  "aguantar S&P 500 y Nasdaq · solo días laterales de cripto": {
+   "anual": -2.9,
+   "bache": 35.0,
+   "sharpe": -0.26,
+   "anos_pos": 3,
+   "anos": 12,
+   "por_ano": {
+    "2015": 0.0,
+    "2016": 0.0,
+    "2017": 0.0,
+    "2018": 0.0,
+    "2019": 0.0,
+    "2020": 4.3,
+    "2021": -7.2,
+    "2022": -22.6,
+    "2023": 10.3,
+    "2024": 4.8,
+    "2025": -13.4,
+    "2026": -6.5
+   }
+  },
+  "aguantar S&P 500 y Nasdaq · siempre": {
+   "anual": 10.4,
+   "bache": 32.0,
+   "sharpe": 0.61,
+   "anos_pos": 9,
+   "anos": 12,
+   "por_ano": {
+    "2015": 1.2,
+    "2016": 5.3,
+    "2017": 22.2,
+    "2018": -6.1,
+    "2019": 29.8,
+    "2020": 27.6,
+    "2021": 23.2,
+    "2022": -28.5,
+    "2023": 34.4,
+    "2024": 20.4,
+    "2025": 14.6,
+    "2026": -0.6
+   }
+  },
+  "aguantar S&P 500 y Nasdaq · días que cripto NO está lateral": {
+   "anual": -0.3,
+   "bache": 26.8,
+   "sharpe": 0.02,
+   "anos_pos": 4,
+   "anos": 12,
+   "por_ano": {
+    "2015": 0.0,
+    "2016": 0.0,
+    "2017": 0.0,
+    "2018": 0.0,
+    "2019": 0.0,
+    "2020": 2.6,
+    "2021": 13.8,
+    "2022": -19.7,
+    "2023": 5.3,
+    "2024": -2.9,
+    "2025": 11.0,
+    "2026": -9.3
+   }
+  }
+ }
+}
