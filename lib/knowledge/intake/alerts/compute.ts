@@ -15,7 +15,7 @@ const sample = (names: string[], max = 3) => names.slice(0, max).join(", ") + (n
 
 export function computeAlerts(input: { batches: BatchSummary[]; groups: PendingGroup[]; hasDrive: boolean }): Alert[] {
   const alerts: Alert[] = [];
-  const reviewHref = input.hasDrive ? "/connectors/google-drive" : "/knowledge";
+  const reviewHref = "/importar";
 
   const waiting = input.batches.filter(b => b.estado === "por_guardar");
   const doubtful = waiting.filter(b => b.bloqueados > 0);

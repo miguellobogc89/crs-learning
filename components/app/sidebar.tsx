@@ -12,7 +12,6 @@ import { useModuleHostname } from "@/lib/app/use-module-hostname";
 
 import {
   BarChart3,
-  Plug,
   Home,
   Settings,
   ShieldCheck,
@@ -37,9 +36,8 @@ type AppSidebarProps = {
 const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean; adminOnly?: boolean }[] = [
   { href: "/dashboard", icon: Home, label: "Inicio" },
   { href: "/analytics", icon: BarChart3, label: "Analítica" },
-  // A mockup for now: only the platform admin sees it.
-  { href: "/importar", icon: Upload, label: "Importar", adminOnly: true },
-  { href: "/connectors", icon: Plug, label: "Conectores" },
+  // Subir documentos y la carpeta de Google Drive (sustituye a «Conectores»).
+  { href: "/importar", icon: Upload, label: "Importar" },
 ];
 
 function SidebarTooltip({

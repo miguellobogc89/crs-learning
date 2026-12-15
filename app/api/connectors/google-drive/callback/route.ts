@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const origin = url.origin;
   const saved = readState(request.headers.get("cookie")?.split(/;\s*/).find(c => c.startsWith(STATE_COOKIE + "="))?.slice(STATE_COOKIE.length + 1));
   const finish = (query: string) => {
-    const response = NextResponse.redirect(new URL(`${saved?.returnTo ?? "/connectors"}?${query}`, origin));
+    const response = NextResponse.redirect(new URL(`${saved?.returnTo ?? "/importar"}?${query}`, origin));
     response.cookies.set(STATE_COOKIE, "", { path: CALLBACK_PATH, maxAge: 0 });
     return response;
   };

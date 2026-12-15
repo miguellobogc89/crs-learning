@@ -19,8 +19,18 @@ export async function workspaceLibrary(workspaceId: string, userId: string) {
   return prisma.knowledge_libraries.findFirst({ where: { workspace_id: workspaceId, owner_user_id: userId, parent_id: null }, select: { id: true }, orderBy: { created_at: "asc" } });
 }
 
+/**
+ * The library where this person's imports go, created the first time («Documentos») so importing never asks them to
+ * set one up first (Conocimiento is not in the menu).
+ */
+export async function ensureWorkspaceLibrary(workspaceId: string, userId: string) {
+  const existing = await workspaceLibrary(workspaceId, userId);
+  if (existing) return existing;
+  return prisma.knowledge_libraries.create({ data: { workspace_id: workspaceId, owner_user_id: userId, created_by_user_id: userId, updated_by_user_id: userId, name: "Documentos" }, select: { id: true } });
+}
+
 /** Content hashes of every document already in an intake batch of the workspace (older files are hashed once). */
-async function knownHashes(workspaceId: string): Promise<Set<string>> {
+export async function knownHashes(workspaceId: string): Promise<Set<string>> {
   const where = { knowledge_imports: { upload_type: EXTRACTOR_UPLOAD_TYPE, knowledge_libraries: { workspace_id: workspaceId } } };
   const legacy = await prisma.knowledge_import_files.findMany({ where: { ...where, content_hash: null, storage_path: { not: null } },
     select: { id: true, storage_path: true }, take: LEGACY_HASH_LIMIT });
@@ -69,7 +79,7 @@ export async function syncDrive(input: { workspaceId: string; userId: string; or
   const fetcher = input.fetcher ?? fetch;
   const folder = readSettings((await findConnection(workspaceId))?.settings_json).folder;
   if (!folder) throw new ConnectionError("Elige primero una carpeta de Drive");
-  const library = await workspaceLibrary(workspaceId, userId);
+  const library = await ensureWorkspaceLibrary(workspaceId, userId);
   if (!library) throw new ConnectionError("Crea primero una biblioteca propia en Conocimiento: las importaciones se guardan allí");
   if (!(await acquireSyncLease(workspaceId))) throw new ConnectionError("Ya hay una sincronización en marcha; espera a que termine");
   try {

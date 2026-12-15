@@ -14,10 +14,10 @@ test('alerts are grouped: decisions, ready to save, types without a table, templ
    {familia:'transaccion',tipo:'nomina',subtipo:null,label:'Nómina',plantilla:{id:'T1',nombre:'Nóminas'},documentos:[doc('N1','procesado'),doc('N2'),doc('N3','error','timeout')]},
    {familia:'transaccion',tipo:'otro',subtipo:null,label:'Otro',plantilla:null,documentos:[doc('X','ignorado')]}]});
  assert.deepEqual(alerts.map(x=>[x.key,x.count]),[['decisiones',2],['por_guardar',1],['sin_tabla:transaccion|recibo_pago|',2],['plantilla_pendiente:T1',1],['plantilla_error:T1',1],['errores',1]]);
- const d=alerts[0];assert.match(d.title,/2 importaciones necesitan tu decisión/);assert.match(d.body,/4 dudas pendientes/);assert.equal(d.href,'/connectors/google-drive');
+ const d=alerts[0];assert.match(d.title,/2 importaciones necesitan tu decisión/);assert.match(d.body,/4 dudas pendientes/);assert.equal(d.href,'/importar');
  assert.match(alerts[2].title,/2 documentos de tipo «Recibo de pago» sin guardar/);assert.match(alerts[2].body,/ALQ1\.pdf, ALQ2\.pdf/);assert.doesNotMatch(alerts[2].body,/MAKRO/,'documents left out are not reported');
  assert.match(alerts[4].body,/timeout/);
- assert.equal(a.computeAlerts({hasDrive:false,batches:[{id:'B',nombre:'n',estado:'por_guardar',bloqueados:1,error:null,archivos:1}],groups:[]})[0].href,'/knowledge');
+ assert.equal(a.computeAlerts({hasDrive:false,batches:[{id:'B',nombre:'n',estado:'por_guardar',bloqueados:1,error:null,archivos:1}],groups:[]})[0].href,'/importar');
  assert.deepEqual(a.computeAlerts({hasDrive:true,batches:[],groups:[]}),[],'nothing pending, nothing in the inbox');
 });
 
