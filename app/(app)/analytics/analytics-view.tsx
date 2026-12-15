@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { CrsBanner } from "@/components/crs/crs-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -299,6 +301,8 @@ export async function renderAnalytics(params: AnalyticsParams, { home = false, f
   const crumbs = table || unsupported ? [{ label: "Tablas", href: "/analytics?view=tablas" }] : [];
   const title = table ? table.label : unsupported ? unsupported.label : view === "tablas" ? "Tablas" : "Panel";
   if (home) return <AppPageLayout header={<AppPageHeader section={APP_SECTIONS.dashboard} title="Inicio" />} contentClassName="overflow-y-auto pb-6">
+    {/* Moneda CRS: the assistant is paused until the business pays its monthly subscription. */}
+    <Suspense fallback={null}><CrsBanner className="mb-4" /></Suspense>
     {content}
     {footer}
   </AppPageLayout>;

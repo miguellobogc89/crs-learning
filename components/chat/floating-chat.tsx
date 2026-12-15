@@ -1,6 +1,9 @@
 // components/chat/floating-chat.tsx
 "use client";
 
+import { Suspense } from "react";
+import { CrsBanner } from "@/components/crs/crs-banner";
+
 import {
   ArrowUp,
   ChevronDown,
@@ -522,6 +525,8 @@ useEffect(() => {
           )}
         </header>
 
+        {/* Moneda CRS: without the monthly subscription (or balance) the assistant does not answer: say so, and pay here. */}
+        {isOpen && <Suspense fallback={null}><CrsBanner compact className="mx-3 mt-3 shrink-0" /></Suspense>}
         <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
           <div className={cn("mx-auto flex min-h-full w-full flex-col px-3 py-3", isExpanded && "max-w-[920px] px-5")}>
             {isLoadingConversation ? (

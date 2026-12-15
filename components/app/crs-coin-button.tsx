@@ -2,11 +2,13 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { CalendarClock, CreditCard, ExternalLink, Loader2, MessageSquare, Wallet } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { CrsPayDialog } from "@/components/crs/crs-banner";
+import { goToPayment, refreshCrs, useCrsWallet, type CrsWallet } from "@/components/crs/use-crs-wallet";
 
 /**
  * Moneda CRS (token del ecosistema Crussader): el icono de la barra superior abre el panel derecho con la cuota
@@ -14,12 +16,7 @@ import { cn } from "@/lib/utils";
  * (lib/crs/wallet.ts); los pagos con tarjeta y con la wallet todavía no están conectados: mientras tanto, el
  * administrador activa la cuota y suma CRS a mano desde aquí.
  */
-type WalletView = {
-  status: "activa" | "pendiente" | "vencida" | "cancelada"; provider: string | null; priceEur: number; monthlyCrs: number; autoRenew: boolean;
-  periodEnd: string | null; balance: number; averageMessage: number | null; movements: { id: string; delta: number; kind: string; note: string | null; at: string }[];
-};
-type Data = { workspace: { id: string; name: string }; wallet: WalletView; admin: boolean };
-const STATUS: Record<WalletView["status"], { label: string; className: string }> = {
+const STATUS: Record<CrsWallet["status"], { label: string; className: string }> = {
   activa: { label: "Activa", className: "bg-emerald-50 text-emerald-700" },
   pendiente: { label: "Sin activar", className: "bg-slate-100 text-slate-600" },
   vencida: { label: "Vencida", className: "bg-rose-50 text-rose-700" },
@@ -32,7 +29,6 @@ const NETWORK = "Base Sepolia (red de pruebas)";
 const EXPLORER = `https://sepolia.basescan.org/token/${CONTRACT}`;
 /** Cambio interno provisional, para enseñar los precios en euros mientras no se decide: 1 CRS = 0,01 €. */
 const EUR_PER_CRS = 0.01;
-const PACKS = [500, 2000, 5000];
 
 const crs = (n: number) => `${n.toLocaleString("es-ES")} CRS`;
 const eur = (n: number) => n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
@@ -44,21 +40,13 @@ function CoinMark({ className }: { className?: string }) {
 }
 
 export function CrsCoinButton() {
-  const [pack, setPack] = useState(PACKS[1]);
-  const [method, setMethod] = useState<"tarjeta" | "wallet">("tarjeta");
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState<Data | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
+  const { data, error: loadError, load } = useCrsWallet(open);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError ?? loadError;
   const [amount, setAmount] = useState("");
-
-  const load = useCallback(async () => {
-    const r = await fetch("/api/crs/wallet", { cache: "no-store" });
-    const json = await r.json().catch(() => null);
-    if (!r.ok || !json) { setError(json?.error ?? "No se pudo leer el saldo"); return; }
-    setData(json); setError(null);
-  }, []);
-  useEffect(() => { if (open) void load(); }, [open, load]);
 
   async function admin(body: Record<string, unknown>) {
     setBusy(true);
@@ -66,7 +54,7 @@ export function CrsCoinButton() {
       const r = await fetch("/api/crs/wallet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await r.json().catch(() => null);
       if (!r.ok) setError(json?.error ?? "No se pudo hacer");
-      else { await load(); setAmount(""); }
+      else { await load(); refreshCrs(); setAmount(""); }
     } finally { setBusy(false); }
   }
 
@@ -107,10 +95,7 @@ export function CrsCoinButton() {
               {wallet.status === "activa" && wallet.periodEnd && <> {wallet.autoRenew ? "Se renueva" : "Vence"} el {date(wallet.periodEnd)}.</>}
               {wallet.status !== "activa" && " Sin cuota activa, el asistente no responde; el resto de la app funciona igual."}
             </p>
-            {wallet.status !== "activa" && <button type="button" disabled
-              className="flex h-10 w-full items-center justify-center rounded-xl bg-[#0A58FF] text-sm font-semibold text-white disabled:opacity-50">
-              Activar por {eur(wallet.priceEur)}/mes (pago aún no conectado)
-            </button>}
+
             {data?.admin && <div className="flex flex-wrap gap-2 border-t border-dashed border-slate-200 pt-2">
               <span className="w-full text-[11px] font-medium uppercase tracking-wide text-slate-400">Solo tú · a mano</span>
               {wallet.status !== "activa"
@@ -131,33 +116,21 @@ export function CrsCoinButton() {
           </section>
 
           {/* Recarga */}
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900">Recargar</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {PACKS.map(p => <button key={p} type="button" onClick={() => setPack(p)}
-                className={cn("rounded-xl border px-2 py-3 text-center", pack === p ? "border-[#0A58FF] bg-[#EDF3FF]" : "border-slate-200 hover:border-slate-300")}>
-                <span className="block text-sm font-semibold text-slate-900">{crs(p)}</span>
-                <span className="block text-xs text-slate-500">{eur(p * EUR_PER_CRS)}</span>
-              </button>)}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {([["tarjeta", CreditCard, "Tarjeta", "Pago en euros"], ["wallet", Wallet, "Wallet", "Envía CRS desde MetaMask"]] as const).map(([k, Icon, label, hint]) =>
-                <button key={k} type="button" onClick={() => setMethod(k)}
-                  className={cn("flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left", method === k ? "border-[#0A58FF] bg-[#EDF3FF]" : "border-slate-200 hover:border-slate-300")}>
-                  <Icon className="size-4 shrink-0 text-slate-600" />
-                  <span className="min-w-0"><span className="block text-sm font-medium text-slate-900">{label}</span><span className="block truncate text-[11px] text-slate-500">{hint}</span></span>
-                </button>)}
-            </div>
-            {method === "wallet" && <div className="space-y-1.5 rounded-xl border border-slate-200 px-3 py-2.5 text-xs text-slate-600">
-              <p>Envía <b className="text-slate-900">{crs(pack)}</b> a la cuenta de Crussader en {NETWORK}. Cuando llegue el pago se suma a tu saldo.</p>
-              <p className="break-all font-mono text-[11px] text-slate-500">Contrato CRS: {CONTRACT}</p>
-              <a href={EXPLORER} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#0A58FF] hover:underline">Ver la moneda en BaseScan<ExternalLink className="size-3" /></a>
-            </div>}
-            <button type="button" disabled
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#0A58FF] text-sm font-semibold text-white disabled:opacity-50">
-              {method === "tarjeta" ? `Pagar ${eur(pack * EUR_PER_CRS)}` : `Ya he enviado ${crs(pack)}`}
+          {wallet && <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-slate-900">{wallet.status === "activa" ? "Recargar" : "Activar el asistente"}</h3>
+            <button type="button" onClick={() => setPayOpen(true)}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A58FF] text-sm font-semibold text-white hover:bg-blue-700">
+              <CreditCard className="size-4" />
+              {wallet.status === "activa" ? `${crs(wallet.monthlyCrs)} más por ${eur(wallet.priceEur)}` : `Cuota de ${eur(wallet.priceEur)}/mes · ${crs(wallet.monthlyCrs)}`}
             </button>
-          </section>
+            {wallet.provider === "stripe" && data?.canPay && <button type="button" onClick={() => void goToPayment(true)} className="w-full text-center text-xs font-medium text-[#0A58FF] hover:underline">Cambiar la tarjeta o darse de baja</button>}
+            <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600">
+              <summary className="flex cursor-pointer items-center gap-2 font-medium text-slate-700"><Wallet className="size-3.5" />Pagar con CRS desde tu wallet (próximamente)</summary>
+              <p className="mt-1.5">Enviarás CRS a la cuenta de Crussader en {NETWORK} y se sumarán a tu saldo.</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Contrato CRS: {CONTRACT}</p>
+              <a href={EXPLORER} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-[#0A58FF] hover:underline">Ver la moneda en BaseScan<ExternalLink className="size-3" /></a>
+            </details>
+          </section>}
 
           {/* Consumo */}
           <section className="space-y-2">
@@ -181,6 +154,7 @@ export function CrsCoinButton() {
           </section>
         </div>
       </SheetContent>
+      <CrsPayDialog open={payOpen} onOpenChange={setPayOpen} data={data} />
     </Sheet>
   );
 }

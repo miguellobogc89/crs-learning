@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { isUserAdmin } from "@/lib/auth/admin";
 import { getActiveWorkspaceContext } from "@/lib/services/workspace.service";
 import { activateManually, adjustBalance, cancelSubscription, getWallet } from "@/lib/crs/wallet";
+import { stripeConfigured } from "@/lib/crs/stripe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,9 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { activeWorkspace } = await getActiveWorkspaceContext(session.user.id);
   const [wallet, admin] = await Promise.all([getWallet(activeWorkspace.id), isUserAdmin(session.user.id)]);
-  return NextResponse.json({ workspace: { id: activeWorkspace.id, name: activeWorkspace.name }, wallet, admin });
+  // canPay: who runs the business pays its subscription; cardReady: Stripe is set up.
+  return NextResponse.json({ workspace: { id: activeWorkspace.id, name: activeWorkspace.name }, wallet, admin,
+    canPay: activeWorkspace.role === "owner" || activeWorkspace.role === "admin", cardReady: stripeConfigured() });
 }
 
 /**
