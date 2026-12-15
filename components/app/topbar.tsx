@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { logout } from "@/app/actions/auth";
+import { CrsCoinButton } from "@/components/app/crs-coin-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { GlobalSearch } from "@/components/search/global-search";
 import {
@@ -92,6 +93,8 @@ lg:-translate-x-1/2
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
+        <CrsCoinButton />
+
         {/* Notifications are hidden for now except for the platform admin (Bandeja is off the menu too). */}
         {showNotifications && <div className="flex size-control-lg items-center justify-center rounded-xl border border-[#e5eaf5] bg-white shadow-[0_2px_5px_rgba(30,64,175,0.05)]">
           <NotificationBell
