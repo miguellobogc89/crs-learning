@@ -3,7 +3,7 @@
 // con el detalle y los mismos periodos (1D · 1S · 1M · 3M · 1A · Todo) en todas las pantallas.
 import { Segmented } from "./ui";
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
-import { eur, eur0, pct } from "./format";
+import { eur, pct } from "./format";
 
 type Point = { day: string; equity: number };
 
@@ -75,11 +75,35 @@ function ticks(lo: number, hi: number) {
   return out;
 }
 
+/** Curva suave que no se pasa de los puntos (monótona, Fritsch–Carlson): pendientes en cada punto. */
+function tangents(X: number[], Y: number[]) {
+  const n = X.length;
+  const d = X.slice(0, -1).map((x, i) => (X[i + 1] - x > 0 ? (Y[i + 1] - Y[i]) / (X[i + 1] - x) : 0));
+  const m = X.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) {
+      m[i] = 0;
+      m[i + 1] = 0;
+      continue;
+    }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const r = a * a + b * b;
+    if (r > 9) {
+      const t = 3 / Math.sqrt(r);
+      m[i] = t * a * d[i];
+      m[i + 1] = t * b * d[i];
+    }
+  }
+  return m;
+}
+
 /**
- * La gráfica de la app. Un solo diseño: a todo el ancho, valores del eje dentro de la gráfica, el detalle en un globo
- * flotante junto al punto (no mueve nada) y, si se pide, el selector de periodo debajo.
+ * La gráfica de la app. Un solo diseño: a todo el ancho, línea suave, valores del eje dentro de la gráfica, el detalle
+ * en un globo flotante que sigue al ratón o al dedo sin mover nada y, si se pide, el selector de periodo debajo.
  * - unit "eur": euros. unit "pct": rentabilidad sobre el capital inicial (Todo) o sobre el inicio del periodo.
- * - balanceOnly: saldo real en euros, sin presentar ingresos ni retiradas como rentabilidad.
+ * - balanceOnly: saldo real en euros (las aportaciones y retiradas también lo mueven: no se presenta como rentabilidad).
+ * - pnlBase: la serie es la ganancia acumulada (empieza en 0); su rentabilidad se mide sobre esa base.
  */
 export function EquityChart({
   points,
@@ -92,6 +116,7 @@ export function EquityChart({
   fill = false,
   intraday = false,
   balanceOnly = false,
+  pnlBase,
   empty = "El gráfico se dibuja con el cierre de cada sesión a partir de que la cartera tenga actividad.",
 }: {
   points: Point[];
@@ -108,13 +133,15 @@ export function EquityChart({
   /** Hora en puntos y ejes; posición horizontal proporcional al tiempo transcurrido. */
   intraday?: boolean;
   balanceOnly?: boolean;
+  pnlBase?: number;
   empty?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [measuredHeight, setMeasuredHeight] = useState(height);
   const [period, setPeriod] = useState<PeriodKey>(defaultPeriod);
-  const [hover, setHover] = useState<number | null>(null);
+  /** Posición del ratón o el dedo en píxeles (continua: el detalle se mueve fluido, no a saltos). */
+  const [hoverX, setHoverX] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
 
   useEffect(() => {
@@ -129,9 +156,54 @@ export function EquityChart({
   }, [bare, fill]);
 
   const shown = useMemo(() => (periods ? cutPeriod(points, period) : points), [points, period, periods]);
-  const picker = periods && !bare ? <PeriodPicker value={period} onChange={setPeriod} className="mt-3 shrink-0" /> : null;
+  const isPnl = pnlBase !== undefined;
+  const all = !periods || period === "todo";
+  // Referencia: el capital inicial si se ve todo; si no, el valor al empezar el periodo. La ganancia acumulada, 0.
+  const ref = isPnl ? 0 : balanceOnly || !all ? (shown[0]?.equity ?? 0) : initial;
+  const asPct = unit === "pct" && !balanceOnly && !isPnl;
+  const w = width;
+  const h = fill ? measuredHeight : height;
+  const pad = bare ? { l: 4, r: 6, t: 6, b: 4 } : { l: 2, r: 2, t: 10, b: 24 };
 
-  if (points.length < 2)
+  const geo = useMemo(() => {
+    if (shown.length < 2) return null;
+    const val = (e: number) => (asPct ? ((e - ref) / (ref || 1)) * 100 : e);
+    const series = shown.map((p) => val(p.equity));
+    const baseLine = asPct ? 0 : isPnl ? 0 : balanceOnly ? null : all ? initial : null;
+    const vals = series.concat(baseLine !== null ? [baseLine] : []);
+    const min = Math.min(...series);
+    const max = Math.max(...series);
+    const span = max - min || Math.abs(max) * 0.01 || 1;
+    const lo = bare ? min - span * 0.15 : Math.min(...vals) - span * 0.08;
+    const hi = bare ? max + span * 0.15 : Math.max(...vals) + span * 0.14;
+    const t = shown.map((p) => new Date(p.day).getTime());
+    const startAt = t[0];
+    const duration = Math.max(1, t[t.length - 1] - startAt);
+    const X = shown.map((_, i) => pad.l + (intraday ? (t[i] - startAt) / duration : i / (shown.length - 1)) * (w - pad.l - pad.r));
+    const y = (v: number) => pad.t + ((hi - v) / (hi - lo)) * (h - pad.t - pad.b);
+    const Y = series.map(y);
+    const M = tangents(X, Y);
+    let line = `M${X[0].toFixed(1)},${Y[0].toFixed(1)}`;
+    for (let i = 0; i < X.length - 1; i++) {
+      const dx = (X[i + 1] - X[i]) / 3;
+      line += `C${(X[i] + dx).toFixed(1)},${(Y[i] + M[i] * dx).toFixed(1)} ${(X[i + 1] - dx).toFixed(1)},${(Y[i + 1] - M[i + 1] * dx).toFixed(1)} ${X[i + 1].toFixed(1)},${Y[i + 1].toFixed(1)}`;
+    }
+    // Etiquetas del eje X: repartidas por tiempo y nunca más juntas de ~90 px.
+    const lastI = shown.length - 1;
+    const n = w < 420 ? 3 : 4;
+    const nearest = (target: number) => t.reduce((best, ti, i) => (Math.abs(ti - target) < Math.abs(t[best] - target) ? i : best), 0);
+    const cand = shown.length <= n ? shown.map((_, i) => i) : Array.from({ length: n }, (_, k) => (intraday ? nearest(startAt + (duration * k) / (n - 1)) : Math.round((lastI * k) / (n - 1))));
+    const xIdx: number[] = [];
+    for (const i of [...new Set(cand)].sort((a, b) => a - b)) {
+      if (!xIdx.length || X[i] - X[xIdx[xIdx.length - 1]] >= 90) xIdx.push(i);
+      else if (i === lastI) xIdx[xIdx.length - 1] = lastI;
+    }
+    if (xIdx.length > 1 && X[xIdx[xIdx.length - 1]] - X[xIdx[xIdx.length - 2]] < 90) xIdx.splice(xIdx.length - 2, 1);
+    return { series, baseLine, lo, hi, span, X, Y, M, t, y, line, xIdx, yt: ticks(Math.min(...vals), Math.max(...vals)) };
+  }, [shown, asPct, ref, isPnl, balanceOnly, all, initial, bare, intraday, w, h, pad.l, pad.r, pad.t, pad.b]);
+
+  const picker = periods && !bare ? <PeriodPicker value={period} onChange={setPeriod} className="mt-3 shrink-0" /> : null;
+  if (!geo)
     return (
       <div className={fill ? "flex h-full flex-col" : ""}>
         <p className={`px-2 py-8 text-center text-sm text-slate-500 ${fill ? "flex-1" : ""}`}>{empty}</p>
@@ -139,75 +211,58 @@ export function EquityChart({
       </div>
     );
 
-  const all = !periods || period === "todo";
-  // Referencia de la rentabilidad: el capital inicial si se ve todo; si no, el valor al empezar el periodo.
-  const ref = balanceOnly ? shown[0].equity : all ? initial : shown[0].equity;
-  const asPct = unit === "pct" && !balanceOnly;
-  const val = (e: number) => (asPct ? ((e - ref) / (ref || 1)) * 100 : e);
-  const fmtAxis = (v: number, span: number) => (asPct ? pct(v, span < 4 ? 1 : 0) : balanceOnly ? eur(v, 2) : eur0(v));
-  const pad = bare ? { l: 4, r: 6, t: 6, b: 4 } : { l: 2, r: 2, t: 18, b: 24 };
-  const w = width;
-  const h = fill ? measuredHeight : height;
-  const series = shown.map((p) => val(p.equity));
-  const baseLine = balanceOnly ? null : asPct ? 0 : all ? initial : null;
-  const vals = series.concat(baseLine !== null ? [baseLine] : []);
-  const yt = ticks(Math.min(...vals), Math.max(...vals));
-  const min = Math.min(...series);
-  const max = Math.max(...series);
-  const span = max - min || Math.abs(max) * 0.01 || 1;
-  const lo = bare ? min - span * 0.15 : Math.min(...vals) - span * 0.08;
-  const hi = bare ? max + span * 0.15 : Math.max(...vals) + span * 0.14;
-  const startAt = new Date(shown[0].day).getTime();
-  const endAt = new Date(shown[shown.length - 1].day).getTime();
-  const duration = Math.max(1, endAt - startAt);
-  const x = (i: number) => pad.l + (
-    intraday ? (new Date(shown[i].day).getTime() - startAt) / duration : i / (shown.length - 1)
-  ) * (w - pad.l - pad.r);
-  const y = (v: number) => pad.t + ((hi - v) / (hi - lo)) * (h - pad.t - pad.b);
-  const line = series.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const { series, baseLine, lo, hi, span, X, Y, M, t, y, line, xIdx, yt } = geo;
   const last = shown[shown.length - 1].equity;
-  const up = last >= ref;
-  const col = balanceOnly ? "#2563eb" : up ? "#16a34a" : "#dc2626";
+  const up = isPnl ? last >= 0 : last >= ref;
+  const col = balanceOnly || isPnl ? "#2563eb" : up ? "#16a34a" : "#dc2626";
   const grad = `eq-${uid}`;
-  // Etiquetas del eje X: repartidas por tiempo y nunca más juntas de ~90 px.
-  const xIdx = (() => {
-    const lastI = shown.length - 1;
-    const n = w < 420 ? 3 : 4;
-    const nearest = (t: number) => {
-      let best = 0;
-      for (let i = 1; i <= lastI; i++) if (Math.abs(new Date(shown[i].day).getTime() - t) < Math.abs(new Date(shown[best].day).getTime() - t)) best = i;
-      return best;
-    };
-    const cand: number[] = shown.length <= n ? shown.map((_, i) => i) : Array.from({ length: n }, (_, k) => (intraday ? nearest(startAt + (duration * k) / (n - 1)) : Math.round((lastI * k) / (n - 1))));
-    const out: number[] = [];
-    for (const i of [...new Set(cand)].sort((a, b) => a - b)) {
-      if (!out.length || x(i) - x(out[out.length - 1]) >= 90) out.push(i);
-      else if (i === lastI) out[out.length - 1] = lastI;
-    }
-    if (out.length > 1 && x(out[out.length - 1]) - x(out[out.length - 2]) < 90) out.splice(out.length - 2, 1);
-    return out;
+  const fmtAxis = (v: number) => (asPct ? pct(v, span < 4 ? 1 : 0) : eur(v, 2));
+
+  // Punto bajo el ratón: sobre la misma curva suave, entre dos lecturas si hace falta.
+  const hov = (() => {
+    if (hoverX === null) return null;
+    const px = Math.max(X[0], Math.min(X[X.length - 1], hoverX));
+    let i = 0;
+    while (i < X.length - 2 && X[i + 1] < px) i++;
+    const dx = X[i + 1] - X[i];
+    const u = dx > 0 ? (px - X[i]) / dx : 0;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const py = (2 * u3 - 3 * u2 + 1) * Y[i] + (u3 - 2 * u2 + u) * dx * M[i] + (-2 * u3 + 3 * u2) * Y[i + 1] + (u3 - u2) * dx * M[i + 1];
+    const v = hi - ((py - pad.t) / (h - pad.t - pad.b)) * (hi - lo);
+    const equity = asPct ? ref * (1 + v / 100) : v;
+    const at = intraday ? t[i] + u * (t[i + 1] - t[i]) : t[u < 0.5 ? i : i + 1];
+    return { px, py, equity, at };
   })();
-  const hp = hover !== null ? shown[hover] : null;
-  const hpPct = hp ? ((hp.equity - ref) / (ref || 1)) * 100 : 0;
+
+  const rows = (() => {
+    if (!hov) return [];
+    const signed = (v: number) => `${v > 0 ? "+" : ""}${eur(v, 2)}`;
+    const toneOf = (v: number) => (v >= 0 ? "text-emerald-600" : "text-red-600");
+    if (isPnl) {
+      const r = pnlBase ? (hov.equity / pnlBase) * 100 : null;
+      return [
+        { label: "Ganancia", value: signed(hov.equity), cls: toneOf(hov.equity) },
+        ...(r !== null ? [{ label: "Rentabilidad", value: pct(r, 2), cls: toneOf(r) }] : []),
+      ];
+    }
+    const diff = hov.equity - ref;
+    if (balanceOnly)
+      return [
+        { label: "Saldo", value: eur(hov.equity, 2), cls: "text-slate-900" },
+        { label: "Variación", value: signed(diff), cls: toneOf(diff) },
+      ];
+    const r = (diff / (ref || 1)) * 100;
+    return [
+      { label: "Valor", value: eur(hov.equity, 2), cls: "text-slate-900" },
+      { label: "Ganancia", value: signed(diff), cls: toneOf(diff) },
+      { label: "Rentabilidad", value: pct(r, 2), cls: toneOf(r) },
+    ];
+  })();
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * w;
-    const fraction = Math.max(0, Math.min(1, (px - pad.l) / (w - pad.l - pad.r)));
-    if (intraday) {
-      const target = startAt + fraction * duration;
-      let a = 0;
-      let b = shown.length - 1;
-      while (a < b) {
-        const mid = Math.floor((a + b) / 2);
-        if (new Date(shown[mid].day).getTime() < target) a = mid + 1;
-        else b = mid;
-      }
-      const before = Math.max(0, a - 1);
-      setHover(Math.abs(new Date(shown[before].day).getTime() - target) < Math.abs(new Date(shown[a].day).getTime() - target) ? before : a);
-    } else {
-      setHover(Math.max(0, Math.min(shown.length - 1, Math.round(fraction * (shown.length - 1)))));
-    }
+    setHoverX(((e.clientX - rect.left) / rect.width) * w);
   };
 
   return (
@@ -222,11 +277,11 @@ export function EquityChart({
           aria-label={asPct ? "Evolución de la rentabilidad" : "Evolución del patrimonio"}
           onPointerMove={bare ? undefined : onMove}
           onPointerDown={bare ? undefined : onMove}
-          onPointerLeave={() => setHover(null)}
+          onPointerLeave={() => setHoverX(null)}
         >
           <defs>
             <linearGradient id={grad} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={col} stopOpacity="0.22" />
+              <stop offset="0%" stopColor={col} stopOpacity="0.2" />
               <stop offset="100%" stopColor={col} stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -234,7 +289,7 @@ export function EquityChart({
             <g key={v}>
               <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#f1f5f9" />
               <text x={pad.l + 2} y={y(v) - 4} fontSize="10" fill="#94a3b8">
-                {fmtAxis(v, span)}
+                {fmtAxis(v)}
               </text>
             </g>
           ))}
@@ -242,43 +297,42 @@ export function EquityChart({
             <g>
               <line x1={pad.l} x2={w - pad.r} y1={y(baseLine)} y2={y(baseLine)} stroke="#94a3b8" strokeDasharray="4 4" />
               <text x={w - pad.r - 2} y={y(baseLine) - 4} fontSize="10" fill="#64748b" textAnchor="end">
-                {asPct ? "0 %" : "capital inicial"}
+                {asPct ? "0 %" : isPnl ? "0 €" : "capital inicial"}
               </text>
             </g>
           )}
-          <path d={`${line}L${x(shown.length - 1)},${h - pad.b}L${x(0)},${h - pad.b}Z`} fill={`url(#${grad})`} />
+          <path d={`${line}L${X[X.length - 1]},${h - pad.b}L${X[0]},${h - pad.b}Z`} fill={`url(#${grad})`} />
           <path d={line} fill="none" stroke={col} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {!bare && xIdx.map((i, k) => (
-            <text key={i} x={x(i)} y={h - 6} fontSize="11" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === xIdx.length - 1 ? "end" : "middle"}>
+            <text key={i} x={X[i]} y={h - 6} fontSize="11" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === xIdx.length - 1 ? "end" : "middle"}>
               {dayLabel(shown[i].day, false, intraday)}
             </text>
           ))}
-          {hover !== null && hp ? (
+          {hov ? (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={h - pad.b} stroke="#cbd5e1" />
-              <circle cx={x(hover)} cy={y(series[hover])} r={5} fill="white" stroke={col} strokeWidth={2.5} />
+              <line x1={hov.px} x2={hov.px} y1={pad.t} y2={h - pad.b} stroke="#cbd5e1" strokeDasharray="3 3" />
+              <circle cx={hov.px} cy={hov.py} r={9} fill={col} opacity={0.15} />
+              <circle cx={hov.px} cy={hov.py} r={4.5} fill="white" stroke={col} strokeWidth={2.5} />
             </g>
           ) : (
-            <circle cx={x(shown.length - 1)} cy={y(series[series.length - 1])} r={bare ? 3 : 4} fill={col} />
+            <circle cx={X[X.length - 1]} cy={Y[Y.length - 1]} r={bare ? 3 : 4} fill={col} />
           )}
         </svg>
-        {hover !== null && hp && (
+        {hov && (
+          // Globo: sigue al ratón por fuera de la línea (arriba o abajo según donde quede sitio) y nunca se sale.
           <div
-            className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-xs text-white shadow-lg backdrop-blur"
-            style={{ left: `${Math.min(Math.max((x(hover) / w) * 100, 16), 84)}%` }}
+            className="pointer-events-none absolute left-0 top-0 z-10 min-w-[10.5rem] rounded-xl border border-slate-200/70 bg-white/90 px-3 py-2 text-xs shadow-[0_8px_24px_-8px_rgba(15,23,42,0.25)] backdrop-blur-md transition-transform duration-75 ease-out"
+            style={{
+              transform: `translate(${Math.min(Math.max(hov.px - 84, 0), Math.max(0, w - 168))}px, ${hov.py > h / 2 ? Math.max(0, hov.py - 22 - rows.length * 18 - 26) : Math.min(hov.py + 16, h - rows.length * 18 - 30)}px)`,
+            }}
           >
-            {asPct ? (
-              <>
-                <b className={`tabular-nums ${hpPct >= 0 ? "text-emerald-300" : "text-red-300"}`}>{pct(hpPct, 2)}</b>
-                <span className="tabular-nums text-slate-300"> · {eur0(hp.equity)}</span>
-              </>
-            ) : (
-              <>
-                <b className="tabular-nums">{balanceOnly ? eur(hp.equity, 2) : eur0(hp.equity)}</b>
-                {!balanceOnly && <span className={hpPct >= 0 ? "text-emerald-300" : "text-red-300"}> {pct(hpPct)}</span>}
-              </>
-            )}
-            <span className="text-slate-300"> · {dayLabel(hp.day, !intraday, intraday)}</span>
+            <div className="mb-1 text-[11px] font-medium text-slate-500">{dayLabel(new Date(hov.at).toISOString(), !intraday, intraday)}</div>
+            {rows.map((r) => (
+              <div key={r.label} className="flex items-baseline justify-between gap-4 leading-[18px]">
+                <span className="text-slate-500">{r.label}</span>
+                <b className={`font-semibold tabular-nums ${r.cls}`}>{r.value}</b>
+              </div>
+            ))}
           </div>
         )}
       </div>

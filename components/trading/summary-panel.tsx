@@ -233,7 +233,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
               <>
                 <div className="mt-4">
                   {vSeries.points.length > 2 || Math.abs(vSeries.total) > 0.005 ? (
-                    <EquityChart points={vSeries.points} initial={0} intraday balanceOnly empty="" />
+                    <EquityChart points={vSeries.points} initial={0} intraday pnlBase={view.base} empty="" />
                   ) : (
                     <p className="py-8 text-center text-sm text-slate-500">Sin operaciones en este periodo: la gráfica se dibuja con la primera.</p>
                   )}
