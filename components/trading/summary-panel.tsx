@@ -16,7 +16,7 @@ import { ErrorNote, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";
 import { Bone, HomeSkeleton } from "./skeletons";
 import { AssetIcon } from "./asset-icon";
-import { EquityChart } from "./equity-chart";
+import { EquityChart, PERIODS, PeriodPicker, type PeriodKey } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
 import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromPositions, sortOps } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
@@ -35,13 +35,6 @@ export const openNotifications = () => window.dispatchEvent(new Event("trading:n
 const nf = (v: number, d = 0) => v.toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d });
 const signedEur = (v: number) => `${v >= 0 ? "+" : ""}${eur(v, 2)}`;
 const tone = (v: number) => (v > 0.005 ? "text-emerald-600" : v < -0.005 ? "text-red-600" : "text-slate-500");
-const PERIODS = [
-  { key: "dia", label: "Día", ms: 86_400_000 },
-  { key: "semana", label: "Semana", ms: 7 * 86_400_000 },
-  { key: "mes", label: "Mes", ms: 30 * 86_400_000 },
-  { key: "todo", label: "Todo", ms: 0 },
-] as const;
-type PeriodKey = (typeof PERIODS)[number]["key"];
 const STATUS: Record<string, string> = { abierta: "abierta", cerrada: "cerrada", abriendo: "abriendo", vendiendo: "cerrando" };
 
 
@@ -98,7 +91,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   useWarmStart<PnlView>("pnl", setPnl);
   // Ya se intentó leer cada modo (aunque fallara): deja de enseñarse el esqueleto.
   const [fetched, setFetched] = useState<Record<Mode, boolean>>({ real: false, virtual: false });
-  const [period, setPeriod] = useState<PeriodKey>("semana");
+  const [period, setPeriod] = useState<PeriodKey>("1s");
   const [opsView, setOpsView] = useState<"abiertas" | "recientes">("recientes");
   const load = useCallback(async () => {
     try {
@@ -240,14 +233,12 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
               <>
                 <div className="mt-4">
                   {vSeries.points.length > 2 || Math.abs(vSeries.total) > 0.005 ? (
-                    <EquityChart points={vSeries.points} initial={0} height={170} ranges={false} intraday balanceOnly flush empty="" />
+                    <EquityChart points={vSeries.points} initial={0} intraday balanceOnly empty="" />
                   ) : (
                     <p className="py-8 text-center text-sm text-slate-500">Sin operaciones en este periodo: la gráfica se dibuja con la primera.</p>
                   )}
                 </div>
-                <div className="mt-3">
-                  <Segmented full="always" label="Periodo" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.key, label: p.label }))} />
-                </div>
+                <PeriodPicker value={period} onChange={setPeriod} />
                 {/* Lo ganado en el periodo elegido (sin contar ingresos) y su rentabilidad sobre el dinero que ha trabajado. */}
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-2">
                   <Stat label="Ganancia" value={signedEur(vSeries.total)} valueClass={tone(vSeries.total)} />

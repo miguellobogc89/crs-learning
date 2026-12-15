@@ -277,8 +277,8 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
               <CopyBadges a={a} />
             </div>
           )}
-          <div className="mt-2 h-56 lg:h-auto lg:min-h-0 lg:flex-1">
-            <EquityChart points={points} initial={s.initialCapital} fill empty="Su gráfica se dibuja con el cierre de cada sesión desde que empezó." />
+          <div className="mt-2 h-72 lg:h-auto lg:min-h-0 lg:flex-1">
+            <EquityChart points={points} initial={s.initialCapital} fill periods unit="pct" empty="Su gráfica se dibuja con el cierre de cada sesión desde que empezó." />
           </div>
         </section>
 

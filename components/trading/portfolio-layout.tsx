@@ -1,14 +1,12 @@
-import { Segmented, Stat } from "./ui";
+import { Stat } from "./ui";
 import type { ReactNode } from "react";
 import { RefreshCw, Users } from "lucide-react";
 import { block as panel, eur, tone } from "./format";
-import { EquityChart } from "./equity-chart";
+import { EquityChart, PeriodPicker, type PeriodKey } from "./equity-chart";
 
-type Period = { key: string; label: string };
-
-export function PortfolioBalance<T extends string>({
+export function PortfolioBalance({
   total, available, working, earned, earnedSince, points, initial, intraday,
-  periods, period, onPeriodChange, refreshing, onRefresh, note, empty, setup, venues,
+  period, onPeriodChange, refreshing, onRefresh, note, empty, setup, venues,
 }: {
   /** Etiqueta pequeña sobre el saldo («Saldo total», «Dinero virtual»…). El título de la página ya dice dónde estás. */
   title: string;
@@ -25,9 +23,8 @@ export function PortfolioBalance<T extends string>({
   points: { day: string; equity: number }[];
   initial: number;
   intraday?: boolean;
-  periods: (Period & { key: T })[];
-  period: T;
-  onPeriodChange: (period: T) => void;
+  period: PeriodKey;
+  onPeriodChange: (period: PeriodKey) => void;
   refreshing: boolean;
   onRefresh: () => void;
   /** Aclaración de la gráfica: va en el «i» del periodo, no como texto suelto. */
@@ -62,11 +59,9 @@ export function PortfolioBalance<T extends string>({
             </button>
           </div>
           <div className="mt-4" title={note}>
-            <EquityChart points={points} initial={initial} height={170} ranges={false} intraday={intraday} balanceOnly flush empty={empty} />
+            <EquityChart points={points} initial={initial} intraday={intraday} balanceOnly empty={empty} />
           </div>
-          <div className="mt-3">
-            <Segmented full="always" label="Periodo del gráfico" value={period} onChange={onPeriodChange} options={periods.map(({ key, label }) => ({ value: key, label }))} />
-          </div>
+          <PeriodPicker value={period} onChange={onPeriodChange} />
           <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-2">
             {kpis.map((kpi) => (
               <Stat

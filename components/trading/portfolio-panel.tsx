@@ -10,7 +10,7 @@ import { ErrorNote } from "./ui";
 import { CarteraSkeleton } from "./skeletons";
 import { CopiesPanel } from "./copies-panel";
 import { PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
-import { withLivePoint } from "./equity-chart";
+import { cutPeriod, withLivePoint, type PeriodKey } from "./equity-chart";
 import { AssetIcon } from "./asset-icon";
 import { OpenAccount } from "./open-account";
 import { PATTERN_SHORT, api, dayFmt, errorText, eur, eur0, field, ghost, int, num, panel, primary, th, tone } from "./format";
@@ -25,7 +25,7 @@ type Instruments = {
 export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) => void }) {
   const [data, setData] = useState<Detail | null>(null);
   const [portfolio, setPortfolio] = useState<VirtualPortfolio | null>(null);
-  const [chartPeriod, setChartPeriod] = useState<"7d" | "all">("7d");
+  const [chartPeriod, setChartPeriod] = useState<PeriodKey>("1s");
   const [refreshing, setRefreshing] = useState(false);
   useWarmStart<Detail>("account", setData);
   useWarmStart<VirtualPortfolio>("portfolio", setPortfolio);
@@ -58,8 +58,6 @@ export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) 
   if (!s.opened) return <OpenAccount />;
   const total = portfolio.total;
   const points = withLivePoint(portfolio.equity, total.equity);
-  const cutoff = Date.parse(points.at(-1)?.day ?? "") - 6 * 86_400_000;
-  const recent = points.filter(({ day }) => new Date(day).getTime() >= cutoff);
   const refresh = async () => {
     setRefreshing(true);
     await load();
@@ -77,9 +75,8 @@ export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) 
         opportunities={s.invested}
         earned={total.equity - total.initialCapital}
         returnPct={total.returnPct}
-        points={chartPeriod === "7d" ? recent : points}
+        points={cutPeriod(points, chartPeriod)}
         initial={total.initialCapital}
-        periods={[{ key: "7d", label: "7 días" }, { key: "all", label: "Todo" }]}
         period={chartPeriod}
         onPeriodChange={setChartPeriod}
         refreshing={refreshing}

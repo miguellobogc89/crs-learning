@@ -17,6 +17,7 @@ import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportuni
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
 import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
+import { cutPeriod, withLivePoint, type PeriodKey } from "./equity-chart";
 
 type Wallets = Awaited<ReturnType<typeof getWallets>>;
 type Mine = Awaited<ReturnType<typeof myAgents>>;
@@ -68,7 +69,7 @@ export function CarteraPanel() {
   const [manager, setManager] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [chartPeriod, setChartPeriod] = useState<"24h" | "7d">("24h");
+  const [chartPeriod, setChartPeriod] = useState<PeriodKey>("1d");
 
   const load = useCallback(async () => {
     try {
@@ -129,10 +130,11 @@ export function CarteraPanel() {
   // Las mismas cifras que Inicio (components/trading/real-figures.ts).
   const fig = realFigures({ wallets, mirrors, manual, pnl });
   const total = fig.total;
-  const cutoff = Date.now() - (chartPeriod === "24h" ? 1 : 7) * 86_400_000;
-  const recent = wallets.history.filter((p) => new Date(p.day).getTime() >= cutoff && p.equity > 0);
+  // Hasta una semana, las lecturas de cada 5 minutos; para periodos más largos, el cierre de cada día.
+  const short = chartPeriod === "1d" || chartPeriod === "1s";
+  const recent = short ? cutPeriod(wallets.history.filter((p) => p.equity > 0), chartPeriod) : [];
   const hasIntraday = recent.length >= 2;
-  const graphPoints = hasIntraday ? recent : mine.history;
+  const graphPoints = hasIntraday ? recent : cutPeriod(withLivePoint(mine.history, total), chartPeriod);
 
   // Solo se avisa de la conexión que de verdad usa alguna copia en real: los agentes de cortos van por Kraken y el
   // resto por el exchange de la cartera. Si no copias a ninguno de esos, el aviso no aplica.
@@ -166,7 +168,6 @@ export function CarteraPanel() {
         points={graphPoints}
         initial={graphPoints[0]?.equity ?? total}
         intraday={hasIntraday}
-        periods={[{ key: "24h", label: "24 h" }, { key: "7d", label: "7 días" }]}
         period={chartPeriod}
         onPeriodChange={setChartPeriod}
         refreshing={refreshing}
