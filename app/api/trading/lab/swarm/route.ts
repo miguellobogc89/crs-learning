@@ -509,6 +509,8 @@ export async function GET(req: Request) {
   let invSeries: Map<string, HBar[]> | undefined;
   let invBtc: HBar[] | undefined;
   let invFunding: Funding | undefined;
+  // «lateral» (15/12/2026): días en que el semáforo no ve ni cortos (H v3) ni tramo de subida (true = lateral).
+  let latDays: Map<string, boolean> | undefined;
   // «alcistas»: TRAMOS (13/12/2026), largo de días/semanas: los días permitidos compra las monedas (todas, o solo las
   // que están sobre su media de 20 días) y las mantiene; paga 0,2 % por lado en lo que cambia la cartera.
   const tramos: { variant: string; returnPct: number; maxDrawdownPct: number; trades: number; winRatePct: number; final: number }[] = [];
@@ -797,6 +799,48 @@ export async function GET(req: Request) {
               tramos.push({ variant: `REBOTES x${lev} · ${sn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
             }
         }
+        // «lateral» (15/12/2026): ¿qué gana en los días «laterales»? Los agentes que ya tenemos limitados a esos días y
+        // una idea de mercado neutral: comprar las 3 grandes que más cayeron ayer y vender en corto las 3 que más
+        // subieron, un día (vuelta a la media), pagando 0,2 % por lado.
+        if (q.get("lateral")) {
+          latDays = new Map();
+          for (const d of dayList) { const a = hv3(d); const s = strong.get(key(d)); if (a !== null && s !== undefined) latDays.set(key(d), !a && !s); }
+          const isLat = (d: number) => latDays!.get(key(d)) === true;
+          for (const [kk, hold] of [[3, 1], [3, 3], [2, 1], [4, 1]] as [number, number][])
+            for (const gate of ["lateral", "siempre"]) {
+              let eq = 1, peak = 1, dd = 0, daysIn = 0, up = 0;
+              let w = new Map<string, number>();
+              let held: Map<string, number> = new Map(), heldUntil = 0;
+              for (let d = Math.floor(from / DAY) * DAY; d + DAY <= to; d += DAY) {
+                let nw = held;
+                if (d >= heldUntil) {
+                  nw = new Map();
+                  if (gate === "siempre" || isLat(d)) {
+                    const rk: [string, number][] = [];
+                    for (const b of BIG_COINS) { const m = closes.get(b); const a1 = m?.get(d - DAY), a2 = m?.get(d - 2 * DAY); if (a1 && a2 && m!.get(d)) rk.push([b, a1 / a2 - 1]); }
+                    rk.sort((a, b) => a[1] - b[1]);
+                    if (rk.length >= 2 * kk) {
+                      for (const [b] of rk.slice(0, kk)) nw.set(b, 0.5 / kk);
+                      for (const [b] of rk.slice(-kk)) nw.set(b, -0.5 / kk);
+                    }
+                  }
+                  held = nw;
+                  heldUntil = d + hold * DAY;
+                }
+                let turn = 0;
+                for (const b of new Set([...w.keys(), ...nw.keys()])) turn += Math.abs((nw.get(b) ?? 0) - (w.get(b) ?? 0));
+                let r1 = 0;
+                for (const [b, x] of nw) { const m = closes.get(b)!; const c0 = m.get(d - DAY), c1 = m.get(d); if (c0 && c1) r1 += x * (c1 / c0 - 1); }
+                const day = r1 - turn * 0.002;
+                if (nw.size) { daysIn++; if (day > 0) up++; }
+                eq *= Math.max(0, 1 + day);
+                peak = Math.max(peak, eq);
+                dd = Math.max(dd, 1 - eq / peak);
+                w = nw;
+              }
+              tramos.push({ variant: `VUELTA A LA MEDIA · ${gate} · ${kk} que más caen / ${kk} que más suben · ${hold} d`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
+            }
+        }
         // «largos» (15/12/2026): CENTINELA de largos. Misma regla que el de cortos aplicada al precio dado la vuelta
         // (1/precio): un corto sobre 1/p es un largo sobre p (rompe el techo del rango, stop ×2 que sube detrás del
         // precio, x3). Aproximado: la ganancia de 1 − p0/p1 frente a p1/p0 − 1 y el funding con el signo cambiado.
@@ -886,6 +930,19 @@ export async function GET(req: Request) {
     ? [
         simulateSwarm(series, btc, x3("CENTINELA · cortos con H v3", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, hv3Map ?? attack, funding),
         ...cenMaps.map(({ name, map }) => simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, funding)),
+        ...(latDays
+          ? (() => {
+              const lat = latDays;
+              const notLat = new Map([...lat].map(([k, v]) => [k, !v])); // cortos: true = no opera
+              return [
+                simulateSwarm(series, btc, x3("LATERAL · CENTINELA (cortos x3) solo en días laterales", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, notLat, funding),
+                simulateSwarm(series, btc, { key: "lat-ruido", name: "LATERAL · RUIDO (largos en el rango) solo en días laterales", side: "long", coins: BIG_COINS, regime: "ataque" }, from, 1000, lat, funding),
+                simulateSwarm(series, btc, { key: "lat-ruido-libre", name: "LATERAL · RUIDO (largos en el rango) siempre", side: "long", coins: BIG_COINS }, from, 1000, lat, funding),
+                simulateSwarm(series, btc, { key: "lat-reb", name: "LATERAL · REBOTE (corto en el rebote) solo en días laterales", side: "rebote", regime: "defensa", coins: BIG_COINS, kraken: true, leverage: 1, split: true }, from, 1000, notLat, funding),
+                simulateSwarm(series, btc, { key: "lat-rupt", name: "LATERAL · RUPTURAS (largos al romper) solo en días laterales", side: "breakout", coins: BIG_COINS, regime: "ataque" }, from, 1000, lat, funding),
+              ];
+            })()
+          : []),
         ...(invSeries && invBtc && invFunding
           ? longCen.map(({ name, map }) => simulateSwarm(invSeries!, invBtc!, x3(`CENTINELA LARGOS · ${name}`, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, invFunding!))
           : []),
@@ -908,7 +965,7 @@ export async function GET(req: Request) {
               simulateSwarm(series, btc, x3(`CENTINELA · H v3 · ${n}`, { slippage: RS, wideStop: { mul: 2 }, strength: { days, keep, weakest } }), from, 1000, hv3Map ?? attack, funding),
             )
           : []),
-        ...(q.get("tendencia") || q.get("costes") || q.get("largos") || q.get("rebotes") ? [] : longDefs).flatMap((v) => [
+        ...(q.get("tendencia") || q.get("costes") || q.get("largos") || q.get("rebotes") || q.get("lateral") ? [] : longDefs).flatMap((v) => [
           simulateSwarm(series, btc, { ...v, key: `${v.key}-libre`, name: `${v.name} · sin freno`, regime: undefined }, from, 1000, attack, funding),
           ...longMaps.map(({ name, map }) => simulateSwarm(series, btc, { ...v, key: `${v.key}-${name}`, name: `${v.name} · ${name}`, regime: "ataque" }, from, 1000, map, funding)),
         ]),
@@ -1014,6 +1071,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("rebotes") ? "alcistas-rebotes" : q.get("largos") ? "centinela-largos" : q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("lateral") ? "agente-lateral" : q.get("rebotes") ? "alcistas-rebotes" : q.get("largos") ? "centinela-largos" : q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }

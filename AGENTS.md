@@ -54,6 +54,7 @@ Datos de Binance descargados con los workflows `btc-data.yml` y `coins-data.yml`
 - El barrido de cortos (interés abierto −7 % en 24 h, funding medio negativo y precio aguantando) sí se sostiene: ~10-15 señales al año, con ganancia media positiva por operación en 2022 y en el último año.
 
 ## Pendiente / ideas
+- Mejorar/optimizar TRAMOS (15/12/2026, fundamental): en el último año bajista ganó +15 % (el mercado −53 %) entrando solo en los tramos de subida. Probar el GESTOR al revés (aumentar el tramo que ya gana) y algo de apalancamiento (x1,5–x2) contando el funding.
 - Un agente por estado del SEMÁFORO (15/12/2026): el objetivo final es que, según el semáforo, entre el de cortos (CENTINELA en «flojo»), el de laterales o el alcista (en «fuerte»). En curso: CENTINELA de largos frente a TRAMOS en el laboratorio. Justo después: un agente de laterales (hoy en «lateral» no opera nadie).
 - Ver OLEADA en vivo frente a ENJAMBRE x3.
 - Comprobar si las demás monedas suben con retraso respecto a Bitcoin tras el barrido de cortos.
