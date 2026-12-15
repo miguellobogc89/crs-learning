@@ -10,7 +10,7 @@ import { ErrorNote } from "./ui";
 import { CarteraSkeleton } from "./skeletons";
 import { CopiesPanel } from "./copies-panel";
 import { PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
-import { cutPeriod, withLivePoint, type PeriodKey } from "./equity-chart";
+import { virtualBalancePoints, type PeriodKey } from "./equity-chart";
 import { AssetIcon } from "./asset-icon";
 import { OpenAccount } from "./open-account";
 import { PATTERN_SHORT, api, dayFmt, errorText, eur, eur0, field, ghost, int, num, panel, primary, th, tone } from "./format";
@@ -57,7 +57,6 @@ export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) 
   const s = data.summary;
   if (!s.opened) return <OpenAccount />;
   const total = portfolio.total;
-  const points = withLivePoint(portfolio.equity, total.equity);
   const refresh = async () => {
     setRefreshing(true);
     await load();
@@ -75,7 +74,7 @@ export function PortfolioPanel({ onOpenChart }: { onOpenChart: (symbol: string) 
         opportunities={s.invested}
         earned={total.equity - total.initialCapital}
         returnPct={total.returnPct}
-        points={cutPeriod(points, chartPeriod)}
+        points={virtualBalancePoints(portfolio.equity, total.equity, chartPeriod)}
         initial={total.initialCapital}
         period={chartPeriod}
         onPeriodChange={setChartPeriod}

@@ -45,6 +45,22 @@ export function cutPeriod<P extends { day: string }>(points: P[], key: PeriodKey
   return cut.length >= 2 ? cut : points.slice(-2);
 }
 
+/**
+ * Puntos de la gráfica del saldo real (Inicio y Mi cartera usan exactamente esto): hasta una semana, las lecturas de
+ * cada 5 minutos; para periodos más largos, el cierre de cada día con el saldo de ahora como último punto.
+ */
+export function realBalancePoints(intradayHistory: Point[], dailyHistory: Point[], totalNow: number, key: PeriodKey) {
+  const short = key === "1d" || key === "1s";
+  const recent = short ? cutPeriod(intradayHistory.filter((p) => p.equity > 0), key) : [];
+  if (recent.length >= 2) return { points: recent, intraday: true };
+  return { points: cutPeriod(withLivePoint(dailyHistory, totalNow), key), intraday: false };
+}
+
+/** Puntos de la gráfica de la cartera virtual (Inicio y Cartera virtual): cierre de cada día más el valor de ahora. */
+export function virtualBalancePoints(daily: Point[], totalNow: number, key: PeriodKey) {
+  return cutPeriod(withLivePoint(daily, totalNow), key);
+}
+
 /** Selector de periodo, siempre debajo de la gráfica y a todo el ancho. */
 export function PeriodPicker({ value, onChange, className = "mt-3" }: { value: PeriodKey; onChange: (v: PeriodKey) => void; className?: string }) {
   return (

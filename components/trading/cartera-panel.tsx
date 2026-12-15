@@ -17,7 +17,7 @@ import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportuni
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
 import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
-import { cutPeriod, withLivePoint, type PeriodKey } from "./equity-chart";
+import { realBalancePoints, type PeriodKey } from "./equity-chart";
 
 type Wallets = Awaited<ReturnType<typeof getWallets>>;
 type Mine = Awaited<ReturnType<typeof myAgents>>;
@@ -130,11 +130,7 @@ export function CarteraPanel() {
   // Las mismas cifras que Inicio (components/trading/real-figures.ts).
   const fig = realFigures({ wallets, mirrors, manual, pnl });
   const total = fig.total;
-  // Hasta una semana, las lecturas de cada 5 minutos; para periodos más largos, el cierre de cada día.
-  const short = chartPeriod === "1d" || chartPeriod === "1s";
-  const recent = short ? cutPeriod(wallets.history.filter((p) => p.equity > 0), chartPeriod) : [];
-  const hasIntraday = recent.length >= 2;
-  const graphPoints = hasIntraday ? recent : cutPeriod(withLivePoint(mine.history, total), chartPeriod);
+  const { points: graphPoints, intraday: hasIntraday } = realBalancePoints(wallets.history, mine.history, total, chartPeriod);
 
   // Solo se avisa de la conexión que de verdad usa alguna copia en real: los agentes de cortos van por Kraken y el
   // resto por el exchange de la cartera. Si no copias a ninguno de esos, el aviso no aplica.

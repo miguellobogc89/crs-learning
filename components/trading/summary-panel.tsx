@@ -9,6 +9,7 @@ import type { getSummary } from "@/lib/trading/summary";
 import type { getPortfolio } from "@/lib/trading/agents/copy";
 import type { manualView } from "@/lib/trading/manual/service";
 import type { mirrorView } from "@/lib/trading/mirror/service";
+import type { myAgents } from "@/lib/trading/wallets";
 import Link from "next/link";
 import { api, eur, errorText, block as panel, blockFlush as panelFlush } from "./format";
 import { useTradingRefresh, useWarmStart } from "./navigation";
@@ -16,13 +17,14 @@ import { ErrorNote, ReturnPill, Section, Segmented, Stat } from "./ui";
 import { PulsePanel } from "./pulse-panel";
 import { Bone, HomeSkeleton } from "./skeletons";
 import { AssetIcon } from "./asset-icon";
-import { EquityChart, PERIODS, PeriodPicker, type PeriodKey } from "./equity-chart";
+import { EquityChart, PERIODS, PeriodPicker, realBalancePoints, virtualBalancePoints, type PeriodKey } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
 import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromPositions, sortOps } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
 
 type Summary = Awaited<ReturnType<typeof getSummary>>;
 type Virtual = Awaited<ReturnType<typeof getPortfolio>>;
+type Mine = Awaited<ReturnType<typeof myAgents>>;
 type Manual = Awaited<ReturnType<typeof manualView>>;
 type Mirrors = Awaited<ReturnType<typeof mirrorView>>;
 type Mode = "real" | "virtual";
@@ -82,6 +84,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const [mirrors, setMirrors] = useState<Mirrors | null>(null);
   const [wallets, setWallets] = useState<Wallets | null>(null);
   const [pnl, setPnl] = useState<PnlView | null>(null);
+  const [mine, setMine] = useState<Mine | null>(null);
   // Arranque en caliente: lo último leído (precargado al abrir la app) se pinta al momento y se actualiza después.
   useWarmStart<Virtual>("portfolio", setVirtual);
   useWarmStart<Manual>("manual", setManual);
@@ -89,6 +92,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   useWarmStart<Wallets>("wallets", setWallets);
   useWarmStart<Wallets>("wallets?history=1", setWallets);
   useWarmStart<PnlView>("pnl", setPnl);
+  useWarmStart<Mine>("mine", setMine);
   // Ya se intentó leer cada modo (aunque fallara): deja de enseñarse el esqueleto.
   const [fetched, setFetched] = useState<Record<Mode, boolean>>({ real: false, virtual: false });
   const [period, setPeriod] = useState<PeriodKey>("1s");
@@ -115,11 +119,13 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
           setFetched((f) => ({ ...f, virtual: true }));
         }
       } else {
-        const [m, r, w, p] = await Promise.all([
+        // El mismo saldo con historial que Mi cartera: la gráfica de Inicio es la de Mi cartera.
+        const [m, r, w, p, o] = await Promise.all([
           api<Manual>("manual").catch(() => null),
           api<Mirrors>("mirror").catch(() => null),
-          api<Wallets>("wallets").catch(() => null),
+          api<Wallets>("wallets?history=1").catch(() => null),
           api<PnlView>("pnl").catch(() => null),
+          api<Mine>("mine").catch(() => null),
         ]);
         if (live) {
           // Si una lectura falla, se queda lo último que había (mejor eso que un hueco).
@@ -127,6 +133,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
           if (r) setMirrors(r);
           if (w) setWallets(w);
           if (p) setPnl(p);
+          if (o) setMine(o);
           setFetched((f) => ({ ...f, real: true }));
         }
       }
@@ -232,10 +239,14 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
             ) : (
               <>
                 <div className="mt-4">
-                  {vSeries.points.length > 2 || Math.abs(vSeries.total) > 0.005 ? (
-                    <EquityChart points={vSeries.points} initial={0} intraday pnlBase={view.base} empty="" />
+                  {/* La misma gráfica y los mismos datos que Mi cartera y Cartera virtual. */}
+                  {mode === "real" ? (
+                    (() => {
+                      const g = realBalancePoints(wallets?.history ?? [], mine?.history ?? [], fig.total, period);
+                      return <EquityChart points={g.points} initial={g.points[0]?.equity ?? fig.total} intraday={g.intraday} balanceOnly empty="La gráfica se completará cuando haya dos lecturas del saldo." />;
+                    })()
                   ) : (
-                    <p className="py-8 text-center text-sm text-slate-500">Sin operaciones en este periodo: la gráfica se dibuja con la primera.</p>
+                    <EquityChart points={virtualBalancePoints(virtual?.equity ?? [], virtual?.total.equity ?? 0, period)} initial={virtual?.total.initialCapital ?? 0} balanceOnly empty="La gráfica se completará cuando haya dos lecturas de patrimonio." />
                   )}
                 </div>
                 <PeriodPicker value={period} onChange={setPeriod} />
