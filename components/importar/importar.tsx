@@ -51,6 +51,7 @@ export function Importar({ drive, canManage }: { drive: DriveState; canManage: b
   const [bringing, setBringing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [doubtsFor, setDoubtsFor] = useState<string[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const runner = useRef<IntakeQueue | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const saving = useRef(new Set<string>());
@@ -114,12 +115,16 @@ export function Importar({ drive, canManage }: { drive: DriveState; canManage: b
         if (json.loteId) runner.current?.add([json.loteId]);
         await loadDrive();
       }
+      setSelected(new Set());
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)); }
     finally { setBringing(false); }
   }
 
   const driveRows = useMemo(() => (rows ?? []).map(r => ({ ...r, simple: fromQueue(r.loteId ? queue.get(r.loteId) : undefined) ?? SIMPLE[r.estado] })), [rows, queue]);
   const missing = driveRows.filter(r => r.simple === "falta").map(r => r.id);
+  const chosen = missing.filter(id => selected.has(id));
+  const toggle = (id: string) => setSelected(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const allChosen = missing.length > 0 && chosen.length === missing.length;
   const inApp = driveRows.filter(r => r.simple === "en_app").length;
   const toReview = [...new Set([...driveRows.filter(r => r.simple === "revisar" && r.loteId).map(r => r.loteId!),
     ...uploads.filter(u => u.loteId && fromQueue(queue.get(u.loteId)) === "revisar").map(u => u.loteId!)])];
@@ -188,27 +193,33 @@ export function Importar({ drive, canManage }: { drive: DriveState; canManage: b
                   <button type="button" aria-label="Actualizar" onClick={() => void loadDrive()} className="rounded p-1 hover:bg-slate-100"><RefreshCw className="size-3.5" /></button>
                 </span>
               </div>
+              {/* Mark the documents to bring; «Importar» brings the marked ones. */}
+              {canManage && missing.length > 0 && <div className="flex items-center gap-3 border-b border-slate-100 px-3 py-2">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" className="size-4 accent-[#0A58FF]" checked={allChosen} onChange={() => setSelected(allChosen ? new Set() : new Set(missing))} />
+                  {chosen.length ? `${chosen.length} seleccionado${chosen.length === 1 ? "" : "s"}` : "Seleccionar los que no están"}
+                </label>
+                <button type="button" disabled={bringing || !chosen.length} onClick={() => void bring(chosen)}
+                  className="ml-auto inline-flex h-8 items-center gap-2 rounded-lg bg-[#0A58FF] px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
+                  {bringing ? <Loader2 className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}Importar{chosen.length ? ` (${chosen.length})` : ""}
+                </button>
+              </div>}
               {driveError ? <p className="px-3 py-6 text-sm text-rose-700">{driveError}</p>
                 : !rows ? <p className="flex items-center gap-2 px-3 py-6 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" />Leyendo la carpeta…</p>
                 : !driveRows.length ? <p className="px-3 py-6 text-sm text-slate-500">La carpeta no tiene documentos.</p>
                 : <ul className="max-h-[520px] divide-y divide-slate-100 overflow-y-auto">
-                    {driveRows.map(r => <li key={r.id} className={cn("flex items-center gap-3 px-3 py-2.5", r.simple === "en_app" && "bg-emerald-50/30")}>
+                    {driveRows.map(r => <li key={r.id} className={cn("flex items-center gap-3 px-3 py-2.5", r.simple === "en_app" && "bg-emerald-50/30", selected.has(r.id) && "bg-[#EDF3FF]/60")}>
+                      {canManage && r.simple === "falta"
+                        ? <input type="checkbox" aria-label={`Seleccionar ${r.nombre}`} className="size-4 shrink-0 accent-[#0A58FF]" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
+                        : canManage && missing.length > 0 ? <span className="size-4 shrink-0" /> : null}
                       <FileText className="size-4 shrink-0 text-slate-400" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] text-slate-800">{r.nombre}</span>
                         {(day(r.modificado) || (r.simple === "fallo" && r.detalle)) && <span className="block truncate text-[11px] text-slate-500">{r.simple === "fallo" && r.detalle ? r.detalle : day(r.modificado)}</span>}
                       </span>
-                      {r.simple === "falta" && canManage
-                        ? <button type="button" disabled={bringing} onClick={() => void bring([r.id])} className="shrink-0 rounded-lg border border-[#0A58FF]/30 px-2.5 py-1 text-xs font-medium text-[#0A58FF] hover:bg-[#EDF3FF] disabled:opacity-50">Pasar a la app</button>
-                        : <Chip s={r.simple} />}
+                      <Chip s={r.simple} />
                     </li>)}
                   </ul>}
-              {canManage && missing.length > 0 && <div className="flex justify-end border-t border-slate-100 px-3 py-2.5">
-                <button type="button" disabled={bringing} onClick={() => void bring(missing)}
-                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#0A58FF] px-3.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-                  {bringing ? <Loader2 className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}Pasar los {missing.length} que faltan
-                </button>
-              </div>}
             </div>}
       </section>
     </div>
