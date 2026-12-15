@@ -18,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { listAccessibleKnowledgeSpaces } from "@/lib/services/knowledge-space.service";
 import { recordResourceAccess } from "@/lib/services/resource-access.service";
 import { getActiveWorkspaceContext } from "@/lib/services/workspace.service";
+import { assistantBlock, chargeMessage } from "@/lib/crs/wallet";
 import { resolveRetrievalQuery } from "@/lib/ai/assistant/resolve-retrieval-query";
 import { getOpenAIClient, getOpenAIModel } from "@/lib/ai/openai";
 import { applyAiSettings, recordAiUsage } from "@/lib/ai/usage";
@@ -83,6 +84,10 @@ export async function POST(request: Request) {
   const { activeWorkspace } = await getActiveWorkspaceContext(userId);
   // Changing the data (from the chat) is for the owner of the business; the others only ask.
   const canChange = activeWorkspace.role === "owner";
+
+  // Moneda CRS: the assistant runs on the business's monthly subscription; each answered message costs CRS.
+  const blocked = await assistantBlock(activeWorkspace.id);
+  if (blocked) return NextResponse.json({ error: blocked, code: "crs" }, { status: 402 });
 
   let conversation;
 
@@ -397,6 +402,9 @@ const savedAssistantMessage =
       updated_by_user_id: userId,
     },
   });
+
+  await chargeMessage(activeWorkspace.id, userId, buildConversationTitle(message)).catch((error: unknown) =>
+    console.error("[crs] no se pudo cobrar el mensaje", error instanceof Error ? error.message : error));
 
   return NextResponse.json({
     conversationId: conversation.id,

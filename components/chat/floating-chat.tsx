@@ -335,6 +335,13 @@ useEffect(() => {
         const errorBody =
           await response.text();
 
+        // Moneda CRS: no subscription or no balance — the reason is for the person, as it comes.
+        if (response.status === 402) {
+          let reason = "";
+          try { reason = String(JSON.parse(errorBody).error ?? ""); } catch {}
+          throw Object.assign(new Error(reason || "Sin saldo de CRS."), { forPerson: true });
+        }
+
         throw new Error(
           errorBody ||
             "Error enviando el mensaje.",
@@ -416,7 +423,9 @@ useEffect(() => {
       console.error(error);
 
       setErrorMessage(
-        "No he podido responder en este momento. Inténtalo de nuevo.",
+        error instanceof Error && (error as Error & { forPerson?: boolean }).forPerson
+          ? error.message
+          : "No he podido responder en este momento. Inténtalo de nuevo.",
       );
     } finally {
       setIsSending(false);
