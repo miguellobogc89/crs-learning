@@ -65,10 +65,10 @@ async function record(workspaceId: string, userId: string, importId: string | nu
 }
 
 /** How many documents of the folder have not been brought yet (no download). */
-export async function pendingCount(workspaceId: string, origin: string, fetcher: Fetcher = fetch) {
-  const folder = readSettings((await findConnection(workspaceId))?.settings_json).folder;
+export async function pendingCount(workspaceId: string, userId: string, origin: string, fetcher: Fetcher = fetch) {
+  const folder = readSettings((await findConnection(workspaceId, userId))?.settings_json).folder;
   if (!folder) return null;
-  const token = await accessToken(workspaceId, origin, fetcher);
+  const token = await accessToken(workspaceId, userId, origin, fetcher);
   const [{ files, capped }, seen] = await Promise.all([listImportableFiles(token, folder.id, fetcher), seenFiles(workspaceId)]);
   return { pendientes: pendingFiles(files, seen).length, listaIncompleta: capped };
 }
@@ -77,13 +77,13 @@ export async function pendingCount(workspaceId: string, origin: string, fetcher:
 export async function syncDrive(input: { workspaceId: string; userId: string; origin: string; limit: number; only?: string[]; fetcher?: Fetcher }): Promise<SyncSummary> {
   const { workspaceId, userId, origin, limit } = input;
   const fetcher = input.fetcher ?? fetch;
-  const folder = readSettings((await findConnection(workspaceId))?.settings_json).folder;
+  const folder = readSettings((await findConnection(workspaceId, userId))?.settings_json).folder;
   if (!folder) throw new ConnectionError("Elige primero una carpeta de Drive");
   const library = await ensureWorkspaceLibrary(workspaceId, userId);
   if (!library) throw new ConnectionError("Crea primero una biblioteca propia en Conocimiento: las importaciones se guardan allí");
-  if (!(await acquireSyncLease(workspaceId))) throw new ConnectionError("Ya hay una sincronización en marcha; espera a que termine");
+  if (!(await acquireSyncLease(workspaceId, userId))) throw new ConnectionError("Ya hay una sincronización en marcha; espera a que termine");
   try {
-    const token = await accessToken(workspaceId, origin, fetcher);
+    const token = await accessToken(workspaceId, userId, origin, fetcher);
     const [{ files, capped }, seen, known] = await Promise.all([listImportableFiles(token, folder.id, fetcher), seenFiles(workspaceId), knownHashes(workspaceId)]);
     const chosen = input.only ? new Set(input.only) : null;
     const pending = pendingFiles(files, seen).filter(f => !chosen || chosen.has(f.id));
@@ -118,9 +118,9 @@ export async function syncDrive(input: { workspaceId: string; userId: string; or
       duplicados: looked.filter(r => r.outcome === "duplicado").length,
       omitidos: looked.filter(r => r.outcome === "omitido").map(r => ({ nombre: r.file.name, motivo: r.detail ?? "" })),
       pendientes: pending.length - index, listaIncompleta: capped };
-    await saveSettings(workspaceId, { lastSync: { at: new Date().toISOString(), loteId, importados: summary.importados, duplicados: summary.duplicados, omitidos: summary.omitidos.length } });
+    await saveSettings(workspaceId, userId, { lastSync: { at: new Date().toISOString(), loteId, importados: summary.importados, duplicados: summary.duplicados, omitidos: summary.omitidos.length } });
     return summary;
   } finally {
-    await releaseSyncLease(workspaceId);
+    await releaseSyncLease(workspaceId, userId);
   }
 }

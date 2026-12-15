@@ -14,11 +14,11 @@ function failure(error: unknown) {
 export async function GET(request: Request) {
   const ctx = await connectorContext();
   if (!ctx) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  const connection = await findConnection(ctx.workspaceId);
+  const connection = await findConnection(ctx.workspaceId, ctx.userId);
   const folder = readSettings(connection?.settings_json).folder;
   if (!folder) return NextResponse.json({ folder: null });
   try {
-    const token = await accessToken(ctx.workspaceId, new URL(request.url).origin);
+    const token = await accessToken(ctx.workspaceId, ctx.userId, new URL(request.url).origin);
     return NextResponse.json({ folder, documents: await countDocuments(token, folder.id) });
   } catch (error) { return failure(error); }
 }
@@ -31,11 +31,11 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => null) as { id?: unknown } | null;
   if (typeof body?.id !== "string") return NextResponse.json({ error: "Falta la carpeta" }, { status: 400 });
   try {
-    const token = await accessToken(ctx.workspaceId, new URL(request.url).origin);
+    const token = await accessToken(ctx.workspaceId, ctx.userId, new URL(request.url).origin);
     const found = await getFolder(token, body.id);
     const documents = await countDocuments(token, found.id);
     const folder = { id: found.id, name: found.name, selectedAt: new Date().toISOString(), selectedBy: ctx.userId };
-    await saveSettings(ctx.workspaceId, { folder });
+    await saveSettings(ctx.workspaceId, ctx.userId, { folder });
     return NextResponse.json({ folder, documents });
   } catch (error) { return failure(error); }
 }

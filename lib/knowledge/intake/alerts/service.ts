@@ -50,7 +50,7 @@ export async function currentAlerts(workspaceId: string): Promise<Alert[]> {
   const [batches, overview, drive] = await Promise.all([
     batchSummaries(workspaceId),
     templateOverview(workspaceId),
-    prisma.workspace_connections.findFirst({ where: { workspace_id: workspaceId, provider: "google_drive" }, select: { id: true } }).catch(() => null),
+    prisma.workspace_connections.findFirst({ where: { workspace_id: workspaceId, provider: { startsWith: "google_drive" } }, select: { id: true } }).catch(() => null),
   ]);
   return computeAlerts({ batches, groups: overview.grupos, hasDrive: !!drive });
 }

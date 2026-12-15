@@ -18,7 +18,7 @@ function failure(error: unknown) {
 export async function GET(request: Request) {
   const ctx = await connectorContext();
   if (!ctx) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  try { return NextResponse.json(await pendingCount(ctx.workspaceId, new URL(request.url).origin)); }
+  try { return NextResponse.json(await pendingCount(ctx.workspaceId, ctx.userId, new URL(request.url).origin)); }
   catch (error) { return failure(error); }
 }
 

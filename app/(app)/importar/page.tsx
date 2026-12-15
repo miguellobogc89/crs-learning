@@ -12,7 +12,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const ctx = await connectorContext();
   if (!ctx) redirect("/");
   const params = await searchParams;
-  const view = await connectionView(ctx.workspaceId);
+  const view = await connectionView(ctx.workspaceId, ctx.userId);
   const connected = view.status === "active";
   const problem = params.drive === "error" ? params.message?.slice(0, 300) ?? "No se pudo conectar Google Drive" : view.status === "error" ? view.lastError ?? "La conexión con Google Drive ha fallado: vuelve a conectarla." : null;
   return <AppPageLayout header={<AppPageHeader section={APP_SECTIONS.importar} title="Importar" />} contentClassName="overflow-y-auto pb-6">

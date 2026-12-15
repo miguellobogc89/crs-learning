@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!ctx) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const url = new URL(request.url);
   try {
-    const token = await accessToken(ctx.workspaceId, url.origin);
+    const token = await accessToken(ctx.workspaceId, ctx.userId, url.origin);
     return NextResponse.json(await listFolders(token, url.searchParams.get("parent") ?? "root", url.searchParams.get("q") ?? undefined));
   } catch (error) {
     if (error instanceof ConnectionError) return NextResponse.json({ error: error.message, reconnect: true }, { status: 409 });

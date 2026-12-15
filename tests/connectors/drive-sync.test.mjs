@@ -53,7 +53,7 @@ function harness({driveFiles,content,knownHashes=[],seen=[],lease=true,legacy=[]
  const connection={PROVIDER:'google_drive',ConnectionError,
   findConnection:async()=>({settings_json:{folder:{id:'FOLDER1',name:'Facturas'}}}),
   accessToken:async()=>'tok',acquireSyncLease:async()=>{state.leases++;return lease;},releaseSyncLease:async()=>{state.released++;},
-  saveSettings:async(_w,s)=>{state.settings=s;}};
+  saveSettings:async(_w,_u,s)=>{state.settings=s;}};
  const createBatch={contentHash:sha,createIntakeBatch:async input=>{state.batches.push(input);return{id:'BATCH',files:input.documents.map((d,i)=>({id:'IF'+i,hash:sha(d.content),fileName:d.fileName}))};}};
  const fetcher=async url=>{
   if(url.includes('alt=media')){const id=decodeURIComponent(url.split('/files/')[1].split('?')[0]);const c=content[id];

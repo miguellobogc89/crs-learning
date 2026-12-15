@@ -11,10 +11,10 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const ctx = await connectorContext();
   if (!ctx) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  const folder = readSettings((await findConnection(ctx.workspaceId))?.settings_json).folder;
+  const folder = readSettings((await findConnection(ctx.workspaceId, ctx.userId))?.settings_json).folder;
   if (!folder) return NextResponse.json({ error: "Elige primero una carpeta de Drive" }, { status: 409 });
   try {
-    const token = await accessToken(ctx.workspaceId, new URL(request.url).origin);
+    const token = await accessToken(ctx.workspaceId, ctx.userId, new URL(request.url).origin);
     const [{ files, capped }, synced] = await Promise.all([
       listImportableFiles(token, folder.id),
       prisma.connector_synced_files.findMany({ where: { workspace_id: ctx.workspaceId, provider: PROVIDER },
