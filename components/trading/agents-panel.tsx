@@ -6,10 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, ChevronDown, Copy, LayoutGrid, List, Loader2, MoreHorizontal, Plus, Search, SlidersHorizontal, X, Trash2, Wallet } from "lucide-react";
 import type { getAgents } from "@/lib/trading/agents/service";
 import type { getPortfolio } from "@/lib/trading/agents/copy";
-import { api, errorText, eur, eur0, field, flat, ghost, int, pct, primary, tone } from "./format";
+import { api, errorText, eur, eur0, field, ghost, int, pct, primary, tone } from "./format";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityCurve, withLivePoint } from "./equity-chart";
-import { AgentAvatar, cap, card, ErrorNote, Modal, ReturnPill, Rich, Segmented } from "./ui";
+import { AgentAvatar, cap, ErrorNote, Modal, ReturnPill, Rich, Segmented } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { DataTable, Money, useIsMobile } from "./table";
 import { MirrorModal } from "./mirror-modal";
@@ -213,9 +213,9 @@ export function AgentsPanel() {
       />
 
       {list.length === 0 ? (
-        <div className={`${card} px-6 py-10 text-center text-sm text-slate-500`}>Ningún agente coincide con la búsqueda.</div>
+        <div className="px-6 py-10 text-center text-sm text-slate-500">Ningún agente coincide con la búsqueda.</div>
       ) : layout === "cards" ? (
-        <div className="grid min-h-0 flex-1 content-start gap-3 max-md:overflow-visible md:grid-cols-2 md:gap-5 md:overflow-y-auto xl:grid-cols-3">
+        <div className="grid min-h-0 flex-1 content-start max-md:overflow-visible md:overflow-y-auto xl:grid-cols-2 xl:gap-x-10">
           {list.map((a) => (
             <AgentCard
               key={a.key}
@@ -228,7 +228,6 @@ export function AgentsPanel() {
               busy={busy === a.key}
               // En el móvil, directo a la ficha (el panel lateral es para el ordenador).
               onDetail={() => (isMobile ? openDetail(a.key) : setPeekKey(a.key))}
-              onFicha={() => openDetail(a.key)}
               onMirror={() => setMirrorFor(a)}
             />
           ))}
@@ -452,7 +451,6 @@ function AgentCard({
   canCopy,
   busy,
   onDetail,
-  onFicha,
   onMirror,
 }: {
   a: Agent;
@@ -460,13 +458,12 @@ function AgentCard({
   canCopy: boolean;
   busy: boolean;
   onDetail: () => void;
-  onFicha: () => void;
   onMirror: () => void;
 }) {
   const open = a.positions.filter((p) => p.status === "abierta").length;
   const pending = a.positions.filter((p) => p.status === "pendiente").length;
-  const note = a.kamikaze?.note ?? null;
   const chartPoints = withLivePoint(a.equity, a.summary.equity);
+  // Fila sin tarjeta: quién es, su rentabilidad (mini gráfica en %) y, a la derecha, cuánto vale y copiar.
   return (
     <article
       ref={cardRef}
@@ -474,99 +471,51 @@ function AgentCard({
       tabIndex={0}
       onClick={onDetail}
       onKeyDown={(e) => e.key === "Enter" && onDetail()}
-      className={`${card} ${flat} group flex cursor-pointer flex-col transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+      className="group flex cursor-pointer items-center gap-3 border-b border-slate-100 px-1 py-3.5 transition-colors hover:bg-slate-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-4 sm:px-2"
     >
-      <div className="flex items-start justify-between gap-2 px-5 pt-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <AgentAvatar color={a.color} size="lg" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-semibold text-slate-900 group-hover:underline">{a.name}</span>
-              <SpecPills spec={a.spec} />
-            </div>
-            <p className="mt-1 line-clamp-2 text-xs leading-snug text-slate-500">{a.tagline}</p>
-          </div>
+      <AgentAvatar color={a.color} size="lg" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[15px] font-semibold text-slate-900 group-hover:underline">{a.name}</span>
+          <SpecPills spec={a.spec} />
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
         </div>
-        {busy && <Loader2 className="m-1 h-4 w-4 shrink-0 animate-spin text-slate-400" />}
-      </div>
-      <div className="mt-4 flex min-w-0 items-center gap-3 px-5 pb-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-2xl font-bold tracking-tight tabular-nums text-slate-900">{eur0(a.summary.equity)}</span>
-            <ReturnPill value={a.summary.returnPct} />
-            <ChipMode a={a} />
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
+        <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-slate-500" title={a.tagline}>{a.tagline}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+          <span>
             {open} abiertas{pending ? ` · ${pending} pendientes` : ""} · {a.summary.stats.closed} cerradas
-            {a.summary.stats.closed ? ` · acierto ${Math.round(a.summary.stats.winRate * 100)} %` : ""}
-          </div>
+            {a.summary.stats.closed ? ` · acierto ${Math.round(a.summary.stats.winRate * 100)} %` : ""} · {runningFor(a.startedAt)}
+          </span>
+          <ChipMode a={a} />
+          {a.mirror && <CopyBadges a={a} />}
         </div>
-        {chartPoints.length >= 2 && (
-          <div className="w-24 shrink-0 sm:w-28">
-            <EquityCurve points={chartPoints} initial={a.summary.initialCapital} height={54} />
-          </div>
-        )}
       </div>
-      {(note || a.mirror) && (
-        <div className="mx-5 mb-3 space-y-2">
-          {note && <NoteToggle text={note} />}
-          <CopyBadges a={a} />
+      {chartPoints.length >= 2 && (
+        <div className="hidden w-24 shrink-0 sm:block lg:w-28">
+          <EquityCurve points={chartPoints} initial={a.summary.initialCapital} height={44} />
         </div>
       )}
-      <footer className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
-        <span className="flex min-w-0 items-center gap-2">
-          <Creator mine={a.mine} />
-          <span className="text-[11px] text-slate-400">· {runningFor(a.startedAt)}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onFicha();
-            }}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-          >
-            Ver
-          </button>
-          <button
-            type="button"
-            disabled={!canCopy}
-            title={canCopy ? `Copiar a ${a.name} con dinero real` : "Solo el propietario o un administrador"}
-            onClick={(e) => {
-              e.stopPropagation();
-              onMirror();
-            }}
-            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            <Wallet className="h-3.5 w-3.5" /> {a.mirror ? "Tu copia" : "Copiar"}
-          </button>
-        </span>
-      </footer>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <ReturnPill value={a.summary.returnPct} />
+        <span className="text-xs tabular-nums text-slate-500">{eur0(a.summary.equity)}</span>
+      </div>
+      <button
+        type="button"
+        disabled={!canCopy}
+        title={canCopy ? `Copiar a ${a.name} con dinero real` : "Solo el propietario o un administrador"}
+        aria-label={a.mirror ? `Tu copia de ${a.name}` : `Copiar a ${a.name}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onMirror();
+        }}
+        className="hidden shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 md:inline-flex"
+      >
+        <Wallet className="h-3.5 w-3.5" /> {a.mirror ? "Tu copia" : "Copiar"}
+      </button>
     </article>
   );
 }
 
-/** Lo que está haciendo el agente: una línea en gris; el chevron la despliega (y la recoge) con animación. */
-function NoteToggle({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={(e) => {
-        e.stopPropagation();
-        setOpen(!open);
-      }}
-      className="flex w-full items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-100"
-    >
-      <span className="grid min-w-0 flex-1 transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
-        <span className={`min-h-[1.25rem] overflow-hidden leading-5 ${open ? "" : "line-clamp-1"}`}>{text}</span>
-      </span>
-      <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
-    </button>
-  );
-}
 
 /** Crear agente: el formulario ya está; guardar llegará con los agentes de usuarios. */
 function CreateAgentModal({ onClose }: { onClose: () => void }) {

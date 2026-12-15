@@ -1,22 +1,21 @@
 "use client";
-// Página de un agente: su gráfica arriba, sus datos y, en pestañas, lo que tiene abierto, su historial,
-// y cómo opera (su ficha). Sin la pestaña de decisiones desde el 11/12/2026. Para cualquier público: todo explicado sin jerga.
+// Página de un agente (sin tarjetas): su gráfica de rentabilidad, sus datos y, en pestañas, Abiertas · Cerradas ·
+// Historial (todo junto). Cómo opera, en el botón ⓘ junto al nombre (ventana). Sin la pestaña de decisiones desde el 11/12/2026. Para cualquier público: todo explicado sin jerga.
 import { OperationList, opsFromPositions, sortOps } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Info, Wallet } from "lucide-react";
-import { api, dayFmt, errorText, eur, eur0, flat, int, pct, primary, tone } from "./format";
+import { api, dayFmt, errorText, eur, eur0, int, pct, primary, tone } from "./format";
 import { refreshTrading, useTradingRefresh, useWarmStart } from "./navigation";
 import { EquityChart, withLivePoint } from "./equity-chart";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SpecPills, SpecSheet } from "./agent-spec";
 import { AgentPageSkeleton } from "./skeletons";
-import { AgentAvatar, card, ErrorNote, Pill, ReturnPill, Rich } from "./ui";
+import { AgentAvatar, ErrorNote, Modal, Pill, ReturnPill, Rich } from "./ui";
 import { AssetIcon } from "./asset-icon";
 import { MirrorModal } from "./mirror-modal";
 import { agentMenu, ChipMode, CopyBadges, CopyModal, Creator, DotsMenu, runningFor, when, type Agent, type Data } from "./agents-panel";
 
-type Tab = "abiertas" | "historial" | "ficha";
+type Tab = "abiertas" | "cerradas" | "historial";
 
 /** Mayor caída desde un máximo, en % (sobre la curva de patrimonio). */
 function maxDrawdown(points: { equity: number }[]) {
@@ -101,6 +100,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
   const [copying, setCopying] = useState(false);
   const [mirroring, setMirroring] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -125,7 +125,6 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
   const open = a.positions.filter((p) => p.status === "abierta").length;
   const pending = a.positions.filter((p) => p.status === "pendiente").length;
   const dd = maxDrawdown(points);
-  const hasInsights = !!(a.chip || a.lastRun?.marketView || a.kamikaze?.note || a.lastRun?.status === "error");
 
   const meet = async () => {
     setBusy(true);
@@ -149,10 +148,11 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
   };
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: "ficha", label: "Cómo opera" },
     { key: "abiertas", label: "Abiertas", count: a.positions.length },
-    { key: "historial", label: "Historial", count: a.closed.length },
+    { key: "cerradas", label: "Cerradas", count: a.closed.length },
+    { key: "historial", label: "Historial", count: a.positions.length + a.closed.length },
   ];
+  const lev = a.spec?.leverage ?? null;
 
   return (
     // En ordenador, sin scroll exterior (paneles con scroll dentro). En móvil y tablet, todo seguido.
@@ -160,7 +160,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
       {/* Izquierda: gráfico adaptable y KPIs compactos */}
       <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
         {error && <ErrorNote>{error}</ErrorNote>}
-        <section className={`${card} ${flat} flex flex-col px-4 py-4 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-hidden`}>
+        <section className="flex flex-col pt-1 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
           <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-4">
               {/* En el móvil, el nombre y el icono ya están en la barra de arriba. */}
@@ -169,62 +169,15 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="hidden text-xl font-bold tracking-tight text-slate-900 md:block">{a.name}</h2>
                   <SpecPills spec={a.spec} />
-                  {hasInsights && (
-                    <TooltipProvider delayDuration={150}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            aria-label={`Ver información y análisis de ${a.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                          >
-                            <Info className="h-4 w-4" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="bottom"
-                          align="start"
-                          sideOffset={8}
-                          collisionPadding={12}
-                          className="!block w-[min(30rem,calc(100vw-2rem))] !max-w-none rounded-2xl border border-slate-200 bg-white p-4 text-sm font-normal leading-relaxed text-slate-700 shadow-xl [&>svg]:!fill-white [&>svg]:!bg-white"
-                        >
-                          <div className="max-h-[min(58dvh,28rem)] overflow-y-auto pr-1">
-                            {a.chip && (
-                              <div>
-                                <h3 className="mb-2 font-semibold text-slate-900">Su detector</h3>
-                                <p className="mb-2 text-xs text-slate-500">Ataca solo si se cumplen las tres condiciones.</p>
-                                <ul className="space-y-1.5">
-                                  {a.chip.checks.map((c) => (
-                                    <li key={c.text} className="flex items-start gap-2">
-                                      <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${c.ok ? "bg-emerald-500" : "bg-slate-300"}`}>
-                                        {c.ok ? "✓" : "✗"}
-                                      </span>
-                                      <span className={c.ok ? "text-slate-800" : "text-slate-500"}>{c.text}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                                <p className="mt-2 text-xs text-slate-500">
-                                  En ataque compra las crypto que superan su máximo de 20 días (hasta 3) y las vende si pierden su mínimo de 10. En defensa, todo en efectivo.
-                                  Decide una vez al día con el cierre de ayer.
-                                </p>
-                              </div>
-                            )}
-                            {(a.lastRun?.marketView || a.kamikaze?.note) && (
-                              <div className={a.chip ? "mt-4 border-t border-slate-100 pt-4" : ""}>
-                                <h3 className="mb-2 font-semibold text-slate-900">Cómo ve el mercado</h3>
-                                <Rich text={a.lastRun?.marketView ?? a.kamikaze?.note ?? ""} />
-                              </div>
-                            )}
-                            {a.lastRun?.status === "error" && (
-                              <div className="mt-4 border-t border-red-100 pt-3 text-sm text-red-700">
-                                Última reunión: {a.lastRun.error}
-                              </div>
-                            )}
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setInfo(true)}
+                    aria-label={`Cómo opera ${a.name}`}
+                    title="Cómo opera"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
                 </div>
                 <p className="mt-1 max-w-xl text-sm text-slate-600">{a.tagline}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -282,7 +235,7 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
           </div>
         </section>
 
-        <section className={`${card} ${flat} shrink-0 overflow-hidden`}>
+        <section className="shrink-0 overflow-hidden border-y border-slate-100">
           <dl className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-3">
             {[
               ["Efectivo", eur0(s.cash), "sin invertir"],
@@ -304,8 +257,8 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
       </div>
 
       {/* Derecha: actividad a toda altura, con scroll solo dentro de las pestañas */}
-      <section className={`${card} ${flat} flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden`}>
-          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-3 [scrollbar-width:none]" role="tablist">
+      <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden xl:border-l xl:border-slate-100 xl:pl-6">
+          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-100 [scrollbar-width:none]" role="tablist">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -323,24 +276,52 @@ export function AgentPage({ agentKey }: { agentKey: string }) {
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {tab === "abiertas" && (
             <OperationList
-              className="px-4"
-              ops={sortOps(opsFromPositions(a.positions as PositionView[], a.name, 0, a.spec?.leverage ?? null))}
+              ops={sortOps(opsFromPositions(a.positions as PositionView[], a.name, 0, lev))}
               empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Ahora mismo no tiene nada: todo en efectivo.</p>}
             />
           )}
-
-          {tab === "historial" && (
+          {tab === "cerradas" && (
             <OperationList
-              className="px-4"
-              ops={sortOps(opsFromPositions(a.closed as PositionView[], a.name, 0, a.spec?.leverage ?? null))}
+              ops={sortOps(opsFromPositions(a.closed as PositionView[], a.name, 0, lev))}
               empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha cerrado ninguna operación.</p>}
             />
           )}
-
-          {tab === "ficha" && <SpecSheet spec={a.spec} />}
+          {/* Historial: todo junto, abiertas y cerradas, de la más reciente a la más antigua. */}
+          {tab === "historial" && (
+            <OperationList
+              ops={sortOps(opsFromPositions([...a.positions, ...a.closed] as PositionView[], a.name, 0, lev))}
+              empty={<p className="px-5 py-8 text-center text-sm text-slate-500">Todavía no ha operado.</p>}
+            />
+          )}
         </div>
       </section>
 
+      <Modal open={info} onClose={() => setInfo(false)} title={`Cómo opera ${a.name}`} subtitle={a.tagline} width="max-w-2xl">
+        <div className="-mx-4 -my-4">
+          <SpecSheet spec={a.spec} />
+        </div>
+        {a.chip && (
+          <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+            <h3 className="mb-2 font-semibold text-slate-900">Su detector</h3>
+            <p className="mb-2 text-xs text-slate-500">Ataca solo si se cumplen las tres condiciones.</p>
+            <ul className="space-y-1.5">
+              {a.chip.checks.map((c) => (
+                <li key={c.text} className="flex items-start gap-2">
+                  <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${c.ok ? "bg-emerald-500" : "bg-slate-300"}`}>{c.ok ? "✓" : "✗"}</span>
+                  <span className={c.ok ? "text-slate-800" : "text-slate-500"}>{c.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(a.lastRun?.marketView || a.kamikaze?.note) && (
+          <div className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-700">
+            <h3 className="mb-2 font-semibold text-slate-900">Cómo ve el mercado ahora</h3>
+            <Rich text={a.lastRun?.marketView ?? a.kamikaze?.note ?? ""} />
+          </div>
+        )}
+        {a.lastRun?.status === "error" && <div className="mt-4 border-t border-red-100 pt-3 text-sm text-red-700">Última reunión: {a.lastRun.error}</div>}
+      </Modal>
       {copying && <CopyModal agent={a as Agent} onClose={() => setCopying(false)} />}
       {mirroring && <MirrorModal agent={a.key} name={a.name} venues={a.venues} onClose={() => setMirroring(false)} />}
     </div>
