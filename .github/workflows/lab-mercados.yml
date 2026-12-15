@@ -1,0 +1,25 @@
+# Todos los mercados (15/12/2026): velas diarias de ~60 productos de Yahoo y las reglas que funcionan en cripto
+# aplicadas a cada uno (scripts/trading/mercados/mercados.py). Resultado en la rama «lab-mercados».
+name: lab-mercados
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas numpy yfinance
+      - run: python scripts/trading/mercados/mercados.py out.json 2>&1 | tee run.log
+      - name: Subir a la rama lab-mercados
+        if: always()
+        run: |
+          mkdir -p pub && (mv out.json pub/ 2>/dev/null || true) && mv run.log pub/ && cd pub
+          git init -q && git checkout -q -b lab-mercados
+          git config user.name "lab-miner" && git config user.email "lab-miner@users.noreply.github.com"
+          git add . && git commit -qm "Todos los mercados"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lab-mercados
