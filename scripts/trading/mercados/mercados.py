@@ -88,6 +88,11 @@ for nm, rr in [
     ("rota a lo «fuerte» sin cripto · solo días laterales de cripto", cart(FUERTE, nocrypto, lat)),
     ("rota a tendencia 28 d sin cripto · solo días laterales de cripto", cart(TS, nocrypto, lat)),
     ("comprar y aguantar todo a partes iguales", cart(sig["comprar y aguantar"], TICK)),
+    ("aguantar todo menos cripto a partes iguales", cart(sig["comprar y aguantar"], nocrypto)),
+    ("aguantar todo menos cripto · solo días laterales de cripto", cart(sig["comprar y aguantar"], nocrypto, lat)),
+    ("aguantar S&P 500 y Nasdaq · solo días laterales de cripto", cart(sig["comprar y aguantar"], ["SPY", "QQQ"], lat)),
+    ("aguantar S&P 500 y Nasdaq · siempre", cart(sig["comprar y aguantar"], ["SPY", "QQQ"])),
+    ("aguantar S&P 500 y Nasdaq · días que cripto NO está lateral", cart(sig["comprar y aguantar"], ["SPY", "QQQ"], ~lat & est.reindex(C.index).notna())),
 ]:
     r2 = rr["2015":]
     yr = ((1 + r2).groupby(r2.index.year).prod() - 1).round(3) * 100
