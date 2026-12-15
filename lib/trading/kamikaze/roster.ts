@@ -81,6 +81,9 @@ export type KamikazeDef = {
   /** ENJAMBRE: añadir a la que funciona. Al ganar armR veces lo que arriesgaba, abre otro corto igual en la misma
    * moneda y pone el stop de los dos en la entrada del primero (una vez por operación). */
   pyramid?: { armR: number };
+  /** GESTOR de las posiciones abiertas (lib/trading/gestor): con «G v1» cierra los cortos al apagarse el semáforo y
+   * aumenta una vez el que ya gana la mitad de lo arriesgado con el semáforo en «flojo». */
+  gestor?: "G v1";
   /** ENJAMBRE: stop (y su distancia al bajar detrás del precio) tantas veces más lejos, con el tamaño dividido por lo
    * mismo: se arriesgan los mismos euros, pero cada cierre con deslizamiento cuesta menos (lab: regla «costes»). */
   stopMul?: number;
@@ -395,7 +398,9 @@ ALL_KAMIKAZES.push(
     leverage: 3,
     stopMul: 2,
     marketGate: "semaforo",
-    settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
+    // 15/12/2026: el GESTOR manda (estudio en scripts/trading/abiertas: 913 operaciones, 2021-2024 → 2025-2026).
+    gestor: "G v1",
+    settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
     tagline: "Como ENJAMBRE, pero con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. Solo apuesta a la baja cuando el mercado entero está flojo (por debajo de su media de 20 días) y no viene de pegar un tirón al alza. En evaluación, solo virtual.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el

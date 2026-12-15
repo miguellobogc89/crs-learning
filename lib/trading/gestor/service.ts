@@ -35,13 +35,20 @@ export type AdviceRow = {
 
 const num = (v: number, d = 1) => v.toFixed(d).replace(".", ",");
 
+/** Apunta una decisión que ya ha ejecutado el agente (el GESTOR manda en él): misma tabla, una vez por posición. */
+export async function recordAdvice(r: { positionId: string; agent: string; symbol: string; advice: Advice; reason: string; price: number; inputs: AdviceRow["inputs"] }) {
+  await prisma.$executeRaw`INSERT INTO trading_position_advice (position_id, agent, symbol, rule, advice, reason, price, inputs)
+    VALUES (${r.positionId}::uuid, ${r.agent}, ${r.symbol}, ${GESTOR_RULE}, ${r.advice}, ${r.reason}, ${r.price}, ${JSON.stringify(r.inputs)}::jsonb)
+    ON CONFLICT (position_id, advice) DO NOTHING`;
+}
+
 export async function gestorTick(market: Ticker[]): Promise<number> {
   await evaluateClosed();
   const agents = watchedAgents().map((k) => k.key);
   if (!agents.length) return 0;
   const open = await prisma.trading_positions.findMany({
     where: { workspace_id: AGENTS_WORKSPACE, status: "abierta", direction: "short", entry_price: { not: null }, account: { agent: { in: agents } } },
-    select: { id: true, symbol: true, entry_price: true, quantity: true, stop: true, initial_stop: true, created_at: true, account: { select: { agent: true } } },
+    select: { id: true, symbol: true, entry_price: true, quantity: true, stop: true, initial_stop: true, created_at: true, signal_key: true, account: { select: { agent: true } } },
   });
   if (!open.length) return 0;
   const sig = await semaforoToday(market);
@@ -54,6 +61,8 @@ export async function gestorTick(market: Ticker[]): Promise<number> {
     const t = market.find((x) => x.base === base);
     const entry = p.entry_price;
     if (!t || !entry) continue;
+    // Los cortos añadidos son parte del primero: no se vuelven a aumentar.
+    if (p.signal_key?.endsWith(":anadido")) continue;
     const mine = taken.filter((x) => x.position_id === p.id).map((x) => x.advice);
     if (mine.includes("cerrar")) continue;
     // Para aumentar cuenta el cierre de la última hora completa (como en el estudio), no un pico entre medias.

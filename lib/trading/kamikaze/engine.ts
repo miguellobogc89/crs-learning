@@ -28,7 +28,8 @@ import { AVALANCHA, crashIdea } from "./avalancha";
 import { REBOTE, bounceShortIdea } from "./rebote";
 import { krakenCopyTurn } from "../kraken-copy";
 import { semaforoToday } from "../semaforo";
-import { gestorTick } from "../gestor/service";
+import { gestorTick, recordAdvice } from "../gestor/service";
+import { ADD_AT_R, gainR } from "../gestor/logic";
 
 const WS = AGENTS_WORKSPACE;
 const DAY = 86_400_000;
@@ -408,10 +409,82 @@ async function tramosTurn(def: KamikazeDef, accountId: string, market: Ticker[],
   await note(bought.length ? `Tramo de subida: compra ${bought.join(", ")}` : `Tramo de subida: mantiene ${held.size} monedas grandes`);
 }
 
+/**
+ * GESTOR «G v1» sobre un corto abierto (lib/trading/gestor/logic.ts). Devuelve true si lo ha cerrado.
+ *  - Semáforo apagado (no deja abrir cortos): cierra a mercado.
+ *  - Semáforo en «flojo» y la última hora completa cierra ganando la mitad de lo arriesgado: otro corto igual en la
+ *    misma moneda, una sola vez, con el mismo stop (que sigue bajando detrás del precio, como el primero).
+ */
+async function gestorTurn(
+  def: KamikazeDef,
+  pos: { id: string; symbol: string; entryPrice: number | null; initialStop: number; quantity: number; stop: number },
+  key: string,
+  createdAt: Date,
+  price: number,
+  stopNow: number,
+  pair: string,
+  sig: { state: string; allow_shorts: boolean },
+  actions: string[],
+): Promise<boolean> {
+  const entry = pos.entryPrice;
+  if (!entry) return false;
+  const r = gainR(entry, pos.initialStop, price);
+  const inputs = { gainPct: (1 - price / entry) * 100, gainR: r, gainEur: pos.quantity * (entry - price), stop: stopNow, semaforo: sig.state, hoursOpen: (Date.now() - createdAt.getTime()) / HOUR };
+  if (!sig.allow_shorts) {
+    await closePosition(WS, pos.id, def.key, "gestor", price);
+    await recordAdvice({ positionId: pos.id, agent: def.key, symbol: pos.symbol, advice: "cerrar", price, inputs, reason: `El semáforo está en «${sig.state}» y ya no deja abrir cortos: cierra.` }).catch(() => undefined);
+    actions.push(`${pos.symbol}: cierra (semáforo en «${sig.state}»)`);
+    return true;
+  }
+  if (key.endsWith(ADDED) || key.endsWith(DID_ADD) || !(pos.initialStop > entry)) return false;
+  // Como en el estudio: cuenta el cierre de la última hora completa, no un pico entre medias.
+  const now = Date.now();
+  const done = (await hourly(pair).catch(() => [])).filter((b) => b.t + HOUR <= now && b.t >= createdAt.getTime());
+  const hc = done.length ? done[done.length - 1].c : null;
+  if (hc === null || gainR(entry, pos.initialStop, hc) < ADD_AT_R || !(stopNow > price)) return false;
+  await prisma.trading_positions.update({ where: { id: pos.id }, data: { signal_key: `${key}${DID_ADD}` } });
+  const st = await accountState(WS, def.key);
+  const budget = Math.min(st.summary.available, st.summary.equity * ((def.sizeOfEquityPct ?? 10) / 100));
+  const mul = def.stopMul && def.stopMul > 0 ? def.stopMul : 1;
+  const [fam, base, trailText] = key.split(":");
+  if (budget < 10) {
+    actions.push(`${pos.symbol}: el gestor aumentaría, pero no queda dinero libre`);
+    return false;
+  }
+  try {
+    await placeOrder(
+      WS,
+      null,
+      {
+        symbol: pos.symbol,
+        direction: "short",
+        quantity: allInQuantity(budget * (def.leverage ?? 1), price, costOf(st.account)) / mul,
+        stop: stopNow,
+        target: price * 0.5,
+        execution: "now",
+        maxHoldDays: null,
+        notes: `${def.name}: el corto en ${base} ya gana ${r.toFixed(1).replace(".", ",")} veces lo que arriesgaba y el semáforo sigue en «flojo». El GESTOR añade otro corto igual, con el mismo stop.`,
+        source: "agente",
+        signalKey: `${fam}:${base}:${trailText}:${Date.now()}${ADDED}`,
+        features: { engine: def.engine, leverage: def.leverage ?? 1, addTo: pos.id, gainR: r, gestor: def.gestor ?? null },
+      },
+      def.key,
+    );
+    await recordAdvice({ positionId: pos.id, agent: def.key, symbol: pos.symbol, advice: "aumentar", price, inputs, reason: `Gana ${r.toFixed(1).replace(".", ",")} veces lo que arriesgaba y el semáforo sigue en «flojo»: otro corto igual.` }).catch(() => undefined);
+    actions.push(`${pos.symbol}: Refuerza (el gestor añade otro corto)`);
+  } catch (e) {
+    actions.push(`${pos.symbol}: no pudo aumentar (${e instanceof Error ? e.message.slice(0, 100) : "error"})`);
+  }
+  return false;
+}
+
 async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticker[], rules: Map<string, unknown>, actions: string[]) {
   await prisma.trading_accounts.updateMany({ where: { id: accountId, allow_short: false }, data: { allow_short: true } });
   let row = await stateRow(def);
   const note = (text: string | null) => prisma.trading_kamikaze_rounds.update({ where: { id: row.id }, data: { last_note: text, last_note_at: new Date() } });
+  // GESTOR (G v1): manda sobre los cortos abiertos. Hace falta sitio para los cortos añadidos.
+  const gsig = def.gestor ? await semaforoToday(market).catch(() => null) : null;
+  if (def.gestor) await prisma.trading_accounts.updateMany({ where: { id: accountId, max_open_positions: { lt: 20 } }, data: { max_open_positions: 20 } });
   // 1) Vigilancia.
   let state = await accountState(WS, def.key);
   for (const pos of state.positions.filter((p) => p.status === "abierta" && p.direction === "short")) {
@@ -446,6 +519,7 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
       await prisma.trading_positions.update({ where: { id: pos.id }, data: { stop: price + trail, updated_at: new Date() } });
       actions.push(`${pos.symbol}: stop baja a ${(price + trail).toFixed(4)}`);
     }
+    if (def.gestor && gsig && (await gestorTurn(def, pos, meta.signal_key ?? "", meta.created_at, price, Math.min(pos.stop, trail > 0 ? price + trail : Infinity), pair, gsig, actions))) continue;
     // OLEADA: añadir a la que funciona (lib/trading/lab/swarm.ts, «pyramid»). Al ganar armR veces lo que arriesgaba
     // (R = entrada → stop inicial), otro corto igual en la misma moneda; el stop de los dos, a la entrada del primero.
     const key = meta.signal_key ?? "";

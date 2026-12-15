@@ -6,6 +6,8 @@
 //    (distancia de la entrada al stop inicial). Otro corto igual, una sola vez.
 //  - «mantener»: lo demás.
 // Cada decisión se toma una vez por posición; tras «cerrar» ya no opina más.
+// 15/12/2026: en CENTINELA (roster `gestor: "G v1"`) ya no solo opina: el agente cierra y aumenta según esta regla
+// (lib/trading/kamikaze/engine.ts, shortSwarmTurn), y su copia real en Kraken le sigue como a cualquier otro movimiento.
 
 export const GESTOR_RULE = "G v1";
 /** Ganancia, en veces lo arriesgado, a partir de la cual aumenta. */
