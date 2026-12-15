@@ -504,6 +504,11 @@ export async function GET(req: Request) {
   let hv3Map: Map<string, boolean> | undefined;
   // «tendencia» (14/12/2026): otros frenos de CENTINELA para comparar con H v3 (true = sin cortos).
   const cenMaps: { name: string; map: Map<string, boolean> }[] = [];
+  // «largos» (15/12/2026): CENTINELA de largos (true = no opera ese día) y las series dadas la vuelta.
+  const longCen: { name: string; map: Map<string, boolean> }[] = [];
+  let invSeries: Map<string, HBar[]> | undefined;
+  let invBtc: HBar[] | undefined;
+  let invFunding: Funding | undefined;
   // «alcistas»: TRAMOS (13/12/2026), largo de días/semanas: los días permitidos compra las monedas (todas, o solo las
   // que están sobre su media de 20 días) y las mantiene; paga 0,2 % por lado en lo que cambia la cartera.
   const tramos: { variant: string; returnPct: number; maxDrawdownPct: number; trades: number; winRatePct: number; final: number }[] = [];
@@ -754,6 +759,25 @@ export async function GET(req: Request) {
             tramos.push({ variant: `TRAMOS x1 · por fuerza · ${sn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
           }
         }
+        // «largos» (15/12/2026): CENTINELA de largos. Misma regla que el de cortos aplicada al precio dado la vuelta
+        // (1/precio): un corto sobre 1/p es un largo sobre p (rompe el techo del rango, stop ×2 que sube detrás del
+        // precio, x3). Aproximado: la ganancia de 1 − p0/p1 frente a p1/p0 − 1 y el funding con el signo cambiado.
+        if (q.get("largos")) {
+          const flipBars = (bs: HBar[]) => bs.map((b) => ({ t: b.t, o: 1 / b.o, h: 1 / b.l, l: 1 / b.h, c: 1 / b.c }));
+          invSeries = new Map([...series].map(([b, bs]) => [b, flipBars(bs)]));
+          invBtc = flipBars(btc);
+          invFunding = new Map([...funding].map(([b, m]) => [b, new Map([...m].map(([t, r]) => [t, -r]))]));
+          const allowMap = (name: string, allow: (d: number) => boolean | null) => {
+            const map = new Map<string, boolean>();
+            for (const d of dayList) { const a = allow(d); if (a !== null) map.set(key(d), !a); }
+            longCen.push({ name, map });
+          };
+          allowMap("siempre", () => true);
+          allowMap("mercado fuerte", (d) => (strong.has(key(d)) ? strong.get(key(d)) === true : null));
+          allowMap("mercado fuerte y Bitcoin en ataque", (d) => (strong.has(key(d)) ? strong.get(key(d)) === true && btcUp(d) : null));
+          allowMap("siempre que no haya cortos (todo menos H v3)", (d) => { const a = hv3(d); return a === null ? null : !a; });
+          allowMap("Perfecto (a toro pasado): hay subida", (d) => (perfect.has(key(d)) ? perfect.get(key(d)) === true : null));
+        }
         hv3Map = new Map();
         for (const d of dayList) { const a = hv3(d); if (a !== null) hv3Map.set(key(d), !a); }
       } else if (q.get("posicion")) {
@@ -824,6 +848,9 @@ export async function GET(req: Request) {
     ? [
         simulateSwarm(series, btc, x3("CENTINELA · cortos con H v3", { slippage: RS, wideStop: { mul: 2 } }), from, 1000, hv3Map ?? attack, funding),
         ...cenMaps.map(({ name, map }) => simulateSwarm(series, btc, x3(name, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, funding)),
+        ...(invSeries && invBtc && invFunding
+          ? longCen.map(({ name, map }) => simulateSwarm(invSeries!, invBtc!, x3(`CENTINELA LARGOS · ${name}`, { slippage: RS, wideStop: { mul: 2 } }), from, 1000, map, invFunding!))
+          : []),
         // «costes» (14/12/2026): el stop real en Kraken sale de media un 0,24 % peor que su precio (mediana 0,07 %,
         // 47 cierres reales desde el 28/11). ¿Cuánto cambia CENTINELA con más o menos deslizamiento?
         ...(q.get("costes")
@@ -843,7 +870,7 @@ export async function GET(req: Request) {
               simulateSwarm(series, btc, x3(`CENTINELA · H v3 · ${n}`, { slippage: RS, wideStop: { mul: 2 }, strength: { days, keep, weakest } }), from, 1000, hv3Map ?? attack, funding),
             )
           : []),
-        ...(q.get("tendencia") || q.get("costes") ? [] : longDefs).flatMap((v) => [
+        ...(q.get("tendencia") || q.get("costes") || q.get("largos") ? [] : longDefs).flatMap((v) => [
           simulateSwarm(series, btc, { ...v, key: `${v.key}-libre`, name: `${v.name} · sin freno`, regime: undefined }, from, 1000, attack, funding),
           ...longMaps.map(({ name, map }) => simulateSwarm(series, btc, { ...v, key: `${v.key}-${name}`, name: `${v.name} · ${name}`, regime: "ataque" }, from, 1000, map, funding)),
         ]),
@@ -949,6 +976,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("largos") ? "centinela-largos" : q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
