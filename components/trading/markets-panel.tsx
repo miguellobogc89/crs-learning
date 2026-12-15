@@ -83,7 +83,7 @@ export function MarketsPanel() {
             {loading && !overview ? (
               <LoadingCard />
             ) : overview && overview.instrumentsWithData === 0 ? (
-              <div className="rounded-2xl border border-slate-100 bg-white p-6 text-sm text-slate-600">
+              <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">
                 Aún no hay cotizaciones guardadas para mostrar gráficos y figuras.
               </div>
             ) : overview ? (

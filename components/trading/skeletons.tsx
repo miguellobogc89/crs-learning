@@ -97,7 +97,7 @@ export function TradingSkeleton({ rows = 12 }: { rows?: number }) {
 // contenido real, para que al llegar los datos nada salte. Usan las mismas clases de bloque (sin tarjeta en el
 // móvil, en tarjeta desde sm) que las pantallas.
 // ---------------------------------------------------------------------------------------------------------
-const cardCls = "sm:rounded-2xl sm:border sm:border-slate-100 sm:bg-white sm:shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]";
+const cardCls = "sm:rounded-2xl sm:bg-white";
 const blk = `min-w-0 ${cardCls} sm:px-5 sm:py-4`;
 
 /** Selector (Real/Virtual, Día/Semana…): 32 px de alto. */
@@ -216,7 +216,7 @@ export function CarteraSkeleton() {
 /** Tarjeta de agente: avatar y nombre, patrimonio con su curva y el pie con «Ver» y «Copiar». */
 function AgentCardSkeleton() {
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]">
+    <div className="flex flex-col rounded-2xl bg-white">
       <div className="flex items-start gap-3 px-5 pt-5">
         <Bone className="h-10 w-10 shrink-0 !rounded-full" />
         <span className="min-w-0 flex-1 space-y-2">

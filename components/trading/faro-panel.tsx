@@ -340,7 +340,7 @@ function FaroIdeas() {
                 const mineIn = idea.participants.some((p) => p.who === "tu");
                 const expanded = expandedCard === idea.id;
                 return (
-                  <article key={idea.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-100 bg-white p-4">
+                  <article key={idea.id} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-white p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <AssetIcon symbol={idea.symbol} name={idea.symbol} size="sm" />

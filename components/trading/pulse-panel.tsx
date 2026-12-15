@@ -246,7 +246,7 @@ function sma(values: number[], n: number) {
 function BtcChart({ candles }: { candles: NonNullable<NonNullable<Pulse["btc"]>["candles"]> }) {
   const closes = candles.map((c) => c.c);
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
+    <section className="overflow-hidden rounded-2xl bg-white">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-3">
         <h2 className="text-[15px] font-semibold text-slate-900">Bitcoin · velas diarias</h2>
         <span className="text-xs text-slate-500">Medias de 50 y 200 días: por debajo de la de 200, tendencia bajista</span>
