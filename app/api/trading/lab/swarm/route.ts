@@ -759,6 +759,44 @@ export async function GET(req: Request) {
             tramos.push({ variant: `TRAMOS x1 · por fuerza · ${sn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
           }
         }
+        // «rebotes» (15/12/2026): largos en las semanas de recuperación de un mercado bajista (índice bajo su media de
+        // 50 días): tras un tirón al alza de 3 días, o cuando el funding de 3 días es negativo (mucha gente en corto:
+        // es justo cuando H v3 frena a CENTINELA). Compra las 12 grandes y las aguanta N días; x1, x2 y x3, pagando
+        // 0,2 % por lado y el funding (los largos pagan si es positivo, cobran si es negativo).
+        if (q.get("rebotes")) {
+          const bear = (d: number) => { const m = ma(d, 50); return m !== null && idxv.get(d)! < m; };
+          const sigs: [string, (d: number) => boolean, number][] = [
+            ["en mercado bajista, siempre (control)", (d) => bear(d), 1],
+            ["bajista y el índice sube +3 % en 3 días · 7 días", (d) => { const r = ret(d, 3); return bear(d) && r !== null && r >= 0.03; }, 7],
+            ["bajista y el índice sube +5 % en 3 días · 7 días", (d) => { const r = ret(d, 3); return bear(d) && r !== null && r >= 0.05; }, 7],
+            ["bajista y el índice sube +3 % en 3 días · 4 días", (d) => { const r = ret(d, 3); return bear(d) && r !== null && r >= 0.03; }, 4],
+            ["bajista y funding de 3 días negativo · 5 días", (d) => { const x = f(d, "fund3"); return bear(d) && x !== undefined && x < 0; }, 5],
+            ["bajista y funding de 3 días negativo · 7 días", (d) => { const x = f(d, "fund3"); return bear(d) && x !== undefined && x < 0; }, 7],
+          ];
+          for (const lev of [1, 2, 3])
+            for (const [sn, sig, hold] of sigs) {
+              const on = (d: number) => { for (let i = 0; i < hold; i++) if (sig(d - i * DAY)) return true; return false; };
+              let eq = 1, peak = 1, dd = 0, daysIn = 0, up = 0;
+              let w = new Map<string, number>();
+              for (let d = Math.floor(from / DAY) * DAY; d + DAY <= to; d += DAY) {
+                const pick: string[] = [];
+                if (on(d)) for (const b of BIG_COINS) { const m = closes.get(b); if (m?.get(d - DAY) && m.get(d)) pick.push(b); }
+                const nw = new Map(pick.map((b) => [b, 1 / pick.length]));
+                let turn = 0;
+                for (const b of new Set([...w.keys(), ...nw.keys()])) turn += Math.abs((nw.get(b) ?? 0) - (w.get(b) ?? 0));
+                let ret1 = 0;
+                for (const [b, x] of nw) ret1 += x * (closes.get(b)!.get(d)! / closes.get(b)!.get(d - DAY)! - 1);
+                const fr = pick.length ? (f(d, "fund3") ?? 0) * 3 : 0; // funding de un día (3 cobros de 8 h)
+                const day = lev * ret1 - turn * lev * 0.002 - (pick.length ? lev * fr : 0);
+                if (pick.length) { daysIn++; if (day > 0) up++; }
+                eq *= Math.max(0, 1 + day);
+                peak = Math.max(peak, eq);
+                dd = Math.max(dd, 1 - eq / peak);
+                w = nw;
+              }
+              tramos.push({ variant: `REBOTES x${lev} · ${sn}`, returnPct: Math.round((eq - 1) * 1000) / 10, maxDrawdownPct: Math.round(dd * 1000) / 10, trades: daysIn, winRatePct: daysIn ? Math.round((up / daysIn) * 100) : 0, final: Math.round(eq * 1000) });
+            }
+        }
         // «largos» (15/12/2026): CENTINELA de largos. Misma regla que el de cortos aplicada al precio dado la vuelta
         // (1/precio): un corto sobre 1/p es un largo sobre p (rompe el techo del rango, stop ×2 que sube detrás del
         // precio, x3). Aproximado: la ganancia de 1 − p0/p1 frente a p1/p0 − 1 y el funding con el signo cambiado.
@@ -870,7 +908,7 @@ export async function GET(req: Request) {
               simulateSwarm(series, btc, x3(`CENTINELA · H v3 · ${n}`, { slippage: RS, wideStop: { mul: 2 }, strength: { days, keep, weakest } }), from, 1000, hv3Map ?? attack, funding),
             )
           : []),
-        ...(q.get("tendencia") || q.get("costes") || q.get("largos") ? [] : longDefs).flatMap((v) => [
+        ...(q.get("tendencia") || q.get("costes") || q.get("largos") || q.get("rebotes") ? [] : longDefs).flatMap((v) => [
           simulateSwarm(series, btc, { ...v, key: `${v.key}-libre`, name: `${v.name} · sin freno`, regime: undefined }, from, 1000, attack, funding),
           ...longMaps.map(({ name, map }) => simulateSwarm(series, btc, { ...v, key: `${v.key}-${name}`, name: `${v.name} · ${name}`, regime: "ataque" }, from, 1000, map, funding)),
         ]),
@@ -976,6 +1014,6 @@ export async function GET(req: Request) {
     btcHoldPct: btcFrom ? Math.round((btc[btc.length - 1].c / btcFrom - 1) * 10_000) / 100 : null,
     results,
   };
-  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("largos") ? "centinela-largos" : q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
+  await prisma.$executeRaw`INSERT INTO trading_lab_results (name, params, result) VALUES (${sem2Rule ? (q.get("alcistas") ? (q.get("rebotes") ? "alcistas-rebotes" : q.get("largos") ? "centinela-largos" : q.get("costes") ? "centinela-costes" : q.get("fuerza") ? "semaforo-fuerza" : q.get("tendencia") ? "semaforo-tendencia" : "semaforo-alcistas-3") : q.get("posicion") ? "semaforo-posicion" : q.get("ml") ? "semaforo-ml" : q.get("umbrales") ? "semaforo-2-vol" : "semaforo-2") : sweepRule ? "centinela-barridos" : det2Rule ? "detectores-mercado-2" : lockRule ? "centinela-asegurar" : detRule ? "detectores-mercado" : marketsRule ? "agentes-mercados" : partRule ? "enjambre-parte" : collectRule ? "enjambre-recoger" : rebuyRule ? "enjambre-recompra" : regimeRule ? "enjambre-regimen" : costRule ? "enjambre-costes" : slipRule ? "enjambre-deslizamiento" : defRule ? "enjambre-defensas" : atrRule ? "enjambre-atr" : timeRule ? "enjambre-tiempo" : masRule ? "enjambre-mas" : addRule ? "enjambre-anadir" : ideasRule ? "enjambre-ideas" : scalpRule ? "enjambre-tirocorto" : stopsRule ? "enjambre-stops" : levRule ? "enjambre-apalancamiento" : detector ? "detector-fase" : fundingRule ? "enjambre-funding" : filtros ? "enjambre-filtros" : rebotes ? "rebotes" : crash ? "avalancha" : since ? "enjambres-vivo" : "enjambres"}, ${JSON.stringify({ days, desde: q.get("desde"), hasta: q.get("hasta"), regla: q.get("regla"), fuente: usdt ? "usdt" : "usdc" })}::jsonb, ${JSON.stringify(summary)}::jsonb)`;
   return NextResponse.json(summary);
 }
