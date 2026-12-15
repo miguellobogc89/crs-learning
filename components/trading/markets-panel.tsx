@@ -12,6 +12,7 @@ import { NewsPanel } from "./news-panel";
 import { LibraryPanel } from "./library-panel";
 import { ErrorNote, LoadingCard, PageTabs } from "./ui";
 import { PulsePanel } from "./pulse-panel";
+import { SemaforoHistory } from "./semaforo-history";
 import type { Overview } from "./trading-workspace";
 
 // Mercado (9/12/2026): el resumen del mercado y, en pestañas, el buscador de valores, noticias y aprende
@@ -64,7 +65,7 @@ export function MarketsPanel() {
 
       <div className="pb-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
         {active === "resumen" ? (
-          <PulsePanel tabs={null} chart />
+          <PulsePanel tabs={null} chart lead={<SemaforoHistory />} />
         ) : active === "noticias" ? (
           <NewsPanel />
         ) : active === "aprende" ? (

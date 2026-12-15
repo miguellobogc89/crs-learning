@@ -256,7 +256,7 @@ function BtcChart({ candles }: { candles: NonNullable<NonNullable<Pulse["btc"]>[
   );
 }
 
-export function PulsePanel({ tabs, chart = false }: { tabs: ReactNode; chart?: boolean }) {
+export function PulsePanel({ tabs, chart = false, lead }: { tabs: ReactNode; chart?: boolean; lead?: ReactNode }) {
   const [data, setData] = useState<Pulse | null>(null);
   useWarmStart<Pulse>("pulse", setData);
   const [error, setError] = useState<string | null>(null);
@@ -288,6 +288,7 @@ export function PulsePanel({ tabs, chart = false }: { tabs: ReactNode; chart?: b
           </button>
         )}
       </div>
+      {lead}
       {!data ? error ? <ErrorNote>{error}</ErrorNote> : <MarketSkeleton chart={chart} /> : <Body p={data} chart={chart} />}
     </div>
   );
