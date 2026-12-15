@@ -5,6 +5,7 @@ import { chartBars } from "@/lib/trading/kamikaze/market";
 import { applyAiSettings } from "@/lib/ai/usage";
 import { addMyAgent, getWallets, myAgents, removeMyAgent } from "@/lib/trading/wallets";
 import { getMarketPhase } from "@/lib/trading/chip/phase-service";
+import { listSignals } from "@/lib/trading/semaforo";
 import { getPulse } from "@/lib/trading/pulse/service";
 import { getSummary } from "@/lib/trading/summary";
 import { listNotifications, markAllRead } from "@/lib/trading/notifications";
@@ -83,6 +84,20 @@ export async function GET(req: Request, route: RouteContext) {
       return NextResponse.json({ points: await chartBars(symbol, from, Math.min(to, Date.now())).catch(() => []) });
     }
     if (action === "phase") return NextResponse.json(await getMarketPhase());
+    // El SEMÁFORO de hoy para el panel izquierdo: estado, motivo, cuántos días lleva así y qué agente trabaja.
+    if (action === "semaforo") {
+      const rows = await listSignals(60);
+      const today = rows[0];
+      if (!today) return NextResponse.json(null);
+      let days = 0;
+      for (const r of rows) {
+        if (r.state !== today.state) break;
+        days++;
+      }
+      const btc = (today.inputs as { btcPhase?: string } | null)?.btcPhase ?? null;
+      const agent = today.state === "flojo" && today.allow_shorts ? "CENTINELA" : today.state === "fuerte" && btc === "ataque" ? "TRAMOS" : null;
+      return NextResponse.json({ day: today.day, state: today.state, reason: today.reason, days, agent });
+    }
     // faroOn: con FARO apagado (Consumo de IA) la pantalla no enseña su estado de «publicando / en pausa».
     if (action === "pulse") {
       const pulse = await getPulse();

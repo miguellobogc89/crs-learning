@@ -370,7 +370,7 @@ function MoneyPanel({ status, syncing, msg, onSync, onNavigate }: { status: Trad
           </ul>
         ))}
 
-      <PhaseCard />
+      <SemaforoCard />
 
       {status && (
         <div className="mt-3 border-t border-slate-100 pt-3">
@@ -405,7 +405,51 @@ function MoneyPanel({ status, syncing, msg, onSync, onNavigate }: { status: Trad
 
 const days = (n: number) => `${Math.round(n)} ${Math.round(n) === 1 ? "día" : "días"}`;
 
-/** Indicador siempre visible: ¿el mercado está en ataque o en defensa? Lleva a la página Mercado. */
+type Semaforo = { day: string; state: "flojo" | "lateral" | "fuerte"; reason: string | null; days: number; agent: string | null };
+const SEM = {
+  flojo: { label: "Flojo", box: "border-rose-100 bg-rose-50/60", pill: "bg-rose-100 text-rose-800", dot: "bg-rose-500", what: "El mercado cae: trabajan los cortos." },
+  lateral: { label: "Lateral", box: "border-slate-200 bg-slate-50/60", pill: "bg-slate-200 text-slate-700", dot: "bg-slate-400", what: "Ni sube ni baja con claridad: nadie opera." },
+  fuerte: { label: "Fuerte", box: "border-emerald-100 bg-emerald-50/60", pill: "bg-emerald-100 text-emerald-800", dot: "bg-emerald-500", what: "El mercado sube: trabajan los largos." },
+} as const;
+
+/** Indicador siempre visible: el SEMÁFORO del mercado (flojo, lateral o fuerte) y qué agente trabaja hoy. */
+function SemaforoCard() {
+  const hostname = useModuleHostname();
+  const [sem, setSem] = useState<Semaforo | null | undefined>(undefined);
+  const load = useCallback(() => {
+    api<Semaforo | null>("semaforo").then(setSem, () => setSem(null));
+  }, []);
+  useEffect(() => load(), [load]);
+  useEffect(() => {
+    const id = window.setInterval(load, 5 * 60_000);
+    return () => window.clearInterval(id);
+  }, [load]);
+  if (sem === undefined) return <div className="mt-3 h-16 animate-pulse rounded-xl bg-slate-50" />;
+  if (!sem) return <PhaseCard />;
+  const s = SEM[sem.state] ?? SEM.lateral;
+  return (
+    <Link href={moduleHref("/trading/agentes", hostname)} className={`mt-3 block rounded-xl border p-3 transition hover:shadow-sm ${s.box}`} title={sem.reason ?? undefined}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Semáforo</span>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${s.pill}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+          {s.label}
+        </span>
+      </div>
+      <div className="mt-1.5 text-xs text-slate-700">
+        Lleva <b className="tabular-nums">{days(sem.days)}</b>
+        {sem.agent && (
+          <>
+            {" "}· trabaja <b>{sem.agent}</b>
+          </>
+        )}
+      </div>
+      <div className="mt-1 text-[11px] leading-snug text-slate-500">{sem.agent ? s.what : sem.state === "fuerte" ? "Sube, pero Bitcoin aún no está en ataque: los largos esperan." : sem.state === "flojo" ? "Cae, pero no es día de cortos." : s.what}</div>
+    </Link>
+  );
+}
+
+/** Indicador antiguo (fase de Bitcoin): solo si no hay señal del semáforo. */
 function PhaseCard() {
   const hostname = useModuleHostname();
   const [phase, setPhase] = useState<MarketPhase | null | undefined>(undefined);

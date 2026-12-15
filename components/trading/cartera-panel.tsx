@@ -4,7 +4,7 @@
 // pantalla «Gestionar agentes», que entra desde la derecha.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Clock, Crosshair, Flame, Link2, Loader2, Minus, Pause, Play, Plus, Shield, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Crosshair, Flame, Link2, Loader2, Minus, Pause, Play, Plus, Trash2, X } from "lucide-react";
 import type { getWallets, myAgents } from "@/lib/trading/wallets";
 import type { mirrorView } from "@/lib/trading/mirror/service";
 import type { manualView } from "@/lib/trading/manual/service";
@@ -26,7 +26,6 @@ type Manual = Awaited<ReturnType<typeof manualView>>;
 type Row = { key: string; agent: Agent | null; mirror: Mirror | null; mine: boolean };
 
 const HOLDING = ["abriendo", "abierta", "vendiendo"];
-const coin = (s: string) => s.replace(/-EUR$/, "");
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${eur(v, 2)}`;
 const pctText = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")} %`;
 const dateTime = (iso: string | null) =>
@@ -39,14 +38,14 @@ function money(m: Mirror | null) {
   return { given: m.budget, result, now: m.budget + result, pct: m.budget > 0 ? (result / m.budget) * 100 : 0, test: m.mode !== "real" };
 }
 
-/** Qué está haciendo, en pocas palabras y con su icono. */
+/** Qué está haciendo: operando (verde), en pausa (ámbar: con capital pero sin posiciones, o pausado a mano) o sin
+ * capital (gris). */
 function statusOf(r: Row) {
   const open = r.mirror?.legs.filter((l) => HOLDING.includes(l.status) && l.mode === r.mirror?.mode) ?? [];
-  if (r.mirror?.paused) return { icon: Pause, text: open.length ? `En pausa · aún tiene ${open.map((l) => coin(l.symbol)).join(", ")}` : "En pausa · no compra nada nuevo" };
-  if (open.length) return { icon: Play, text: `Trabajando · tiene ${open.map((l) => coin(l.symbol)).join(", ")}` };
-  if (r.agent?.chip?.mode === "defensa") return { icon: Shield, text: "En defensa · efectivo" };
-  if (!r.mirror) return { icon: Pause, text: "Sin dinero tuyo" };
-  return { icon: Clock, text: "Esperando · efectivo" };
+  if (!r.mirror || capitalOf(r) <= 0) return { dot: "bg-slate-300", text: "Sin capital" };
+  if (r.mirror.paused) return { dot: "bg-amber-400", text: "En pausa" };
+  if (open.length) return { dot: "bg-emerald-500", text: "Operando" };
+  return { dot: "bg-amber-400", text: "En pausa" };
 }
 
 export function CarteraPanel() {
@@ -340,7 +339,7 @@ function CapitalRow({ r, total }: { r: Row; total: number }) {
         <span className="min-w-0 flex-1">
           <b className="block truncate text-sm font-semibold text-slate-900">{r.agent?.name ?? r.mirror?.name ?? r.key}</b>
           <span className="flex items-center gap-1 truncate text-xs text-slate-500">
-            <st.icon className="h-3 w-3 shrink-0" /> {st.text}
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}`} /> {st.text}
           </span>
         </span>
         <span className="shrink-0 text-right">

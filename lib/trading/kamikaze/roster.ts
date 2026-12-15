@@ -191,7 +191,7 @@ export const ALL_KAMIKAZES: KamikazeDef[] = [
     rules: RULES,
     minConviction: 4,
   },
-  variant("fenix", { key: "fenix-ajustado", name: "FÉNIX AJUSTADO", variant: "Ajustado", stopMode: "idea", tagline: "Como FÉNIX, pero con el stop justo en la invalidación de la idea, sin el mínimo del 5 %." }),
+  variant("fenix", { key: "fenix-ajustado", name: "FÉNIX AJUSTADO", variant: "Ajustado", stopMode: "idea", tagline: "Compra cuando todos huyen, a la espera del rebote, con el stop justo donde la idea deja de valer (sin un mínimo fijo de distancia). Meta: ×8, sin plazo." }),
 ];
 
 /**
@@ -288,7 +288,7 @@ ALL_KAMIKAZES.push(
     slots: 10,
     kinds: ["ruido"],
     coins: BIG_COINS,
-    tagline: "Como ENJAMBRE RUIDO, pero solo con las monedas grandes (Bitcoin, Ethereum, Solana, XRP…): rangos más estrechos y, en principio, más fiables.",
+    tagline: "Vive del ruido de las monedas grandes (Bitcoin, Ethereum, Solana, XRP…): compra con órdenes limitadas en la parte baja de un rango tranquilo de 24 h y vende en la alta. Rangos más estrechos y, en principio, más fiables. Un 10 % de su dinero en cada moneda, hasta 10 a la vez.",
   }),
   crypto({
     key: "enjambre-rapido",
@@ -299,7 +299,7 @@ ALL_KAMIKAZES.push(
     slots: 10,
     kinds: ["ruido"],
     targetFraction: 0.5,
-    tagline: "Como ENJAMBRE RUIDO, pero vende a mitad del rango: gana menos en cada operación y debería acertar más veces.",
+    tagline: "Compra con órdenes limitadas en la parte baja de un rango tranquilo de 24 h y vende a mitad del rango: gana menos en cada operación y debería acertar más veces. Un 10 % de su dinero en cada moneda, hasta 10 a la vez.",
   }),
   // ENJAMBRE (18/11/2026): el ruido al revés. Simulado: +16 % en un año bajista con costes de Kraken.
   crypto({
@@ -329,7 +329,7 @@ ALL_KAMIKAZES.push(
     engine: "enjambre-corto",
     leverage: 2,
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "ENJAMBRE con apalancamiento x2: mismas operaciones, cada corto 2 veces más grande. Gana y pierde unas 2 veces más (simulado en un año: +33 % con caída máxima del −12 %).",
+    tagline: "Gana cuando el mercado cae: con el mercado en defensa, vende en corto la moneda grande que pierde el suelo de su rango de 24 h, con un stop que baja detrás del precio. Apalancamiento x2: gana y pierde el doble (simulado en un año: +33 % con caída máxima del −12 %).",
   }),
   crypto({
     key: "enjambre-x3",
@@ -360,7 +360,7 @@ ALL_KAMIKAZES.push(
     leverage: 3,
     fundingFilter: "coin",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 10 },
-    tagline: "Como ENJAMBRE, pero no se apunta a cortos en monedas donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h): ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
+    tagline: "Gana cuando el mercado cae: vende en corto la moneda grande que pierde el suelo de su rango de 24 h, salvo donde ya está casi todo el mundo en corto (funding de Kraken negativo en las últimas 24 h), porque ahí un tirón al alza saca a todos a la vez. En evaluación, solo virtual.",
   }),
   // OLEADA (9/12/2026): ENJAMBRE que añade a la que funciona, con x2 para no arriesgar más que ENJAMBRE x3.
   // Laboratorio (…/lab/swarm?regla=anadir): último año +53 % y caída máx. −16 % (ENJAMBRE x3: +38 % y −18 %), 10 de 13
@@ -378,7 +378,7 @@ ALL_KAMIKAZES.push(
     pyramid: { armR: 1 },
     // Hasta 10 cortos más su añadido cada uno.
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Gana cuando el mercado cae, como ENJAMBRE, pero cuando una caída ya va bien apuesta otra vez a ella y pone la primera apuesta a salvo (su stop pasa a la entrada). Apalancamiento x2 para no arriesgar más que ENJAMBRE.",
+    tagline: "Gana cuando el mercado cae: vende en corto la moneda grande que pierde el suelo de su rango de 24 h y, cuando esa caída ya va bien, apuesta otra vez a ella y pone la primera a salvo (su stop pasa a la entrada). Apalancamiento x2.",
   }),
   // ENJAMBRE x3 stop ×2 (10/12/2026): ENJAMBRE x3 con el stop el doble de lejos y la mitad de tamaño (mismos euros en
   // riesgo). Laboratorio (…/lab/swarm?regla=costes) con el deslizamiento real (0,18 %): último año +23 % (ENJAMBRE x3
@@ -401,7 +401,7 @@ ALL_KAMIKAZES.push(
     // 15/12/2026: el GESTOR manda (estudio en scripts/trading/abiertas: 913 operaciones, 2021-2024 → 2025-2026).
     gestor: "G v1",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Como ENJAMBRE, pero con el stop el doble de lejos y cada corto la mitad de grande: arriesga los mismos euros, pero los tirones normales lo sacan menos y, cuando salta, el deslizamiento cuesta la mitad. Solo apuesta a la baja cuando el mercado entero está flojo (por debajo de su media de 20 días) y no viene de pegar un tirón al alza. En evaluación, solo virtual.",
+    tagline: "Gana cuando el mercado cae. Solo actúa cuando el semáforo dice «flojo» (el mercado entero por debajo de su media de 20 días, sin tirón al alza reciente y sin casi todo el mundo ya en corto): vende en corto la moneda grande que pierde el suelo de su rango de 24 h, x3, con un stop amplio que baja detrás del precio para que los tirones normales no lo saquen. Su gestor cierra los cortos cuando el semáforo se apaga y aumenta una vez el que ya va ganando.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
