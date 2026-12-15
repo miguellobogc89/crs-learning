@@ -28,6 +28,7 @@ import { AVALANCHA, crashIdea } from "./avalancha";
 import { REBOTE, bounceShortIdea } from "./rebote";
 import { krakenCopyTurn } from "../kraken-copy";
 import { semaforoToday } from "../semaforo";
+import { gestorTick } from "../gestor/service";
 
 const WS = AGENTS_WORKSPACE;
 const DAY = 86_400_000;
@@ -131,6 +132,8 @@ async function tick(force: string | null): Promise<KamikazeTickSummary> {
     const r = await runMirrors({ agents: moved }).catch((e) => ({ mirrors: 0, actions: [`copias: error (${e instanceof Error ? e.message.slice(0, 120) : e})`] }));
     for (const a of out.agents) if (moved.includes(a.key)) a.actions.push(...r.actions.filter((x) => x.startsWith(`${a.key} `) || x.startsWith("copias")));
   }
+  // GESTOR: apunta qué haría con cada corto abierto. Solo opina (no mueve posiciones) y va después de las copias.
+  await gestorTick(market).catch((e) => console.error("[agentes] gestor", e instanceof Error ? e.message.slice(0, 200) : e));
   return out;
 
   async function one(def: KamikazeDef, actions: string[]) {

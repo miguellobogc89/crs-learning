@@ -37,6 +37,17 @@ Conclusiones de las pruebas (último año y 2022, mismo riesgo en euros):
 - Peor: tiro corto (stop y objetivo pegados), segunda oportunidad, tamaño según la confianza, solo si varias monedas rompen a la vez, solo ciertas horas, cubrir cada corto con un largo.
 - Mixto (mejora en un periodo y no en el otro): stop ancho que se estrecha con el tiempo, stop por ATR, usar el barrido de cortos para salir o no entrar.
 
+### Gestionar lo abierto (15/12/2026)
+Estudio en `scripts/trading/abiertas/` (velas de 1 h en la rama `datos-1h`): 913 cortos de CENTINELA con H v3, regla elegida con 2021-2024 y examinada con 2025-2026. Rentabilidad al año (peor bache):
+- Como ahora: 22,8 % (13,4) y 18,8 % (11,2).
+- Cerrar todo al apagarse el semáforo: 23,5 % (9,3) y 21,9 % (9,9). Baja el bache; que gane más no está demostrado.
+- Aumentar una vez a 0,5 R con el semáforo en «flojo»: 32,7 % (14,3) y 29,4 % (14,0).
+- Las dos: 33,5 % (11,1) y 33,8 % (11,0), pero en 2026 sola va peor (2,8 % frente a 7,1 %).
+- Control, posiciones del 15 % en vez del 10 %: 30,6 % (17,0) y 27,8 % (12,7): parte de la mejora de aumentar es apostar más.
+- No separan bien cuándo salir: ganancia acumulada, rebote desde el mínimo, horas abierta ni volumen. Sí: semáforo y funding de la moneda.
+
+GESTOR (`lib/trading/gestor/`, tabla `trading_position_advice`, pantalla /admin/agentes): aplica las dos reglas a los cortos de CENTINELA y apunta qué haría y qué pasó. Solo opina; no mueve posiciones.
+
 ## Análisis de Bitcoin
 Datos de Binance descargados con los workflows `btc-data.yml` y `coins-data.yml` a las ramas `datos-btc` y `datos-coins`.
 - El pánico (caída fuerte con volumen y liquidaciones) no sirve para comprar: en 2018 y 2022 falló siempre.
