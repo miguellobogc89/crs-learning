@@ -56,7 +56,7 @@ function kamikazeSpecLines(k: KamikazeDef): AgentSpec {
       ideas: "No usa las ideas del analista de IA: sigue al SEMÁFORO y compra las monedas grandes (Bitcoin, Ethereum, Solana…).",
       when: "Solo en los tramos de subida: cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en 7) y Bitcoin está en fase de ataque. Lo revisa en cada pasada; el semáforo decide una vez al día.",
       size: `Reparte todo su dinero a partes iguales entre las ${k.coins?.length ?? 12} monedas grandes (empezó con ${nf(k.capital)} €). Sin apalancamiento.`,
-      exit: "Sin stop ni objetivo: lo vende todo cuando se acaba el tramo (el semáforo deja de decir «fuerte» o Bitcoin pasa a defensa).",
+      exit: "Sin stop ni objetivo: lo vende todo cuando se acaba el tramo (el semáforo deja de decir «fuerte» o Bitcoin pasa a defensa). Si el tramo ya gana un 10 %, el GESTOR dobla la posición (a crédito) hasta el final del tramo.",
     };
   if (k.engine === "rebote")
     return {

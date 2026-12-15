@@ -433,8 +433,8 @@ ALL_KAMIKAZES.push(
     marketGate: "semaforo",
     // 14/12/2026: público desde el principio, aunque aún no haya operado (lo pidió el usuario).
     testing: false,
-    settings: { ...SETTINGS, commission_pct: 0.1, commission_min: 0, slippage_bps: 10, max_open_positions: 12 },
-    tagline: "Se sube a los tramos de subida y los aguanta días o semanas: cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en la semana) y Bitcoin en fase de ataque, compra las monedas grandes a partes iguales; cuando se acaba el tramo, lo vende todo y espera fuera. En evaluación, solo virtual.",
+    settings: { ...SETTINGS, commission_pct: 0.1, commission_min: 0, slippage_bps: 10, max_open_positions: 24 },
+    tagline: "Se sube a los tramos de subida y los aguanta días o semanas (y si el tramo ya gana un 10 %, dobla la posición hasta que se acabe): cuando el mercado entero está fuerte (sobre su media de 20 días y subiendo en la semana) y Bitcoin en fase de ataque, compra las monedas grandes a partes iguales; cuando se acaba el tramo, lo vende todo y espera fuera. En evaluación, solo virtual.",
   }),
   // AVALANCHA (21/11/2026): cubre lo que ENJAMBRE deja fuera, las caídas fuertes que ya están en marcha.
   // Archivada (22/11/2026): perdía en el laboratorio (…/lab/swarm?regla=caidas). Se deja para la historia.

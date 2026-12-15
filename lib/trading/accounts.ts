@@ -355,6 +355,8 @@ export type OrderInput = {
   source?: "manual" | "auto" | "comite" | "agente";
   /** Datos de la señal en el momento de entrar (los de mercado y cartera los añade placeOrder en las órdenes de agentes). */
   features?: Record<string, unknown> | null;
+  /** Solo agentes: compra a crédito (la caja puede quedar en negativo), p. ej. TRAMOS al doblar un tramo que gana. */
+  margin?: boolean;
 };
 
 const r2 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
@@ -459,7 +461,7 @@ export async function placeOrder(workspaceId: string, userId: string | null, ord
   const pending = await prisma.trading_positions.findMany({ where: { account_id: a.id, status: "pendiente" }, select: { direction: true, quantity: true, planned_entry: true } });
   const reserved = reservedFor(pending, cost);
   const needed = long ? slipped(ref, "buy", cost) * o.quantity + commission(notional, cost) : notional + commission(notional, cost);
-  if (needed > a.cash - reserved + 1e-6)
+  if (!(agent && o.margin) && needed > a.cash - reserved + 1e-6)
     throw new Error(
       reserved > 0
         ? `No hay efectivo libre suficiente: tienes ${a.cash.toFixed(0)} € en caja, de los que ${reserved.toFixed(0)} € están reservados para órdenes pendientes`

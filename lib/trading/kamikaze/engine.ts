@@ -335,9 +335,14 @@ const DID_ADD = ":anadio";
  * iguales; si deja de cumplirse, lo vende todo. Sin stop ni objetivo de verdad: sale cuando se acaba el tramo
  * (lab: …/lab/swarm?regla=semaforo2&alcistas=1, «mercado fuerte y Bitcoin en ataque»).
  */
+/** GESTOR de TRAMOS: a partir de qué ganancia del tramo dobla la posición. */
+const TRAMOS_ADD_AT = 0.1;
+
 async function tramosTurn(def: KamikazeDef, accountId: string, market: Ticker[], rules: Map<string, unknown>, actions: string[]) {
   const row = await stateRow(def);
   const note = (text: string | null) => prisma.trading_kamikaze_rounds.update({ where: { id: row.id }, data: { last_note: text, last_note_at: new Date() } });
+  // Hueco para doblar: 12 monedas + 12 posiciones del GESTOR.
+  await prisma.trading_accounts.updateMany({ where: { id: accountId, max_open_positions: { lt: 24 } }, data: { max_open_positions: 24 } });
   let state = await accountState(WS, def.key);
   const open = state.positions.filter((p) => p.status === "abierta" || p.status === "pendiente");
   for (const pos of open) {
@@ -362,9 +367,67 @@ async function tramosTurn(def: KamikazeDef, accountId: string, market: Ticker[],
         : "El mercado está fuerte, pero Bitcoin no está en fase de ataque: fuera del mercado";
     return void (await note(open.length ? `Vende todo: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : why));
   }
+  // GESTOR de TRAMOS (15/12/2026, lab «tramos2»): cuando el tramo ya gana un +10 % desde que entró, otra posición
+  // igual en cada moneda (a crédito, como un x1 extra) hasta que se acabe el tramo. Una sola vez por tramo.
+  const isAdd = (k: string | null | undefined) => !!k && k.includes(":doble:");
+  const metas = await prisma.trading_positions.findMany({ where: { id: { in: open.map((p) => p.id) } }, select: { id: true, signal_key: true } });
+  const addIds = new Set(metas.filter((m) => isAdd(m.signal_key)).map((m) => m.id));
+  const base = open.filter((p) => !addIds.has(p.id) && p.entryPrice);
+  if (base.length && !addIds.size) {
+    let cost = 0, value = 0;
+    for (const p of base) {
+      const px = market.find((t) => `${t.base}-EUR` === p.symbol)?.price ?? p.lastPrice ?? p.entryPrice!;
+      cost += p.quantity * p.entryPrice!;
+      value += p.quantity * px;
+    }
+    const gain = cost > 0 ? value / cost - 1 : 0;
+    if (gain >= TRAMOS_ADD_AT) {
+      const doubled: string[] = [];
+      for (const p of base) {
+        const px = market.find((t) => `${t.base}-EUR` === p.symbol)?.price ?? null;
+        if (!px) continue;
+        try {
+          await placeOrder(
+            WS,
+            null,
+            {
+              symbol: p.symbol,
+              direction: "long",
+              quantity: p.quantity,
+              stop: px * 0.3,
+              target: px * 10,
+              execution: "now",
+              maxHoldDays: null,
+              margin: true,
+              notes: `${def.name}: el tramo ya gana un ${(gain * 100).toFixed(1).replace(".", ",")} %. El GESTOR dobla la posición hasta que se acabe el tramo.`,
+              source: "agente",
+              signalKey: `tramos:doble:${p.symbol}:${Date.now()}`,
+              features: { engine: def.engine, gestor: "T v1", tramoGainPct: gain * 100 },
+            },
+            def.key,
+          );
+          doubled.push(p.symbol.replace(/-EUR$/, ""));
+        } catch (e) {
+          actions.push(`${p.symbol}: no pudo doblar (${e instanceof Error ? e.message.slice(0, 100) : "error"})`);
+        }
+      }
+      if (doubled.length) {
+        actions.push(`Refuerza: dobla ${doubled.join(", ")} (el tramo gana +${(gain * 100).toFixed(1).replace(".", ",")} %)`);
+        state = await accountState(WS, def.key);
+        await snapshotEquity(accountId, state.summary.equity, state.summary.cash, state.summary.invested);
+        return void (await note(`Tramo de subida que ya gana +${(gain * 100).toFixed(1).replace(".", ",")} %: dobla la posición`));
+      }
+    }
+  }
   // Tramo de subida: las monedas grandes que falten, a partes iguales del patrimonio.
   const coins = (def.coins ?? []).filter((b) => market.some((t) => t.base === b && t.price > 0));
   const held = new Set(open.map((p) => p.symbol.replace(/-EUR$/, "")));
+  // Ya doblado: no compra más monedas sueltas (el tramo sigue con lo que tiene).
+  if (addIds.size) {
+    state = await accountState(WS, def.key);
+    await snapshotEquity(accountId, state.summary.equity, state.summary.cash, state.summary.invested);
+    return void (await note(`Tramo de subida, doblado: mantiene ${base.length} monedas grandes x2`));
+  }
   const missing = coins.filter((b) => !held.has(b));
   const bought: string[] = [];
   for (const b of missing) {
