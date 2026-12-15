@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronRight, Folder, FolderOpen, Loader2, Search, Users } from "lucide-react";
+import { ChevronRight, FileText, Folder, FolderOpen, Loader2, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 type DriveFolder = { id: string; name: string; shared: boolean };
+type DriveDoc = { id: string; name: string; modifiedAt: string | null };
 type Crumb = { id: string; name: string };
 const ROOTS: Crumb[] = [{ id: "root", name: "Mi unidad" }, { id: "shared", name: "Compartido conmigo" }];
 
@@ -16,6 +17,8 @@ export function DriveFolderPicker({ open, onOpenChange, onChosen }: {
   const [path, setPath] = useState<Crumb[]>([ROOTS[0]]);
   const [folders, setFolders] = useState<DriveFolder[]>([]);
   const [more, setMore] = useState(false);
+  const [files, setFiles] = useState<DriveDoc[]>([]);
+  const [filesTotal, setFilesTotal] = useState(0);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -29,8 +32,8 @@ export function DriveFolderPicker({ open, onOpenChange, onChosen }: {
     setLoading(true); setError(null);
     fetch(`/api/connectors/google-drive/folders?${new URLSearchParams({ parent: current.id, ...(search ? { q: search } : {}) })}`)
       .then(async r => { const json = await r.json(); if (!r.ok) throw new Error(json.error ?? "No se pudieron leer las carpetas"); return json; })
-      .then(json => { if (!cancelled) { setFolders(json.folders); setMore(json.more); } })
-      .catch(e => { if (!cancelled) { setFolders([]); setError(e instanceof Error ? e.message : String(e)); } })
+      .then(json => { if (!cancelled) { setFolders(json.folders); setMore(json.more); setFiles(json.files ?? []); setFilesTotal(json.filesTotal ?? 0); } })
+      .catch(e => { if (!cancelled) { setFolders([]); setFiles([]); setFilesTotal(0); setError(e instanceof Error ? e.message : String(e)); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [open, current.id, search]);
@@ -50,7 +53,7 @@ export function DriveFolderPicker({ open, onOpenChange, onChosen }: {
     <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
       <div className="border-b border-slate-200 px-5 py-4">
         <DialogTitle className="text-base font-semibold text-slate-900">Elegir carpeta de Drive</DialogTitle>
-        <DialogDescription className="mt-0.5 text-xs text-slate-500">Se leerán los PDF e imágenes que estén directamente en esta carpeta. Elegirla no importa nada todavía.</DialogDescription>
+        <DialogDescription className="mt-0.5 text-xs text-slate-500">Entra en la carpeta donde guardas las facturas: verás sus documentos. Elegirla no importa nada todavía.</DialogDescription>
       </div>
       <div className="flex gap-1 border-b border-slate-100 px-5 pt-3">
         {ROOTS.map(root => <button key={root.id} type="button" onClick={() => go([root])}
@@ -70,20 +73,27 @@ export function DriveFolderPicker({ open, onOpenChange, onChosen }: {
         </form>
       </div>
       <div className="min-h-48 flex-1 overflow-y-auto px-3 pb-3">
-        {loading ? <p className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" />Cargando carpetas…</p>
+        {loading ? <p className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" />Abriendo la carpeta…</p>
           : error ? <p className="px-2 py-6 text-sm text-rose-600">{error}</p>
-          : folders.length ? <ul>{folders.map(f => <li key={f.id}>
+          : folders.length || files.length ? <ul>{folders.map(f => <li key={f.id}>
             <button type="button" onClick={() => go([...path, { id: f.id, name: f.name }])}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
               <Folder className="size-4 shrink-0 text-slate-400" /><span className="min-w-0 flex-1 truncate">{f.name}</span>
               {f.shared && <span className="text-[11px] text-slate-400">compartida</span>}<ChevronRight className="size-4 text-slate-300" />
             </button></li>)}
-            {more && <li className="px-3 py-2 text-xs text-slate-500">Hay más carpetas: usa el buscador.</li>}</ul>
-          : <p className="px-2 py-10 text-center text-sm text-slate-500">{search ? "Ninguna carpeta coincide." : "No hay subcarpetas aquí."}</p>}
+            {more && <li className="px-3 py-2 text-xs text-slate-500">Hay más carpetas: usa el buscador.</li>}
+            {/* Its documents, to see what the folder holds (they are imported later, from «Importar»). */}
+            {files.map(f => <li key={f.id} className="flex items-center gap-2.5 px-3 py-1.5 text-sm text-slate-500">
+              <FileText className="size-4 shrink-0 text-slate-300" /><span className="min-w-0 flex-1 truncate">{f.name}</span>
+              {f.modifiedAt && <span className="shrink-0 text-[11px] text-slate-400">{new Date(f.modifiedAt).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" })}</span>}
+            </li>)}
+            {filesTotal > files.length && <li className="px-3 py-2 text-xs text-slate-500">… y {filesTotal - files.length} documentos más.</li>}</ul>
+          : <p className="px-2 py-10 text-center text-sm text-slate-500">{search ? "Ninguna carpeta coincide." : current.id === "shared" ? "No hay carpetas compartidas contigo." : "Esta carpeta está vacía."}</p>}
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/60 px-5 py-3">
-        <span className="min-w-0 truncate text-xs text-slate-500">{current.id === "shared" ? "Entra en una carpeta compartida para elegirla" : <>Carpeta: <b className="text-slate-800">{current.name}</b></>}</span>
-        <Button variant="corporate" disabled={saving || current.id === "shared"} onClick={choose}>{saving ? "Guardando…" : "Usar esta carpeta"}</Button>
+        <span className="min-w-0 truncate text-xs text-slate-500">{current.id === "shared" ? "Entra en una carpeta compartida para elegirla"
+          : <><b className="text-slate-800">{current.name}</b>{!loading && ` · ${filesTotal} documento${filesTotal === 1 ? "" : "s"}`}</>}</span>
+        <Button variant="corporate" disabled={saving || loading || current.id === "shared"} onClick={choose}>{saving ? "Guardando…" : "Seleccionar esta carpeta"}</Button>
       </div>
     </DialogContent>
   </Dialog>;
