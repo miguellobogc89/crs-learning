@@ -25,30 +25,39 @@ export function batchState(b: BatchRow): BatchState {
 }
 
 export type FileStatus = "sin_traer" | "procesando" | "por_guardar" | "guardado" | "sin_datos" | "error" | "repetido" | "no_legible";
-export type RegistryRow = { outcome: string; detail: string | null; md5: string | null; importId: string | null; syncedAt: string; importFileId?: string | null };
+export type RegistryRow = { outcome: string; detail: string | null; md5: string | null; importId: string | null; syncedAt: string; importFileId?: string | null; hash?: string | null };
+/** `archivoId`: the imported document whose data is in the app (for a copy, the original's), to open it in «Facturas». */
 export type FileRow = {
   id: string; nombre: string; modificado: string | null; tamano: number | null;
-  estado: FileStatus; fase: string | null; detalle: string | null; loteId: string | null; traido: string | null;
+  estado: FileStatus; fase: string | null; detalle: string | null; loteId: string | null; traido: string | null; archivoId: string | null;
 };
+/** The document already in the app with a given content: its name and imported file. */
+export type Original = { nombre: string; archivoId: string };
 
 /**
  * `withData`: import files that saved something (an invoice or ticket read with a reviewed field set, or a template's
  * records). A saved import whose file is not among them was read but kept no data: its type has no table yet.
  */
-export function fileRows(files: DriveFile[], registry: Map<string, RegistryRow>, batches: Map<string, BatchState>, withData?: Set<string>): FileRow[] {
+export function fileRows(files: DriveFile[], registry: Map<string, RegistryRow>, batches: Map<string, BatchState>, withData?: Set<string>,
+  originals?: Map<string, Original>): FileRow[] {
   return files.map(f => {
-    const base = { id: f.id, nombre: f.name, modificado: f.modifiedAt, tamano: f.size, fase: null, detalle: null, loteId: null, traido: null };
+    const base = { id: f.id, nombre: f.name, modificado: f.modifiedAt, tamano: f.size, fase: null, detalle: null, loteId: null, traido: null, archivoId: null };
     const r = registry.get(f.id);
     if (!r) return { ...base, estado: "sin_traer" as const };
     if (f.md5 && r.md5 && f.md5 !== r.md5) return { ...base, estado: "sin_traer" as const, detalle: "Cambió en Drive después de traerlo" };
     const seen = { ...base, traido: r.syncedAt };
-    if (r.outcome === "duplicado") return { ...seen, estado: "repetido" as const, detalle: r.detail };
+    if (r.outcome === "duplicado") {
+      // Which document it copies, when known: «Copia de "Factura JLA 25.906.pdf"».
+      const original = r.hash ? originals?.get(r.hash) : undefined;
+      return { ...seen, estado: "repetido" as const, detalle: original && original.nombre !== f.name ? `Copia de «${original.nombre}»` : r.detail, archivoId: original?.archivoId ?? null };
+    }
     if (r.outcome === "omitido") return { ...seen, estado: "no_legible" as const, detalle: r.detail };
     const batch = r.importId ? batches.get(r.importId) : undefined;
     if (!batch) return { ...seen, estado: "error" as const, detalle: "Su importación ya no existe" };
     if (batch.estado === "guardado" && withData && r.importFileId && !withData.has(r.importFileId))
       return { ...seen, estado: "sin_datos" as const, fase: batch.fase, detalle: "Su tipo de documento todavía no tiene tabla: créala en «Documentos sin tabla»", loteId: r.importId };
-    return { ...seen, estado: batch.estado, fase: batch.fase, detalle: batch.error, loteId: r.importId };
+    return { ...seen, estado: batch.estado, fase: batch.fase, detalle: batch.error, loteId: r.importId,
+      archivoId: batch.estado === "guardado" ? r.importFileId ?? null : null };
   });
 }
 

@@ -96,7 +96,7 @@ function InvoiceList({ rows, party }: { rows: InvoiceRow[]; party: "emisor" | "r
   })}</ul>;
 }
 
-export type AnalyticsParams = { view?: string; table?: string; periodo?: string; tab?: string; sintabla?: string; pendiente?: string };
+export type AnalyticsParams = { view?: string; table?: string; periodo?: string; tab?: string; sintabla?: string; pendiente?: string; documento?: string };
 
 /**
  * Analítica (Panel and Tablas). With `home` it is «Inicio»: only the Panel, full width, under the «Inicio» title,
@@ -142,9 +142,11 @@ export async function renderAnalytics(params: AnalyticsParams, { home = false, f
         {duplicated.length > 0 && <DuplicateLinesReview issues={duplicated} canEdit={canEdit} />}
         {proposals.length > 0 && <CorrectionAgent proposals={proposals} canEdit={canEdit} />}
       </div>}
-      <DataTable key={`${table.key}|${params.pendiente ?? ""}`} table={table} canEdit canManage={canEdit} companies={table.key === "facturas" || table.key === "ventas" ? companyOptions(data) : []}
+      <DataTable key={`${table.key}|${params.pendiente ?? ""}|${params.documento ?? ""}`} table={table} canEdit canManage={canEdit} companies={table.key === "facturas" || table.key === "ventas" ? companyOptions(data) : []}
         invoices={table.key === "compras" ? invoiceOptions(data) : []}
-        initialFilters={params.pendiente && table.columns.some(c => c.key === params.pendiente) ? { [params.pendiente]: "__empty" } : {}} /></div>;
+        // «Ver en Facturas» from the Drive documents: only the rows read from that document.
+        initialFilters={{ ...(params.pendiente && table.columns.some(c => c.key === params.pendiente) ? { [params.pendiente]: "__empty" } : {}),
+          ...(params.documento && table.columns.some(c => c.key === "documento") ? { documento: params.documento } : {}) }} /></div>;
   } else if (view === "tablas") {
     // No overview of tables any more: «Tablas» opens the most used one.
     redirect("/analytics?view=tablas&table=compras");

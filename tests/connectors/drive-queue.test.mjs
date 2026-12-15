@@ -32,6 +32,10 @@ test('file rows: not brought, changed in Drive, repeated, unreadable, and the st
  const saved=st.fileRows([f('b')],new Map([['b',{outcome:'importado',detail:null,md5:'m',importId:'L2',importFileId:'IF-B',syncedAt:'t'}]]),new Map([['L2',{estado:'guardado',fase:'completado',error:null}]]),new Set());
  assert.equal(saved[0].estado,'sin_datos','saved, but nothing kept: its type has no table');
  assert.equal(st.fileRows([f('b')],new Map([['b',{outcome:'importado',detail:null,md5:'m',importId:'L2',importFileId:'IF-B',syncedAt:'t'}]]),new Map([['L2',{estado:'guardado',fase:'completado',error:null}]]),new Set(['IF-B']))[0].estado,'guardado');
+ const savedRow=st.fileRows([f('b')],new Map([['b',{outcome:'importado',detail:null,md5:'m',importId:'L2',importFileId:'IF-B',syncedAt:'t'}]]),new Map([['L2',{estado:'guardado',fase:'completado',error:null}]]),new Set(['IF-B']))[0];
+ assert.equal(savedRow.archivoId,'IF-B','a saved file links to its data');
+ const copy=st.fileRows([f('c')],new Map([['c',{outcome:'duplicado',detail:'Ya estaba importado (mismo contenido)',md5:'m',importId:null,syncedAt:'t',hash:'H'}]]),new Map(),new Set(),new Map([['H',{nombre:'Factura 25.906.pdf',archivoId:'IF-O'}]]))[0];
+ assert.equal(copy.estado,'repetido'); assert.equal(copy.detalle,'Copia de «Factura 25.906.pdf»'); assert.equal(copy.archivoId,'IF-O');
  assert.deepEqual(st.chunks([1,2,3,4,5],2),[[1,2],[3,4],[5]]);
 });
 

@@ -10,16 +10,19 @@ import { IntakeQueue, saveClean, type QueueItem, type SaveOutcome } from "./inta
 import { DriveDoubtsDialog } from "./drive-doubts-dialog";
 
 type FileStatus = "sin_traer" | "procesando" | "por_guardar" | "guardado" | "sin_datos" | "error" | "repetido" | "no_legible";
-type Row = { id: string; nombre: string; modificado: string | null; tamano: number | null; estado: FileStatus; fase: string | null; detalle: string | null; loteId: string | null; traido: string | null };
+type Row = { id: string; nombre: string; modificado: string | null; tamano: number | null; estado: FileStatus; fase: string | null; detalle: string | null; loteId: string | null; traido: string | null; archivoId: string | null };
+/** «Ya en la app»: saved, or an identical copy of something saved. One filter for both. */
+type Filter = FileStatus | "todos" | "en_app";
+const IN_APP: FileStatus[] = ["guardado", "repetido"];
 type Data = { carpeta: string; archivos: Row[]; recuento: Record<FileStatus, number>; listaIncompleta: boolean; canManage: boolean };
 
 const GROUP = 20;
-const LABEL: Record<FileStatus, string> = { sin_traer: "Sin traer", procesando: "En proceso", por_guardar: "Por guardar", guardado: "Guardado", sin_datos: "Sin datos (sin tabla)", error: "Con error", repetido: "Repetido", no_legible: "No legible" };
+const LABEL: Record<FileStatus, string> = { sin_traer: "Sin traer", procesando: "En proceso", por_guardar: "Por guardar", guardado: "Ya en la app", sin_datos: "Sin datos (sin tabla)", error: "Con error", repetido: "Ya estaba (copia)", no_legible: "No legible" };
 const CHIP: Record<FileStatus, string> = {
   sin_traer: "bg-slate-100 text-slate-600", procesando: "bg-[#0A58FF]/10 text-[#0A58FF]", por_guardar: "bg-amber-50 text-amber-700",
   guardado: "bg-emerald-50 text-emerald-700", sin_datos: "bg-amber-50 text-amber-700", error: "bg-rose-50 text-rose-700", repetido: "bg-slate-50 text-slate-500", no_legible: "bg-slate-50 text-slate-500",
 };
-const FILTERS: (FileStatus | "todos")[] = ["todos", "sin_traer", "procesando", "por_guardar", "guardado", "sin_datos", "error", "repetido", "no_legible"];
+const FILTERS: Filter[] = ["todos", "sin_traer", "en_app", "procesando", "por_guardar", "sin_datos", "error", "no_legible"];
 const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const chunks = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
@@ -31,7 +34,7 @@ const chunks = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(
 export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<FileStatus | "todos">("todos");
+  const [filter, setFilter] = useState<Filter>("todos");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [queue, setQueue] = useState<Map<string, QueueItem>>(new Map());
   const [bringing, setBringing] = useState<{ done: number; total: number } | null>(null);
@@ -78,7 +81,8 @@ export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
     for (const r of rows) c[r.estado]++;
     return c;
   }, [rows]);
-  const visible = filter === "todos" ? rows : rows.filter(r => r.estado === filter);
+  const inApp = counts.guardado + counts.repetido;
+  const visible = filter === "todos" ? rows : filter === "en_app" ? rows.filter(r => IN_APP.includes(r.estado)) : rows.filter(r => r.estado === filter);
   const notBrought = rows.filter(r => r.estado === "sin_traer").map(r => r.id);
   const toSave = [...new Set(rows.filter(r => r.estado === "por_guardar" && r.loteId).map(r => r.loteId!))];
   const failed = [...new Set(rows.filter(r => r.estado === "error" && r.fase === "lectura" && r.loteId).map(r => r.loteId!))];
@@ -139,9 +143,9 @@ export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
 
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-4">
-      {([["sin_traer", "Sin traer"], ["procesando", "En proceso"], ["por_guardar", "Por guardar"], ["guardado", "Guardados"]] as [FileStatus, string][]).map(([k, label]) =>
+      {([["sin_traer", "Sin traer", counts.sin_traer], ["en_app", "Ya en la app", inApp], ["procesando", "En proceso", counts.procesando], ["por_guardar", "Por guardar", counts.por_guardar]] as [Filter, string, number][]).map(([k, label, n]) =>
         <button key={k} type="button" onClick={() => setFilter(k)} className={cn("rounded-xl border bg-white px-4 py-3 text-left", filter === k ? "border-[#0A58FF]" : "border-slate-200 hover:border-slate-300")}>
-          <p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-0.5 text-2xl font-semibold tabular-nums text-slate-900">{counts[k]}</p></button>)}
+          <p className="text-xs font-medium text-slate-500">{label}</p><p className={cn("mt-0.5 text-2xl font-semibold tabular-nums", k === "en_app" ? "text-emerald-700" : "text-slate-900")}>{n}</p></button>)}
     </div>
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -169,7 +173,7 @@ export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
       <div className="flex flex-wrap gap-1 border-b border-slate-200 px-3 py-2">
         {FILTERS.map(f => <button key={f} type="button" onClick={() => setFilter(f)}
           className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", filter === f ? "bg-[#EDF3FF] text-[#0A58FF]" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800")}>
-          {f === "todos" ? `Todos (${rows.length})` : `${LABEL[f]} (${counts[f]})`}</button>)}
+          {f === "todos" ? `Todos (${rows.length})` : f === "en_app" ? `Ya en la app (${inApp})` : `${LABEL[f]} (${counts[f]})`}</button>)}
       </div>
       <div className="max-h-[60vh] overflow-auto">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
@@ -180,7 +184,7 @@ export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
             <th className="px-3 py-2.5 font-semibold">Documento</th><th className="whitespace-nowrap px-3 py-2.5 font-semibold">Modificado en Drive</th>
             <th className="px-3 py-2.5 font-semibold">Estado</th><th className="px-3 py-2.5 font-semibold">Detalle</th><th className="px-3 py-2.5" />
           </tr></thead>
-          <tbody>{visible.map(r => <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+          <tbody>{visible.map(r => <tr key={r.id} className={cn("border-t border-slate-100 hover:bg-slate-50/60", IN_APP.includes(r.estado) && "bg-emerald-50/30")}>
             <td className="px-3 py-2">{canManage && r.estado === "sin_traer" && <input type="checkbox" aria-label={`Seleccionar ${r.nombre}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} />}</td>
             <td className="max-w-[320px] truncate px-3 py-2 text-slate-800" title={r.nombre}>{r.nombre}</td>
             <td className="whitespace-nowrap px-3 py-2 text-slate-500">{day(r.modificado)}</td>
@@ -188,7 +192,9 @@ export function DriveFilesManager({ libraryId }: { libraryId: string | null }) {
               {r.estado === "procesando" && r.fase ? `${LABEL.procesando} · ${PHASE_NAMES[r.fase] ?? r.fase}` : LABEL[r.estado]}</span></td>
             <td className="max-w-[300px] truncate px-3 py-2 text-xs text-slate-500" title={r.detalle ?? ""}>{r.detalle ?? (r.loteId ? `Lote ${r.loteId.slice(0, 8)}` : "")}</td>
             <td className="whitespace-nowrap px-3 py-2 text-right">
-              {canManage && r.loteId && (r.estado === "por_guardar" || r.estado === "guardado") && <button type="button" className="text-xs font-medium text-[#0A58FF] hover:underline" onClick={() => setOpened(r.loteId)}>{r.estado === "por_guardar" ? "Revisar" : "Ver"}</button>}
+              {/* What it became in the app: its rows in «Facturas» (for a copy, the original's). */}
+              {r.archivoId && IN_APP.includes(r.estado) && <a href={`/analytics?view=tablas&table=facturas&documento=${r.archivoId}`} className="mr-3 text-xs font-medium text-emerald-700 hover:underline">Ver en Facturas</a>}
+              {canManage && r.loteId && (r.estado === "por_guardar" || r.estado === "guardado") && <button type="button" className="text-xs font-medium text-[#0A58FF] hover:underline" onClick={() => setOpened(r.loteId)}>{r.estado === "por_guardar" ? "Revisar" : "Ver lectura"}</button>}
               {canManage && r.loteId && r.estado === "error" && (r.fase === "lectura"
                 ? <button type="button" className="text-xs font-medium text-[#0A58FF] hover:underline" onClick={() => void resume(r.loteId!)}>Continuar</button>
                 : <button type="button" className="text-xs font-medium text-[#0A58FF] hover:underline" onClick={() => setOpened(r.loteId)}>Ver</button>)}
