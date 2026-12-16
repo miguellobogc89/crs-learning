@@ -1,7 +1,11 @@
 "use client";
 // Mercado · previsión frente a realidad (15/12/2026): cada día, lo que dijo el SEMÁFORO al empezar el día (Bajista,
-// Lateral o Alcista) y, debajo, lo que hizo después el índice cripto en los 7 días siguientes. Así se ve de un vistazo
-// si acierta. Los últimos 7 días aún no tienen realidad (se rellena sola pasada una semana).
+// Lateral o Alcista) y, debajo, lo que hizo después el índice cripto en los 7 días siguientes. Los últimos 7 días aún
+// no tienen realidad (se rellena sola pasada una semana).
+// 16/12/2026: ya no se mide «acierto» (en un periodo que solo cae, cualquier «Bajista» acierta: daba un 90 % engañoso).
+// Se compara lo que hizo el mercado tras cada estado con lo normal en el mismo periodo. Estudio de 6 años
+// (2021-2026, 2.167 días): la dirección la acierta un 53 % frente al 50 % del azar; su valor está en el tamaño del
+// movimiento (tras «Alcista», subidas de más del 10 % el 23 % de las semanas frente a caídas así el 10 %).
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { api, pct } from "./format";
 import { useTradingRefresh } from "./navigation";
@@ -25,13 +29,16 @@ const RANGES = [
 const dayLabel = (d: string, long = false) =>
   new Intl.DateTimeFormat("es-ES", long ? { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
-/** ¿Acertó? Bajista si luego cae, Alcista si luego sube, Lateral si se mueve poco. */
-function hit(r: Row): boolean | null {
-  if (r.d7 === null) return null;
-  if (r.state === "flojo") return r.d7 < 0;
-  if (r.state === "fuerte") return r.d7 > 0;
-  return Math.abs(r.d7) < FLAT;
+/** ¿Fue en la dirección prevista? Solo tiene sentido para Bajista y Alcista. */
+function sameWay(r: Row): boolean | null {
+  if (r.d7 === null || r.state === "lateral") return null;
+  return r.state === "flojo" ? r.d7 < 0 : r.d7 > 0;
 }
+const avgOf = (xs: Row[]) => (xs.length ? xs.reduce((a, r) => a + (r.d7 ?? 0), 0) / xs.length : null);
+const shareOf = (xs: Row[], f: (r: Row) => boolean) => (xs.length ? xs.filter(f).length / xs.length : null);
+const down = (r: Row) => (r.d7 ?? 0) < 0;
+const up = (r: Row) => (r.d7 ?? 0) > 0;
+const flat = (r: Row) => Math.abs(r.d7 ?? 0) < FLAT;
 
 export function SemaforoHistory() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -54,13 +61,16 @@ export function SemaforoHistory() {
   }, [rows]);
 
   const shown = useMemo(() => (rows ?? []).slice(0, days).reverse(), [rows, days]);
+  // Lo normal en el periodo frente a lo que pasó tras cada estado.
   const stats = useMemo(() => {
     const done = shown.filter((r) => r.d7 !== null);
-    const by = (s: State) => {
-      const xs = done.filter((r) => r.state === s);
-      return { n: xs.length, hits: xs.filter((r) => hit(r)).length, avg: xs.length ? xs.reduce((a, r) => a + (r.d7 ?? 0), 0) / xs.length : null };
+    const of = (st: State) => done.filter((r) => r.state === st);
+    return {
+      all: { n: done.length, avg: avgOf(done), down: shareOf(done, down), up: shareOf(done, up), flat: shareOf(done, flat) },
+      flojo: { n: of("flojo").length, avg: avgOf(of("flojo")), share: shareOf(of("flojo"), down) },
+      lateral: { n: of("lateral").length, avg: avgOf(of("lateral")), share: shareOf(of("lateral"), flat) },
+      fuerte: { n: of("fuerte").length, avg: avgOf(of("fuerte")), share: shareOf(of("fuerte"), up) },
     };
-    return { n: done.length, hits: done.filter((r) => hit(r)).length, flojo: by("flojo"), lateral: by("lateral"), fuerte: by("fuerte") };
   }, [shown]);
 
   if (rows === null) return <div className="h-64 animate-pulse rounded-2xl bg-slate-50" />;
@@ -102,23 +112,33 @@ export function SemaforoHistory() {
         </div>
       </div>
 
-      {/* Acierto: global y por estado, con lo que hizo el mercado de media después. */}
+      {/* Qué hizo el mercado en los 7 días siguientes a cada estado, frente a lo normal en el mismo periodo. */}
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Acierto</dt>
-          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{stats.n ? `${Math.round((stats.hits / stats.n) * 100)} %` : "—"}</dd>
-          <dd className="text-[11px] text-slate-500">{stats.n ? `${stats.hits} de ${stats.n} días` : "aún sin evaluar"}</dd>
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Lo normal</dt>
+          <dd className={`mt-0.5 text-xl font-bold tabular-nums ${(stats.all.avg ?? 0) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{stats.all.avg === null ? "—" : pct(stats.all.avg * 100, 1)}</dd>
+          <dd className="text-[11px] leading-snug text-slate-500">
+            {stats.all.n ? <>de media en 7 días · bajó {Math.round((stats.all.down ?? 0) * 100)} % de las veces · {stats.all.n} días</> : "aún sin evaluar"}
+          </dd>
         </div>
-        {(["flojo", "lateral", "fuerte"] as State[]).map((s) => {
-          const x = stats[s];
+        {(["flojo", "lateral", "fuerte"] as State[]).map((st) => {
+          const x = stats[st];
+          const base = st === "flojo" ? stats.all.down : st === "fuerte" ? stats.all.up : stats.all.flat;
+          const what = st === "flojo" ? "bajó" : st === "fuerte" ? "subió" : "se movió menos de un 3 %";
           return (
-            <div key={s} className="rounded-xl bg-slate-50 px-3 py-2.5">
+            <div key={st} className="rounded-xl bg-slate-50 px-3 py-2.5">
               <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <span className="h-2 w-2 rounded-full" style={{ background: META[s].fill }} /> {META[s].label}
+                <span className="h-2 w-2 rounded-full" style={{ background: META[st].fill }} /> Tras {META[st].label}
               </dt>
-              <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{x.n ? `${Math.round((x.hits / x.n) * 100)} %` : "—"}</dd>
-              <dd className="text-[11px] text-slate-500">
-                {x.n ? <>{x.hits} de {x.n} · después <span className={(x.avg ?? 0) >= 0 ? "text-emerald-600" : "text-red-600"}>{pct((x.avg ?? 0) * 100, 1)}</span> de media</> : "sin días"}
+              <dd className={`mt-0.5 text-xl font-bold tabular-nums ${x.avg === null ? "text-slate-400" : x.avg >= 0 ? "text-emerald-600" : "text-red-600"}`}>{x.avg === null ? "—" : pct(x.avg * 100, 1)}</dd>
+              <dd className="text-[11px] leading-snug text-slate-500">
+                {x.n ? (
+                  <>
+                    de media · {what} {Math.round((x.share ?? 0) * 100)} % de las veces (normal {Math.round((base ?? 0) * 100)} %) · {x.n} días
+                  </>
+                ) : (
+                  "sin días en el periodo"
+                )}
               </dd>
             </div>
           );
@@ -142,7 +162,6 @@ export function SemaforoHistory() {
             if (r.d7 === null) return <rect key={`b${r.day}`} x={i * step + gap / 2} y={zero - 1} width={Math.max(1, step - gap)} height={2} fill="#e2e8f0" />;
             const y0 = yv(Math.max(0, r.d7));
             const y1 = yv(Math.min(0, r.d7));
-            const ok = hit(r);
             return (
               <rect
                 key={`b${r.day}`}
@@ -152,7 +171,7 @@ export function SemaforoHistory() {
                 height={Math.max(1, y1 - y0)}
                 rx={step > 6 ? 2 : 0}
                 fill={r.d7 >= 0 ? "#22c55e" : "#ef4444"}
-                opacity={(hover === null || hover === i ? 1 : 0.45) * (ok ? 1 : 0.55)}
+                opacity={hover === null || hover === i ? 1 : 0.45}
               />
             );
           })}
@@ -183,10 +202,12 @@ export function SemaforoHistory() {
                     <b className={`font-semibold tabular-nums ${(v ?? 0) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{pct((v ?? 0) * 100, 1)}</b>
                   </div>
                 ))}
-                <div className="flex items-baseline justify-between gap-4 leading-[18px]">
-                  <span className="text-slate-500">Resultado</span>
-                  <b className={`font-semibold ${hit(hr) ? "text-emerald-600" : "text-red-600"}`}>{hit(hr) ? "Acertó" : "Falló"}</b>
-                </div>
+                {sameWay(hr) !== null && (
+                  <div className="flex items-baseline justify-between gap-4 leading-[18px]">
+                    <span className="text-slate-500">Dirección</span>
+                    <b className={`font-semibold ${sameWay(hr) ? "text-emerald-600" : "text-red-600"}`}>{sameWay(hr) ? "La prevista" : "La contraria"}</b>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -194,8 +215,9 @@ export function SemaforoHistory() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[11px] leading-snug text-slate-400">
-          Acierta si tras Bajista el mercado cae, tras Alcista sube y tras Lateral se mueve menos de un {Math.round(FLAT * 100)} %. Barras más claras: días que falló.
+        <p className="max-w-2xl text-[11px] leading-snug text-slate-400">
+          Compara lo que hizo el mercado tras cada estado con lo normal en el mismo periodo: si todo el periodo cae, que «Bajista» acierte no dice nada.
+          En 6 años (2021-2026) la dirección coincide un 53 % de las veces (al azar, 50 %); lo que aporta es el tamaño: tras «Alcista» la semana sube más de un 10 % el 23 % de las veces y cae así el 10 %.
         </p>
         <div role="group" aria-label="Periodo" className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
           {RANGES.map((r) => (
