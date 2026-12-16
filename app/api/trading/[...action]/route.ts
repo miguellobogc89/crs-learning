@@ -9,6 +9,7 @@ import { listSignals } from "@/lib/trading/semaforo";
 import { INTERVALS, velas, type Interval } from "@/lib/trading/velas";
 import { listDetector, listVolatility } from "@/lib/trading/detectores/volatilidad";
 import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
+import { RANGE_EXTRA } from "@/lib/trading/detectores/rango-core";
 import { VOL_MARKETS, type VolMarket } from "@/lib/trading/detectores/volatilidad-core";
 import { getPulse } from "@/lib/trading/pulse/service";
 import { getSummary } from "@/lib/trading/summary";
@@ -96,8 +97,9 @@ export async function GET(req: Request, route: RouteContext) {
     }
     // Detector de rango del día de una moneda de CENTINELA.
     if (action === "detectores/rango") {
-      const m = (url.searchParams.get("moneda") ?? "BTC").toUpperCase();
-      if (!BIG_COINS.includes(m)) return fail("Moneda desconocida");
+      const raw = url.searchParams.get("moneda") ?? "BTC";
+      const m = RANGE_EXTRA.some((x) => x.key === raw) ? raw : raw.toUpperCase();
+      if (!BIG_COINS.includes(m) && !RANGE_EXTRA.some((x) => x.key === m)) return fail("Mercado desconocido");
       return NextResponse.json(await listDetector("rango", m));
     }
     // Velas de Bitcoin o del S&P 500 para Mercado: ?activo=btc|sp500&intervalo=1h|4h|1d|1w.

@@ -5,22 +5,48 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { dailyBars, tickers } from "../kamikaze/market";
 import { BIG_COINS } from "../kamikaze/roster";
-import { classifyRange, decideRanges, rangeOf, RANGE_VERSION, type DayBar } from "./rango-core";
+import { classifyRange, decideRanges, RANGE_EXTRA, rangeOf, RANGE_VERSION, type DayBar } from "./rango-core";
 
 const DETECTOR = "rango";
 const DAY = 86_400_000;
+
+/** Velas diarias de Yahoo (sesiones ya cerradas). */
+async function yahooBars(symbol: string, today: string): Promise<DayBar[]> {
+  const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2y&includePrePost=false`, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; Crussader/1.0)", Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Yahoo ${res.status} para ${symbol}`);
+  const j = (await res.json()) as { chart: { result?: { timestamp?: number[]; indicators: { quote: { open: (number | null)[]; high: (number | null)[]; low: (number | null)[]; close: (number | null)[] }[] } }[] } };
+  const r = j.chart.result?.[0];
+  const q = r?.indicators.quote[0];
+  if (!r?.timestamp || !q) return [];
+  const out: DayBar[] = [];
+  r.timestamp.forEach((t, i) => {
+    const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+    const day = new Date(t * 1000).toISOString().slice(0, 10);
+    if (o && h && l && c && o > 0 && l > 0 && day < today && (!out.length || out[out.length - 1].day !== day)) out.push({ day, o, h, l, c });
+  });
+  return out;
+}
 
 export async function runRange(): Promise<Record<string, { decided: number; scored: number; today: string | null }>> {
   const market = await tickers();
   const today = new Date(Math.floor(Date.now() / DAY) * DAY).toISOString().slice(0, 10);
   const out: Record<string, { decided: number; scored: number; today: string | null }> = {};
-  for (const coin of BIG_COINS) {
+  for (const coin of [...BIG_COINS, ...RANGE_EXTRA.map((x) => x.key)]) {
     try {
-      const t = market.find((x) => x.base === coin && x.pair.endsWith("EUR")) ?? market.find((x) => x.base === coin);
-      if (!t) continue;
-      const bars: DayBar[] = (await dailyBars(t.pair, 600))
-        .map((b) => ({ day: new Date(b.t).toISOString().slice(0, 10), o: b.o, h: b.h, l: b.l, c: b.c }))
-        .filter((b) => b.day < today && b.o > 0);
+      const extra = RANGE_EXTRA.find((x) => x.key === coin);
+      let bars: DayBar[];
+      if (extra) bars = await yahooBars(extra.yahoo, today);
+      else {
+        const t = market.find((x) => x.base === coin && x.pair.endsWith("EUR")) ?? market.find((x) => x.base === coin);
+        if (!t) continue;
+        bars = (await dailyBars(t.pair, 600))
+          .map((b) => ({ day: new Date(b.t).toISOString().slice(0, 10), o: b.o, h: b.h, l: b.l, c: b.c }))
+          .filter((b) => b.day < today && b.o > 0);
+      }
       const all = decideRanges(bars).slice(-400);
       const have = new Set(
         (await prisma.$queryRaw<{ day: string }[]>`SELECT day::text AS day FROM trading_detector_signals WHERE detector = ${DETECTOR} AND market = ${coin}`).map((r) => r.day),

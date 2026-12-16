@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { api } from "./format";
 import { useTradingRefresh } from "./navigation";
 import { VOL_MARKETS } from "@/lib/trading/detectores/volatilidad-core";
+import { RANGE_EXTRA } from "@/lib/trading/detectores/rango-core";
 
 type Row = { day: string; state: string; pred: number; lo: number; hi: number; real: number | null; got: string | null; hit: boolean | null; big: boolean | null };
 type StateMeta = { label: string; band: string; dot: string; chip: string };
@@ -46,8 +47,11 @@ const VOL: Config = {
 
 const RANGE: Config = {
   title: "Rango del día · previsto frente a real",
-  intro: () => "Cada día, al empezar (hora UTC), el detector dice cuánto se moverá el precio de la moneda ese día, del máximo al mínimo: estrecho, normal o ancho frente a su último año. Acierta si el rango real cae en la misma franja.",
-  markets: ["BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX", "LINK", "DOT", "LTC", "TRX"].map((c) => ({ key: c, label: c, horizon: 1 })),
+  intro: () => "Cada día, al empezar, el detector dice cuánto se moverá el precio ese día, del máximo al mínimo: estrecho, normal o ancho frente a su último año. Acierta si el rango real cae en la misma franja. En cripto el día va de 00:00 a 00:00 UTC; en oro, plata, petróleo y Nasdaq 100, es la sesión del mercado.",
+  markets: [
+    ...["BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX", "LINK", "DOT", "LTC", "TRX"].map((c) => ({ key: c, label: c, horizon: 1, group: "Cripto" })),
+    ...RANGE_EXTRA.map((x) => ({ key: x.key, label: x.label, horizon: 1, group: x.group })),
+  ],
   url: (k) => `detectores/rango?moneda=${k}`,
   states: { estrecho: { label: "Estrecho", ...LOW }, normal: { label: "Normal", ...MID }, ancho: { label: "Ancho", ...HIGH } },
   pct: () => 100,
@@ -56,7 +60,7 @@ const RANGE: Config = {
   realLabel: () => "Real (del día)",
   normalHint: "rango del día; por debajo, estrecho; por encima, ancho",
   foot: () =>
-    "Detector R v1: mezcla el rango de ayer y la media de los últimos 7 y 30 días. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio (12 monedas, 2021-2026) acierta un 48,5 % (al azar, 33 %), en todas las monedas y todos los años.",
+    "Detector R v1: mezcla el rango de ayer y la media de los últimos 7 y 30 días. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio acierta un 48,5 % en las 12 monedas (2021-2026) y un 44-51 % en oro, plata, petróleo y Nasdaq 100 (desde 2001); al azar, 33 %.",
 };
 
 export function VolatilityHistory() {

@@ -12,6 +12,15 @@
 // Sin «server-only»: la usa también la pantalla.
 
 export const RANGE_VERSION = "R v1";
+// 16/12/2026: además, lo que se puede operar en Kraken Futures fuera de cripto (precios de Yahoo, sesión del mercado):
+// oro, plata, petróleo y Nasdaq 100. Prueba desde 2001: aciertan un 44-51 % (al azar, 33 %) y al menos un 41 % en cada
+// década; errores gordos, un 6 %.
+export const RANGE_EXTRA: { key: string; label: string; yahoo: string; group: string }[] = [
+  { key: "oro", label: "Oro", yahoo: "GC=F", group: "Materias primas" },
+  { key: "plata", label: "Plata", yahoo: "SI=F", group: "Materias primas" },
+  { key: "petroleo", label: "Petróleo", yahoo: "CL=F", group: "Materias primas" },
+  { key: "nasdaq100", label: "Nasdaq 100", yahoo: "^NDX", group: "Índices" },
+];
 export type RangeState = "estrecho" | "normal" | "ancho";
 export type DayBar = { day: string; o: number; h: number; l: number; c: number };
 export type RangeDecision = { day: string; state: RangeState; pred: number; lo: number; hi: number };
