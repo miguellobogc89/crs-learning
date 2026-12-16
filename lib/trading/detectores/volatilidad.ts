@@ -89,7 +89,12 @@ export async function runVolatility(): Promise<Record<string, { decided: number;
 export type VolRow = { day: string; state: string; pred: number; lo: number; hi: number; real: number | null; got: string | null; hit: boolean | null; big: boolean | null };
 
 export async function listVolatility(market: VolMarket, limit = 420): Promise<VolRow[]> {
+  return listDetector(DETECTOR, market, limit);
+}
+
+/** Decisiones guardadas de cualquier detector del equipo en un mercado, de la más antigua a la más reciente. */
+export async function listDetector(detector: string, market: string, limit = 420): Promise<VolRow[]> {
   const rows = await prisma.$queryRaw<{ day: string; state: string; inputs: { pred: number; lo: number; hi: number }; score: { real: number; got: string; hit: boolean; big: boolean } | null }[]>`
-    SELECT day::text AS day, state, inputs, score FROM trading_detector_signals WHERE detector = ${DETECTOR} AND market = ${market} ORDER BY day DESC LIMIT ${limit}`;
+    SELECT day::text AS day, state, inputs, score FROM trading_detector_signals WHERE detector = ${detector} AND market = ${market} ORDER BY day DESC LIMIT ${limit}`;
   return rows.reverse().map((r) => ({ day: r.day, state: r.state, ...r.inputs, real: r.score?.real ?? null, got: r.score?.got ?? null, hit: r.score?.hit ?? null, big: r.score?.big ?? null }));
 }

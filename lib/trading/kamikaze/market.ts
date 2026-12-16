@@ -144,6 +144,11 @@ export async function referencePrice(symbol: string): Promise<number | null> {
   return pair ? priceEur(pair) : null;
 }
 
+/** Velas diarias completas de un par (los últimos `days`, la de hoy incluida aunque no haya cerrado). */
+export async function dailyBars(pair: string, days = 400): Promise<Bar[]> {
+  return parseKlines(await get("/api/v3/klines", { symbol: pair, interval: "1d", limit: String(Math.min(1000, days)) }));
+}
+
 /** Cierres diarios de un par (los últimos `days`, el de hoy incluido aunque no haya cerrado). */
 export async function dailyCloses(pair: string, days = 240): Promise<{ t: number; c: number }[]> {
   return parseKlines(await get("/api/v3/klines", { symbol: pair, interval: "1d", limit: String(Math.min(1000, days)) })).map((b) => ({ t: b.t, c: b.c }));

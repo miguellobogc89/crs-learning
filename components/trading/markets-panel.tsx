@@ -14,7 +14,7 @@ import { ErrorNote, LoadingCard, PageTabs } from "./ui";
 import { PulsePanel } from "./pulse-panel";
 import { SemaforoHistory } from "./semaforo-history";
 import { MarketCharts } from "./market-charts";
-import { VolatilityHistory } from "./volatility-history";
+import { RangeHistory, VolatilityHistory } from "./volatility-history";
 import type { Overview } from "./trading-workspace";
 
 // Mercado (9/12/2026): el resumen del mercado y, en pestañas, el buscador de valores, noticias y aprende
@@ -74,6 +74,7 @@ export function MarketsPanel() {
                 <MarketCharts />
                 <SemaforoHistory />
                 <VolatilityHistory />
+                <RangeHistory />
               </>
             }
           />

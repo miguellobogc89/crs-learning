@@ -1,36 +1,88 @@
 "use client";
-// Mercado · detector de VOLATILIDAD (16/12/2026): por mercado, lo que previó cada día para los próximos H días
-// (tranquilo, normal o agitado) frente a lo que de verdad pasó. Misma idea que el gráfico del semáforo: dos líneas
-// (prevista y real), el fondo con el color de la previsión, las líneas de los tercios y, abajo, si acertó.
+// Mercado · detectores del equipo con tres franjas (16/12/2026): VOLATILIDAD (tranquilo/normal/agitado, por mercado)
+// y RANGO DEL DÍA (estrecho/normal/ancho, por moneda de CENTINELA). Lo que previó cada día frente a lo que pasó: dos
+// líneas (prevista y real), el fondo con el color de la previsión, los límites de la franja normal y, abajo, si acertó.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { api } from "./format";
 import { useTradingRefresh } from "./navigation";
-import { VOL_MARKETS, type VolMarket, type VolState } from "@/lib/trading/detectores/volatilidad-core";
+import { VOL_MARKETS } from "@/lib/trading/detectores/volatilidad-core";
 
-type Row = { day: string; state: VolState; pred: number; lo: number; hi: number; real: number | null; got: VolState | null; hit: boolean | null; big: boolean | null };
+type Row = { day: string; state: string; pred: number; lo: number; hi: number; real: number | null; got: string | null; hit: boolean | null; big: boolean | null };
+type StateMeta = { label: string; band: string; dot: string; chip: string };
+const LOW = { band: "rgba(59,130,246,0.09)", dot: "#3b82f6", chip: "bg-blue-50 text-blue-700" };
+const MID = { band: "rgba(100,116,139,0.07)", dot: "#94a3b8", chip: "bg-slate-100 text-slate-700" };
+const HIGH = { band: "rgba(245,158,11,0.13)", dot: "#f59e0b", chip: "bg-amber-50 text-amber-800" };
 
-const META: Record<VolState, { label: string; band: string; dot: string; chip: string }> = {
-  tranquilo: { label: "Tranquilo", band: "rgba(59,130,246,0.09)", dot: "#3b82f6", chip: "bg-blue-50 text-blue-700" },
-  normal: { label: "Normal", band: "rgba(100,116,139,0.07)", dot: "#94a3b8", chip: "bg-slate-100 text-slate-700" },
-  agitado: { label: "Agitado", band: "rgba(245,158,11,0.13)", dot: "#f59e0b", chip: "bg-amber-50 text-amber-800" },
+type Config = {
+  title: string;
+  /** Texto bajo el título (recibe la etiqueta del plazo). */
+  intro: (m: { horizon: number }) => string;
+  markets: { key: string; label: string; group?: string; horizon: number; year?: number }[];
+  url: (key: string) => string;
+  states: Record<string, StateMeta>;
+  /** De la medida guardada a % (anual en volatilidad, del día en rango). */
+  pct: (m: { year?: number }) => number;
+  aheadLabel: (m: { horizon: number }) => string;
+  predLabel: string;
+  realLabel: (m: { horizon: number }) => string;
+  normalHint: string;
+  foot: (key: string) => string;
 };
+
+const VOL: Config = {
+  title: "Volatilidad · prevista frente a real",
+  intro: (m) => `Cada día el detector dice si los próximos ${m.horizon} días serán tranquilos, normales o agitados, comparando con el último año. Acierta si la volatilidad real cae en la misma franja.`,
+  markets: VOL_MARKETS,
+  url: (k) => `detectores/volatilidad?mercado=${k}`,
+  states: { tranquilo: { label: "Tranquilo", ...LOW }, normal: { label: "Normal", ...MID }, agitado: { label: "Agitado", ...HIGH } },
+  pct: (m) => Math.sqrt(m.year ?? 252) * 100,
+  aheadLabel: (m) => `Próximos ${m.horizon} días`,
+  predLabel: "volatilidad prevista",
+  realLabel: (m) => `Real (de los ${m.horizon} días siguientes)`,
+  normalHint: "volatilidad al año; por debajo, tranquilo; por encima, agitado",
+  foot: (k) =>
+    `Detector V v1: mezcla la volatilidad de los últimos 5, 20 y 60 días${k === "nasdaq" ? " y el VIX" : ""}. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio desde 1995 acierta un 51-57 % según el mercado, y al menos un 46 % en cada década (al azar, un 33 %).`,
+};
+
+const RANGE: Config = {
+  title: "Rango del día · previsto frente a real",
+  intro: () => "Cada día, al empezar (hora UTC), el detector dice cuánto se moverá el precio de la moneda ese día, del máximo al mínimo: estrecho, normal o ancho frente a su último año. Acierta si el rango real cae en la misma franja.",
+  markets: ["BTC", "ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "AVAX", "LINK", "DOT", "LTC", "TRX"].map((c) => ({ key: c, label: c, horizon: 1 })),
+  url: (k) => `detectores/rango?moneda=${k}`,
+  states: { estrecho: { label: "Estrecho", ...LOW }, normal: { label: "Normal", ...MID }, ancho: { label: "Ancho", ...HIGH } },
+  pct: () => 100,
+  aheadLabel: () => "Hoy",
+  predLabel: "rango previsto",
+  realLabel: () => "Real (del día)",
+  normalHint: "rango del día; por debajo, estrecho; por encima, ancho",
+  foot: () =>
+    "Detector R v1: mezcla el rango de ayer y la media de los últimos 7 y 30 días. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio (12 monedas, 2021-2026) acierta un 48,5 % (al azar, 33 %), en todas las monedas y todos los años.",
+};
+
+export function VolatilityHistory() {
+  return <DetectorHistory cfg={VOL} />;
+}
+export function RangeHistory() {
+  return <DetectorHistory cfg={RANGE} />;
+}
 const PRED = "#f97316";
 const REAL = "#2563eb";
 const dayLabel = (d: string, long = false) =>
   new Intl.DateTimeFormat("es-ES", long ? { weekday: "short", day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
-export function VolatilityHistory() {
-  const [market, setMarket] = useState<VolMarket>("cripto");
+function DetectorHistory({ cfg }: { cfg: Config }) {
+  const META = cfg.states;
+  const [market, setMarket] = useState<string>(cfg.markets[0].key);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
-  const meta = VOL_MARKETS.find((m) => m.key === market)!;
-  const ann = Math.sqrt(meta.year) * 100; // volatilidad diaria → anual en %
+  const meta = cfg.markets.find((m) => m.key === market)!;
+  const ann = cfg.pct(meta);
 
   const load = useCallback(() => {
-    api<Row[]>(`detectores/volatilidad?mercado=${market}`).then(setRows, () => setRows([]));
-  }, [market]);
+    api<Row[]>(cfg.url(market)).then(setRows, () => setRows([]));
+  }, [market, cfg]);
   useEffect(() => {
     setRows(null);
     load();
@@ -52,9 +104,9 @@ export function VolatilityHistory() {
   // Mercados por grupos, en una fila que se desliza (son muchos).
   const tabs = (
     <div role="group" aria-label="Mercado" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 text-xs font-semibold [scrollbar-width:none]">
-      {VOL_MARKETS.map((m, i) => (
+      {cfg.markets.map((m, i) => (
         <span key={m.key} className="flex shrink-0 items-center gap-1">
-          {i > 0 && VOL_MARKETS[i - 1].group !== m.group && <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden />}
+          {i > 0 && cfg.markets[i - 1].group !== m.group && <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden />}
           <button type="button" aria-pressed={market === m.key} onClick={() => setMarket(m.key)} className={`whitespace-nowrap rounded-full px-3 py-1.5 ${market === m.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:text-slate-900"}`}>
             {m.label}
           </button>
@@ -65,10 +117,8 @@ export function VolatilityHistory() {
   const head = (
     <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">Volatilidad · prevista frente a real</h2>
-        <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
-          Cada día el detector dice si los próximos {meta.horizon} días serán tranquilos, normales o agitados, comparando con el último año. Acierta si la volatilidad real cae en la misma franja.
-        </p>
+        <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">{cfg.title}</h2>
+        <p className="mt-0.5 max-w-2xl text-sm text-slate-500">{cfg.intro(meta)}</p>
       </div>
       {tabs}
     </div>
@@ -113,7 +163,7 @@ export function VolatilityHistory() {
     });
     return d;
   };
-  const runs: { a: number; b: number; s: VolState }[] = [];
+  const runs: { a: number; b: number; s: string }[] = [];
   rows.forEach((r, i) => {
     const last = runs[runs.length - 1];
     if (last && last.s === r.state) last.b = i;
@@ -124,7 +174,7 @@ export function VolatilityHistory() {
   const h = axisY + 4;
   const labelIdx = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
   const hr = hover !== null ? rows[hover] : null;
-  const fmt = (v: number) => `${(v * ann).toFixed(0)} %`;
+  const fmt = (v: number) => `${(v * ann).toFixed(ann === 100 ? 1 : 0).replace(".", ",")} %`;
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     setHover(Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - rect.left) / rect.width) * w) / step))));
@@ -135,9 +185,9 @@ export function VolatilityHistory() {
       {head}
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Próximos {meta.horizon} días</dt>
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{cfg.aheadLabel(meta)}</dt>
           <dd className="mt-1"><span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${META[today.state].chip}`}>{META[today.state].label}</span></dd>
-          <dd className="mt-1 text-[11px] text-slate-500">volatilidad prevista {fmt(today.pred)} al año</dd>
+          <dd className="mt-1 text-[11px] text-slate-500">{cfg.predLabel} {fmt(today.pred)}</dd>
         </div>
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Acierta</dt>
@@ -152,7 +202,7 @@ export function VolatilityHistory() {
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Franja normal hoy</dt>
           <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{fmt(today.lo)}–{fmt(today.hi)}</dd>
-          <dd className="text-[11px] text-slate-500">volatilidad al año; por debajo, tranquilo; por encima, agitado</dd>
+          <dd className="text-[11px] text-slate-500">{cfg.normalHint}</dd>
         </div>
       </dl>
 
@@ -175,9 +225,9 @@ export function VolatilityHistory() {
         ) : (
           <>
             <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed" style={{ borderColor: PRED }} /> Prevista</span>
-            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: REAL }} /> Real (de los {meta.horizon} días siguientes)</span>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: REAL }} /> {cfg.realLabel(meta)}</span>
             <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dotted border-slate-500" /> Límites de la franja normal</span>
-            {(Object.keys(META) as VolState[]).map((s) => (
+            {Object.keys(META).map((s) => (
               <span key={s} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: META[s].dot, opacity: 0.5 }} /> {META[s].label}</span>
             ))}
           </>
@@ -205,9 +255,7 @@ export function VolatilityHistory() {
           {hover !== null && <line x1={xc(hover)} x2={xc(hover)} y1={top.y} y2={strip.y + strip.h} stroke="#475569" strokeDasharray="3 3" />}
         </svg>
       </div>
-      <p className="mt-3 max-w-2xl text-[11px] leading-snug text-slate-400">
-        Detector V v1: mezcla la volatilidad de los últimos 5, 20 y 60 días{market === "nasdaq" ? " y el VIX" : ""}. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio desde 1995 acierta un 51-57 % según el mercado, y al menos un 46 % en cada década (al azar, un 33 %).
-      </p>
+      <p className="mt-3 max-w-2xl text-[11px] leading-snug text-slate-400">{cfg.foot(market)}</p>
     </section>
   );
 }

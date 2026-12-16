@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
 import { runVolatility } from "@/lib/trading/detectores/volatilidad";
+import { runRange } from "@/lib/trading/detectores/rango";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   if (!isOfficialDeployment()) return notOfficial();
   try {
-    return NextResponse.json({ volatilidad: await runVolatility() });
+    return NextResponse.json({ volatilidad: await runVolatility(), rango: await runRange() });
   } catch (e) {
     console.error("[detectores] cron", e);
     return NextResponse.json({ error: "Fallaron los detectores" }, { status: 500 });
