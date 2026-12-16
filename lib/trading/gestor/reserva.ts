@@ -3,7 +3,12 @@
 // Idea de Miguel: mientras los agentes no usan el dinero de tu copia, ese dinero está en oro. Las copias de agentes de
 // cortos (CENTINELA…) solo tienen algo abierto ~6 % del tiempo; el resto, parado.
 // - Capital: lo asignado a tus copias de cortos en dinero real + lo que llevan ganado o perdido.
-// - Comprometido: la garantía de sus cortos abiertos. Parado = capital − comprometido → objetivo en oro (x1).
+// - «O v2» (16/12/2026): 70 % del capital en oro AL CONTADO (PAXG/EUR, sin coste por mantenerlo) y 30 % en euros en
+//   Kraken Futures como garantía de los cortos (con la copia a x5, cada corto usa ~5 %: da para 6 a la vez). Si los
+//   cortos abiertos necesitan más, se vende oro para que los euros cubran lo comprometido + un 5 %.
+//   Descartado: oro con futuros (cuesta un 8-16 % al año de financiación) y vender todo el oro cuando el semáforo
+//   activa a CENTINELA (entra y sale 50-86 veces al año: las comisiones se comen la ganancia). Laboratorio 2021-2026
+//   con la copia a x5: 70/30 fijo ×25,9 (peor caída 27 %) frente a CENTINELA solo ×14,8 (22 %); mejor 5 de 6 años.
 // - Se reajusta solo si el desfase pasa del 10 % del capital (y de 5 €), para no comprar y vender a cada rato. Coste
 //   supuesto: 0,25 % de lo que se compra o vende (comisión de Kraken al contado).
 // - Precio: oro tokenizado PAXG en euros (Kraken, público).
@@ -17,7 +22,11 @@ import { isShortSwarm } from "../kraken-copy";
 const FEE = 0.0025;
 const BAND = 0.1;
 const MIN_EUR = 5;
-export const RESERVE_RULE = "O v1";
+export const RESERVE_RULE = "O v2";
+/** Parte del capital en oro; el resto, en euros como garantía. */
+const GOLD_SHARE = 0.7;
+/** Colchón de euros sobre lo comprometido por los cortos abiertos. */
+const CUSHION = 0.05;
 
 async function goldEur(): Promise<number | null> {
   const res = await fetch("https://api.kraken.com/0/public/Ticker?pair=PAXGEUR", { cache: "no-store", signal: AbortSignal.timeout(10_000) }).catch(() => null);
@@ -53,8 +62,9 @@ export async function runGoldReserve(): Promise<{ workspace: string; action: str
     const row =
       (await prisma.$queryRaw<{ units: number; net_in: number; fees: number }[]>`SELECT units, net_in, fees FROM trading_gold_reserve WHERE workspace_id = ${ws}`)[0] ?? null;
     const units = row?.units ?? 0;
-    const idle = Math.max(0, b.capital - b.committed);
-    const target = idle / price;
+    // 70 % en oro, salvo que los cortos abiertos necesiten más euros (lo comprometido + un 5 % del capital).
+    const goldEur = Math.max(0, Math.min(GOLD_SHARE * b.capital, b.capital - b.committed - CUSHION * b.capital));
+    const target = goldEur / price;
     const diff = (target - units) * price;
     if (Math.abs(diff) < Math.max(MIN_EUR, BAND * b.capital) && row) continue;
     const fee = Math.abs(diff) * FEE;

@@ -776,7 +776,7 @@ type Reserve = {
 };
 
 /**
- * GESTOR de cartera «O v1» (16/12/2026): lo que tus copias de cortos no usan, en oro. Por ahora simulado (no envía
+ * GESTOR de cartera «O v2» (16/12/2026): 70 % de tus copias de cortos en oro al contado y 30 % en euros como garantía. Por ahora simulado (no envía
  * órdenes): muestra cuánto habría en oro y cuánto habría ganado o perdido.
  */
 function GoldReserve() {
@@ -785,17 +785,16 @@ function GoldReserve() {
     api<Reserve | null>("reserva").then(setR, () => setR(null));
   }, []);
   if (!r) return null;
-  const idle = Math.max(0, r.capital - r.committed);
   const since = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(new Date(r.startedAt));
   const last = r.moves[0];
   return (
     <div className="mt-3 rounded-xl bg-amber-50/60 px-3 py-2.5 text-xs text-slate-700">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-slate-900">Gestor · lo parado, en oro</span>
+        <span className="font-semibold text-slate-900">Gestor · 70 % en oro</span>
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">{r.mode === "real" ? "real" : "simulado"}</span>
       </div>
       <p className="mt-1 tabular-nums">
-        En oro: <b>{r.value === null ? "—" : eur(r.value, 2)}</b> de {eur(idle, 2)} sin usar por tus agentes
+        En oro: <b>{r.value === null ? "—" : eur(r.value, 2)}</b> de {eur(r.capital, 2)} de tus copias de cortos (el 70 %; el resto, en euros como garantía; ahora comprometido {eur(r.committed, 2)})
         {r.result !== null && (
           <>
             {" "}· resultado <b className={r.result >= 0 ? "text-emerald-700" : "text-red-700"}>{r.result >= 0 ? "+" : ""}{eur(r.result, 2)}</b> desde el {since}
