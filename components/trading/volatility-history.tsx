@@ -1,0 +1,209 @@
+"use client";
+// Mercado · detector de VOLATILIDAD (16/12/2026): por mercado, lo que previó cada día para los próximos H días
+// (tranquilo, normal o agitado) frente a lo que de verdad pasó. Misma idea que el gráfico del semáforo: dos líneas
+// (prevista y real), el fondo con el color de la previsión, las líneas de los tercios y, abajo, si acertó.
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { api } from "./format";
+import { useTradingRefresh } from "./navigation";
+import { VOL_MARKETS, type VolMarket, type VolState } from "@/lib/trading/detectores/volatilidad-core";
+
+type Row = { day: string; state: VolState; pred: number; lo: number; hi: number; real: number | null; got: VolState | null; hit: boolean | null; big: boolean | null };
+
+const META: Record<VolState, { label: string; band: string; dot: string; chip: string }> = {
+  tranquilo: { label: "Tranquilo", band: "rgba(59,130,246,0.09)", dot: "#3b82f6", chip: "bg-blue-50 text-blue-700" },
+  normal: { label: "Normal", band: "rgba(100,116,139,0.07)", dot: "#94a3b8", chip: "bg-slate-100 text-slate-700" },
+  agitado: { label: "Agitado", band: "rgba(245,158,11,0.13)", dot: "#f59e0b", chip: "bg-amber-50 text-amber-800" },
+};
+const PRED = "#f97316";
+const REAL = "#2563eb";
+const dayLabel = (d: string, long = false) =>
+  new Intl.DateTimeFormat("es-ES", long ? { weekday: "short", day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+
+export function VolatilityHistory() {
+  const [market, setMarket] = useState<VolMarket>("cripto");
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(800);
+  const meta = VOL_MARKETS.find((m) => m.key === market)!;
+  const ann = Math.sqrt(meta.year) * 100; // volatilidad diaria → anual en %
+
+  const load = useCallback(() => {
+    api<Row[]>(`detectores/volatilidad?mercado=${market}`).then(setRows, () => setRows([]));
+  }, [market]);
+  useEffect(() => {
+    setRows(null);
+    load();
+  }, [load]);
+  useTradingRefresh(load);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rows]);
+
+  const sum = useMemo(() => {
+    const done = (rows ?? []).filter((r) => r.hit !== null);
+    return { n: done.length, hits: done.filter((r) => r.hit).length, big: done.filter((r) => r.big).length };
+  }, [rows]);
+
+  const tabs = (
+    <div role="group" aria-label="Mercado" className="inline-flex flex-wrap rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+      {VOL_MARKETS.map((m) => (
+        <button key={m.key} type="button" aria-pressed={market === m.key} onClick={() => setMarket(m.key)} className={`rounded-md px-2.5 py-1.5 ${market === m.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+          {m.label}
+        </button>
+      ))}
+    </div>
+  );
+  const head = (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">Volatilidad · prevista frente a real</h2>
+        <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
+          Cada día el detector dice si los próximos {meta.horizon} días serán tranquilos, normales o agitados, comparando con el último año. Acierta si la volatilidad real cae en la misma franja.
+        </p>
+      </div>
+      {tabs}
+    </div>
+  );
+
+  if (rows === null)
+    return (
+      <section className="rounded-2xl bg-white">
+        {head}
+        <div className="mt-4 h-72 animate-pulse rounded-xl bg-slate-50" />
+      </section>
+    );
+  if (rows.length < 2)
+    return (
+      <section className="rounded-2xl bg-white">
+        {head}
+        <p className="mt-4 text-sm text-slate-500">Aún no hay decisiones guardadas para este mercado.</p>
+      </section>
+    );
+
+  const n = rows.length;
+  const today = rows[n - 1];
+  const w = width;
+  const step = w / n;
+  const top = { y: 4, h: 200 };
+  const vals = rows.flatMap((r) => [r.pred, r.lo, r.hi, r.real ?? r.pred]).map((v) => v * ann);
+  const vmax = Math.max(...vals) * 1.05;
+  const vmin = Math.max(0, Math.min(...vals) * 0.9);
+  const y = (v: number) => top.y + ((vmax - v * ann) / (vmax - vmin || 1)) * top.h;
+  const xc = (i: number) => i * step + step / 2;
+  const path = (f: (r: Row) => number | null) => {
+    let d = "";
+    let pen = false;
+    rows.forEach((r, i) => {
+      const v = f(r);
+      if (v === null) {
+        pen = false;
+        return;
+      }
+      d += `${pen ? "L" : "M"}${xc(i).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+    });
+    return d;
+  };
+  const runs: { a: number; b: number; s: VolState }[] = [];
+  rows.forEach((r, i) => {
+    const last = runs[runs.length - 1];
+    if (last && last.s === r.state) last.b = i;
+    else runs.push({ a: i, b: i, s: r.state });
+  });
+  const strip = { y: top.y + top.h + 22, h: 12 };
+  const axisY = strip.y + strip.h + 16;
+  const h = axisY + 4;
+  const labelIdx = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const hr = hover !== null ? rows[hover] : null;
+  const fmt = (v: number) => `${(v * ann).toFixed(0)} %`;
+  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHover(Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - rect.left) / rect.width) * w) / step))));
+  };
+
+  return (
+    <section className="rounded-2xl bg-white">
+      {head}
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Próximos {meta.horizon} días</dt>
+          <dd className="mt-1"><span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${META[today.state].chip}`}>{META[today.state].label}</span></dd>
+          <dd className="mt-1 text-[11px] text-slate-500">volatilidad prevista {fmt(today.pred)} al año</dd>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Acierta</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{sum.n ? `${Math.round((sum.hits / sum.n) * 100)} %` : "—"}</dd>
+          <dd className="text-[11px] text-slate-500">{sum.hits} de {sum.n} días · al azar, 33 %</dd>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Errores gordos</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{sum.n ? `${Math.round((sum.big / sum.n) * 100)} %` : "—"}</dd>
+          <dd className="text-[11px] text-slate-500">dijo tranquilo y fue agitado, o al revés</dd>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Franja normal hoy</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{fmt(today.lo)}–{fmt(today.hi)}</dd>
+          <dd className="text-[11px] text-slate-500">volatilidad al año; por debajo, tranquilo; por encima, agitado</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex min-h-[40px] flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+        {hr ? (
+          <>
+            <b className="text-slate-900">{dayLabel(hr.day, true)}</b>
+            <span>
+              previó <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${META[hr.state].chip}`}>{META[hr.state].label}</span> <b className="tabular-nums" style={{ color: PRED }}>{fmt(hr.pred)}</b>
+            </span>
+            {hr.got ? (
+              <span>
+                fue <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${META[hr.got].chip}`}>{META[hr.got].label}</span> <b className="tabular-nums" style={{ color: REAL }}>{fmt(hr.real ?? 0)}</b>
+                <b className={hr.hit ? " text-emerald-600" : " text-red-600"}> · {hr.hit ? "acertó" : hr.big ? "falló de lleno" : "falló por una franja"}</b>
+              </span>
+            ) : (
+              <span className="text-slate-400">real: pendiente (faltan días)</span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed" style={{ borderColor: PRED }} /> Prevista</span>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: REAL }} /> Real (de los {meta.horizon} días siguientes)</span>
+            <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dotted border-slate-500" /> Límites de la franja normal</span>
+            {(Object.keys(META) as VolState[]).map((s) => (
+              <span key={s} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: META[s].dot, opacity: 0.5 }} /> {META[s].label}</span>
+            ))}
+          </>
+        )}
+      </div>
+
+      <div ref={box} className="relative mt-1 w-full">
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block max-w-full touch-pan-y select-none" role="img" aria-label="Volatilidad prevista frente a real" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+          {runs.map((t) => (
+            <rect key={t.a} x={t.a * step} y={top.y} width={(t.b - t.a + 1) * step} height={top.h} fill={META[t.s].band} />
+          ))}
+          <path d={path((r) => r.lo)} fill="none" stroke="#64748b" strokeWidth={1} strokeDasharray="1 3" />
+          <path d={path((r) => r.hi)} fill="none" stroke="#64748b" strokeWidth={1} strokeDasharray="1 3" />
+          <path d={path((r) => r.pred)} fill="none" stroke={PRED} strokeWidth={1.75} strokeDasharray="4 3" />
+          <path d={path((r) => r.real)} fill="none" stroke={REAL} strokeWidth={2} strokeLinejoin="round" />
+          <text x={0} y={strip.y - 6} fontSize="11" fill="#64748b">¿Acertó?</text>
+          {rows.map((r, i) => (
+            <rect key={`s${r.day}`} x={i * step} y={strip.y} width={Math.max(1, step - (step > 4 ? 1 : 0))} height={strip.h} fill={r.hit === null ? "#e2e8f0" : r.hit ? "#10b981" : r.big ? "#b91c1c" : "#f87171"} />
+          ))}
+          {labelIdx.map((i, k) => (
+            <text key={i} x={k === 0 ? 0 : k === labelIdx.length - 1 ? w : xc(i)} y={axisY} fontSize="11" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === labelIdx.length - 1 ? "end" : "middle"}>
+              {dayLabel(rows[i].day)}
+            </text>
+          ))}
+          {hover !== null && <line x1={xc(hover)} x2={xc(hover)} y1={top.y} y2={strip.y + strip.h} stroke="#475569" strokeDasharray="3 3" />}
+        </svg>
+      </div>
+      <p className="mt-3 max-w-2xl text-[11px] leading-snug text-slate-400">
+        Detector V v1: mezcla la volatilidad de los últimos 5, 20 y 60 días{market === "nasdaq" ? " y el VIX" : ""}. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio desde el año 2000 acierta un 45-57 % según el mercado (al azar, un 33 %).
+      </p>
+    </section>
+  );
+}

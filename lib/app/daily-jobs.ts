@@ -16,6 +16,9 @@ export const DAILY_JOBS: Job[] = [
   { name: "semaforo-rellenar", path: "/api/trading/semaforo/cron?rellenar=60", at: "00:00", onDay: "2026-12-11" },
   // 16/12/2026: guardar ya la nota de los días pasados (columna score), sin esperar a la tarea de la noche.
   { name: "semaforo-nota-1", path: "/api/trading/semaforo/cron", at: "00:00", onDay: "2026-12-16" },
+  // Equipo de detectores (16/12/2026): volatilidad de cripto y de los índices (cierres de la víspera ya terminados).
+  { name: "detectores", path: "/api/trading/detectores/cron", at: "00:40" },
+  { name: "detectores-hoy", path: "/api/trading/detectores/cron", at: "00:00", onDay: "2026-12-16" },
   { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
   { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
   // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.

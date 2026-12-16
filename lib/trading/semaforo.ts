@@ -80,7 +80,7 @@ function universe(market: Ticker[]) {
   return [...pool.slice(0, 40), ...pool.filter((t) => BIG_COINS.includes(t.base))].filter((t, i, all) => all.findIndex((x) => x.base === t.base) === i);
 }
 
-type MarketIndex = { level: Map<number, number>; breadthUp: Map<number, number>; coins: Map<number, number>; btc: Map<number, number>; funding: Map<string, [number, number][]> };
+export type MarketIndex = { level: Map<number, number>; breadthUp: Map<number, number>; coins: Map<number, number>; btc: Map<number, number>; funding: Map<string, [number, number][]> };
 
 /** Historial de funding de Kraken (PF_<moneda>USD; Bitcoin es XBT): [hora, tasa] ordenados. */
 async function krakenFunding(base: string): Promise<[number, number][] | null> {
@@ -107,7 +107,7 @@ function fundingBefore(funding: Map<string, [number, number][]>, d: number): { f
 }
 
 /** Cierres diarios ya terminados de cada moneda → índice a partes iguales (nivel al cierre de cada día). */
-async function loadIndex(market: Ticker[], days: number): Promise<MarketIndex> {
+export async function loadIndex(market: Ticker[], days: number): Promise<MarketIndex> {
   const today = todayTs();
   const pick = universe(market);
   const ratios = new Map<number, number[]>();

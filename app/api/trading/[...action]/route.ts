@@ -7,6 +7,8 @@ import { addMyAgent, getWallets, myAgents, removeMyAgent } from "@/lib/trading/w
 import { getMarketPhase } from "@/lib/trading/chip/phase-service";
 import { listSignals } from "@/lib/trading/semaforo";
 import { INTERVALS, velas, type Interval } from "@/lib/trading/velas";
+import { listVolatility } from "@/lib/trading/detectores/volatilidad";
+import { VOL_MARKETS, type VolMarket } from "@/lib/trading/detectores/volatilidad-core";
 import { getPulse } from "@/lib/trading/pulse/service";
 import { getSummary } from "@/lib/trading/summary";
 import { listNotifications, markAllRead } from "@/lib/trading/notifications";
@@ -85,6 +87,12 @@ export async function GET(req: Request, route: RouteContext) {
       return NextResponse.json({ points: await chartBars(symbol, from, Math.min(to, Date.now())).catch(() => []) });
     }
     if (action === "phase") return NextResponse.json(await getMarketPhase());
+    // Detector de volatilidad de un mercado: decisiones guardadas y su nota.
+    if (action === "detectores/volatilidad") {
+      const m = url.searchParams.get("mercado") ?? "cripto";
+      if (!VOL_MARKETS.some((x) => x.key === m)) return fail("Mercado desconocido");
+      return NextResponse.json(await listVolatility(m as VolMarket));
+    }
     // Velas de Bitcoin o del S&P 500 para Mercado: ?activo=btc|sp500&intervalo=1h|4h|1d|1w.
     if (action === "velas") {
       const activo = url.searchParams.get("activo") === "sp500" ? "sp500" : "btc";
