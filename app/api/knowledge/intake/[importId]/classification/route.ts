@@ -1,3 +1,4 @@
+import { applyAiSettings } from "@/lib/ai/usage";
 import { Prisma } from "@prisma/client";
 import { after, NextResponse } from "next/server";
 import { auth } from "@/auth";
