@@ -88,7 +88,7 @@ export async function GET(req: Request, route: RouteContext) {
     // Previsión del semáforo frente a lo que pasó (Mercado · Resumen): los últimos 180 días, del más reciente al más antiguo.
     if (action === "semaforo/historial") {
       const rows = await listSignals(180);
-      return NextResponse.json(rows.map((r) => ({ day: r.day, state: r.state, reason: r.reason, d1: r.fwd?.d1 ?? null, d3: r.fwd?.d3 ?? null, d7: r.fwd?.d7 ?? null })));
+      return NextResponse.json(rows.map((r) => ({ day: r.day, state: r.state, reason: r.reason, d1: r.fwd?.d1 ?? null, d3: r.fwd?.d3 ?? null, d7: r.fwd?.d7 ?? null, ret1: (r.inputs as { ret1?: number } | null)?.ret1 ?? null })));
     }
     if (action === "semaforo") {
       const rows = await listSignals(60);
