@@ -49,17 +49,21 @@ export function VolatilityHistory() {
     return { n: done.length, hits: done.filter((r) => r.hit).length, big: done.filter((r) => r.big).length };
   }, [rows]);
 
+  // Mercados por grupos, en una fila que se desliza (son muchos).
   const tabs = (
-    <div role="group" aria-label="Mercado" className="inline-flex flex-wrap rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
-      {VOL_MARKETS.map((m) => (
-        <button key={m.key} type="button" aria-pressed={market === m.key} onClick={() => setMarket(m.key)} className={`rounded-md px-2.5 py-1.5 ${market === m.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
-          {m.label}
-        </button>
+    <div role="group" aria-label="Mercado" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 text-xs font-semibold [scrollbar-width:none]">
+      {VOL_MARKETS.map((m, i) => (
+        <span key={m.key} className="flex shrink-0 items-center gap-1">
+          {i > 0 && VOL_MARKETS[i - 1].group !== m.group && <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden />}
+          <button type="button" aria-pressed={market === m.key} onClick={() => setMarket(m.key)} className={`whitespace-nowrap rounded-full px-3 py-1.5 ${market === m.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:text-slate-900"}`}>
+            {m.label}
+          </button>
+        </span>
       ))}
     </div>
   );
   const head = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">Volatilidad · prevista frente a real</h2>
         <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
@@ -202,7 +206,7 @@ export function VolatilityHistory() {
         </svg>
       </div>
       <p className="mt-3 max-w-2xl text-[11px] leading-snug text-slate-400">
-        Detector V v1: mezcla la volatilidad de los últimos 5, 20 y 60 días{market === "nasdaq" ? " y el VIX" : ""}. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio desde el año 2000 acierta un 45-57 % según el mercado (al azar, un 33 %).
+        Detector V v1: mezcla la volatilidad de los últimos 5, 20 y 60 días{market === "nasdaq" ? " y el VIX" : ""}. Abajo: verde, acertó; rojo claro, falló por una franja; rojo oscuro, falló de lleno; gris, aún pendiente. En el estudio desde 1995 acierta un 51-57 % según el mercado, y al menos un 46 % en cada década (al azar, un 33 %).
       </p>
     </section>
   );

@@ -12,13 +12,25 @@
 
 export const VOL_VERSION = "V v1";
 export type VolState = "tranquilo" | "normal" | "agitado";
-export type VolMarket = "cripto" | "sp500" | "nasdaq" | "dax" | "ibex";
-export const VOL_MARKETS: { key: VolMarket; label: string; horizon: number; year: number }[] = [
-  { key: "cripto", label: "Cripto", horizon: 30, year: 365 },
-  { key: "sp500", label: "S&P 500", horizon: 20, year: 252 },
-  { key: "nasdaq", label: "Nasdaq", horizon: 20, year: 252 },
-  { key: "dax", label: "DAX", horizon: 20, year: 252 },
-  { key: "ibex", label: "IBEX", horizon: 20, year: 252 },
+export type VolMarket = "cripto" | "sp500" | "nasdaq" | "dax" | "ibex" | "nikkei" | "ftse" | "cac" | "eurostoxx" | "hangseng" | "oro" | "petroleo" | "plata" | "bonos" | "eurusd";
+// 16/12/2026: ampliado a más bolsas, materias primas, bonos y divisas. Prueba desde 1995-2007 (según el dato): todos
+// aciertan un 51-57 % a 1 mes y entre un 46 % y un 65 % en cada década (al azar, ~33 %).
+export const VOL_MARKETS: { key: VolMarket; label: string; horizon: number; year: number; group: string }[] = [
+  { key: "cripto", label: "Cripto", horizon: 30, year: 365, group: "Cripto" },
+  { key: "sp500", label: "S&P 500", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "nasdaq", label: "Nasdaq", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "eurostoxx", label: "Euro Stoxx 50", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "dax", label: "DAX", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "ibex", label: "IBEX", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "cac", label: "CAC", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "ftse", label: "FTSE", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "nikkei", label: "Nikkei", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "hangseng", label: "Hang Seng", horizon: 20, year: 252, group: "Bolsas" },
+  { key: "oro", label: "Oro", horizon: 20, year: 252, group: "Materias primas" },
+  { key: "plata", label: "Plata", horizon: 20, year: 252, group: "Materias primas" },
+  { key: "petroleo", label: "Petróleo", horizon: 20, year: 252, group: "Materias primas" },
+  { key: "bonos", label: "Bonos EE. UU.", horizon: 20, year: 252, group: "Otros" },
+  { key: "eurusd", label: "Euro/dólar", horizon: 20, year: 252, group: "Otros" },
 ];
 
 export type VolDecision = {

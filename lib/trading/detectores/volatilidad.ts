@@ -9,7 +9,10 @@ import { classify, decideAll, realizedFrom, VOL_MARKETS, VOL_VERSION, type VolMa
 
 const DETECTOR = "volatilidad";
 const DAY = 86_400_000;
-const YAHOO: Record<Exclude<VolMarket, "cripto">, string> = { sp500: "^GSPC", nasdaq: "^IXIC", dax: "^GDAXI", ibex: "^IBEX" };
+const YAHOO: Record<Exclude<VolMarket, "cripto">, string> = {
+  sp500: "^GSPC", nasdaq: "^IXIC", dax: "^GDAXI", ibex: "^IBEX", nikkei: "^N225", ftse: "^FTSE", cac: "^FCHI", eurostoxx: "^STOXX50E",
+  hangseng: "^HSI", oro: "GC=F", petroleo: "CL=F", plata: "SI=F", bonos: "TLT", eurusd: "EURUSD=X",
+};
 
 async function yahooDaily(symbol: string): Promise<{ day: string; c: number }[]> {
   const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5y&includePrePost=false`, {
