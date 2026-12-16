@@ -41,6 +41,8 @@ export function CandleChart({
   levels = [],
   height = 420,
   defaultRange = "6M",
+  intraday = false,
+  ranges = true,
 }: {
   candles: ChartCandle[];
   sma50?: (number | null)[];
@@ -49,6 +51,10 @@ export function CandleChart({
   levels?: ChartLevel[];
   height?: number;
   defaultRange?: (typeof RANGES)[number]["key"];
+  /** Velas de horas: fechas con hora y marcas del eje por día. */
+  intraday?: boolean;
+  /** Sin selector de rango: se ven todas las velas recibidas. */
+  ranges?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
@@ -70,7 +76,7 @@ export function CandleChart({
   }, [candles]);
 
   // Si hay una figura, la vista arranca como mínimo en su primer punto.
-  const bars = RANGES.find((r) => r.key === range)!.bars;
+  const bars = ranges ? RANGES.find((r) => r.key === range)!.bars : candles.length;
   const overlayStart = overlay?.points.length ? Math.min(...overlay.points.map((p) => indexOf(p.day)).filter((i) => i >= 0)) : Infinity;
   const from = Math.max(0, Math.min(candles.length - bars, Number.isFinite(overlayStart) ? overlayStart - 15 : Infinity));
   const overlayEnd = overlay ? Math.max(0, ...overlay.lines.map((l) => indexOf(l.to.day))) : 0;
@@ -114,18 +120,18 @@ export function CandleChart({
     const out: { i: number; label: string }[] = [];
     let prev = "";
     view.forEach((c, k) => {
-      const m = c.day.slice(0, 7);
+      const m = c.day.slice(0, intraday ? 10 : 7);
       if (m !== prev) {
         prev = m;
         out.push({
           i: from + k,
-          label: new Intl.DateTimeFormat("es-ES", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(c.day)),
+          label: new Intl.DateTimeFormat("es-ES", intraday ? { day: "numeric", month: "short", timeZone: "Europe/Madrid" } : { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(c.day)),
         });
       }
     });
     const every = Math.ceil(out.length / Math.max(1, Math.floor(plotW / 70)));
     return out.filter((_, k) => k % every === 0);
-  }, [view, from, plotW]);
+  }, [view, from, plotW, intraday]);
 
   const path = (series?: (number | null)[]) => {
     if (!series) return "";
@@ -163,7 +169,9 @@ export function CandleChart({
     <div className="w-full">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-          <span className="font-medium text-slate-900">{dayFmt(hc?.day)}</span>
+          <span className="font-medium text-slate-900">
+            {intraday && hc ? new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(hc.day)) : dayFmt(hc?.day)}
+          </span>
           <span>A {num(hc?.o, 3)}</span>
           <span>Máx {num(hc?.h, 3)}</span>
           <span>Mín {num(hc?.l, 3)}</span>
@@ -178,10 +186,10 @@ export function CandleChart({
             )}
           </span>
           <span>Vol {hc ? int(hc.v) : "—"}</span>
-          <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-4 bg-amber-500" /> Media 50</span>
-          <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-4 bg-violet-500" /> Media 200</span>
+          {sma50 && <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-4 bg-amber-500" /> Media 50</span>}
+          {sma200 && <span className="flex items-center gap-1"><i className="inline-block h-0.5 w-4 bg-violet-500" /> Media 200</span>}
         </div>
-        <div className="flex border border-slate-200">
+        <div className={ranges ? "flex border border-slate-200" : "hidden"}>
           {RANGES.map((r) => (
             <button
               key={r.key}

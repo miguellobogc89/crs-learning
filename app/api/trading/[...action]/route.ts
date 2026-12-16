@@ -6,6 +6,7 @@ import { applyAiSettings } from "@/lib/ai/usage";
 import { addMyAgent, getWallets, myAgents, removeMyAgent } from "@/lib/trading/wallets";
 import { getMarketPhase } from "@/lib/trading/chip/phase-service";
 import { listSignals } from "@/lib/trading/semaforo";
+import { INTERVALS, velas, type Interval } from "@/lib/trading/velas";
 import { getPulse } from "@/lib/trading/pulse/service";
 import { getSummary } from "@/lib/trading/summary";
 import { listNotifications, markAllRead } from "@/lib/trading/notifications";
@@ -84,6 +85,12 @@ export async function GET(req: Request, route: RouteContext) {
       return NextResponse.json({ points: await chartBars(symbol, from, Math.min(to, Date.now())).catch(() => []) });
     }
     if (action === "phase") return NextResponse.json(await getMarketPhase());
+    // Velas de Bitcoin o del S&P 500 para Mercado: ?activo=btc|sp500&intervalo=1h|4h|1d|1w.
+    if (action === "velas") {
+      const activo = url.searchParams.get("activo") === "sp500" ? "sp500" : "btc";
+      const iv = (INTERVALS as string[]).includes(url.searchParams.get("intervalo") ?? "") ? (url.searchParams.get("intervalo") as Interval) : "1h";
+      return NextResponse.json(await velas(activo, iv));
+    }
     // El SEMÁFORO de hoy para el panel izquierdo: estado, motivo, cuántos días lleva así y qué agente trabaja.
     // Previsión del semáforo frente a lo que pasó (Mercado · Resumen): los últimos 180 días, del más reciente al más antiguo.
     if (action === "semaforo/historial") {
