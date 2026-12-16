@@ -1,3 +1,4 @@
+import { otrosTypes, typeKeyOf } from "./decisions";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { readKnowledgeFile } from "@/lib/storage/knowledge-storage";
@@ -41,7 +42,9 @@ export async function templateOverview(workspaceId: string) {
     select: { template_id: true, import_file_id: true, status: true, template_version: true, records: true, error: true } }) : [];
   const states = new Map<string, DocState>(rows.map((r: { template_id: string; import_file_id: string; status: string; template_version: number; records: number; error: string | null }) =>
     [`${r.template_id}|${r.import_file_id}`, { status: r.status as DocState["status"], version: r.template_version, records: r.records, error: r.error }]));
-  return { grupos: pendingGroups(docs, templates, states), plantillas: templates };
+  // «Otros documentos»: types the business chose not to give a table.
+  const otros = await otrosTypes(workspaceId);
+  return { grupos: pendingGroups(docs, templates, states).map(g => ({ ...g, otros: !g.plantilla && otros.has(typeKeyOf(g)) })), plantillas: templates };
 }
 
 async function payloadOf(workspaceId: string, importId: string) {

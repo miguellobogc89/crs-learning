@@ -58,7 +58,8 @@ export const AI_SETTINGS: AiSettingDef[] = [
   { key: "finance.enabled", env: "FINANCE_AI_ENABLED", app: "finance", kind: "bool", label: "Clasificar movimientos con IA", help: "Apagado: lo que no entiendan las reglas y palabras clave queda «por revisar» y lo corriges tú. El copiloto sigue funcionando." },
   { key: "finance.fast_model", env: "FINANCE_AI_FAST_MODEL", app: "finance", kind: "model", label: "Modelo para clasificar", help: "Clasifica los movimientos nuevos. Nano suele bastar." },
   { key: "finance.model", env: "FINANCE_AI_MODEL", app: "finance", kind: "model", label: "Modelo del copiloto", help: "Solo gasta cuando le preguntas." },
-  { key: "business.assistant_model", env: "OPENAI_ASSISTANT_MODEL", app: "business", kind: "model", label: "Modelo del asistente", help: "Cada mensaje envía mucho contexto (unos 40.000 tokens). Mini cuesta la quinta parte que GPT-5 y responde bien; nano puede fallar al consultar datos." },
+  { key: "business.classifier_model", env: "OPENAI_DOCUMENT_CLASSIFIER_MODEL", app: "business", kind: "model", label: "Modelo para clasificar documentos", help: "Decide qué tipo de documento es cada parte de lo que se importa (factura, nómina, receta…). Es una tarea sencilla: Luna basta y cuesta la décima parte que Terra." },
+  { key: "business.assistant_model", env: "OPENAI_ASSISTANT_MODEL", app: "business", kind: "model", label: "Modelo del asistente", help: "Cada mensaje envía mucho contexto (unos 40.000 tokens). Terra responde bien; Sol cuesta el doble; Luna puede fallar al consultar datos." },
 ];
 
 let cache: { at: number; values: Map<string, string> } | null = null;

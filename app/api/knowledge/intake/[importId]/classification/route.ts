@@ -51,6 +51,8 @@ export async function POST(_request: Request, context: Context) {
   const claimed = await prisma.knowledge_imports.updateMany({ where: { id: batch.id, status: { not: "intake_running" }, proposal_json: { equals: batch.proposal_json as Prisma.InputJsonValue } },
     data: { proposal_json: next as unknown as Prisma.InputJsonValue, updated_at: new Date() } });
   if (claimed.count !== 1) return NextResponse.json({ error: "El lote cambió; actualiza su estado" }, { status: 409 });
+  // The classifier model chosen in «Consumo de IA» (business.classifier_model) overrides the Vercel variable.
+  await applyAiSettings().catch(() => undefined);
   after(() => runClassification(batch.id, next, lease));
   return NextResponse.json({ estado: "running" }, { status: 202 });
 }
