@@ -10,6 +10,7 @@ import { chipTick } from "@/lib/trading/chip/engine";
 import { pruneNotifications, syncHealth } from "@/lib/trading/notifications";
 import { syncAgentFirsts, syncTradeEvents } from "@/lib/trading/trade-events";
 import { deliverPending } from "@/lib/push/service";
+import { runGoldReserve } from "@/lib/trading/gestor/reserva";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +45,8 @@ async function runTick() {
   // Las copias van justo detrás de los kamikazes (entran y salen en el mismo minuto que ellos) y
   // antes de las reuniones de los agentes clásicos, que pueden tardar.
   const mirrors = await runMirrors().catch((e) => ({ mirrors: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
+  // GESTOR de cartera: lo que tus copias de cortos no usan, a oro (por ahora simulado).
+  const reserva = await runGoldReserve().catch((e) => [{ workspace: "-", action: `error: ${e instanceof Error ? e.message.slice(0, 160) : e}` }]);
   // Mis operaciones: stop y objetivo de lo que compraste tú.
   const manual = await runManual().catch((e) => ({ open: 0, actions: [`error: ${e instanceof Error ? e.message : e}`] }));
   // Agentes de dos modos: una decisión al día, con la vela de ayer cerrada (antes de las copias del exchange).
@@ -57,5 +60,5 @@ async function runTick() {
   // Notificaciones push: lo nuevo de la campana, al móvil.
   const push = await deliverPending().catch((e) => ({ error: e instanceof Error ? e.message.slice(0, 200) : "error" }));
   if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 5) await pruneNotifications().catch(() => undefined);
-  return { live, kamikazes, chips, mirrors, manual, agents, trades, firsts, health, push };
+  return { live, kamikazes, chips, mirrors, reserva, manual, agents, trades, firsts, health, push };
 }

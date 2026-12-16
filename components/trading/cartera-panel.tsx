@@ -207,6 +207,7 @@ export function CarteraPanel() {
               </p>
             )}
             {!rows.length && <p className="px-1 pt-1 text-xs text-slate-500">Aún no tienes agentes. Añádelos desde «Gestionar».</p>}
+            <GoldReserve />
           </PortfolioAgents>
         )}
       />
@@ -758,5 +759,54 @@ function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirr
       />
       <p className="mt-2 px-1 text-[11px] text-slate-400">Operaciones de tus agentes ejecutadas con tu dinero. Las que el agente hizo y no llegaron a tu exchange no aparecen.</p>
     </PortfolioOpportunities>
+  );
+}
+
+type Reserve = {
+  rule: string;
+  mode: string;
+  startedAt: string;
+  units: number;
+  price: number | null;
+  value: number | null;
+  result: number | null;
+  capital: number;
+  committed: number;
+  moves: { at: string; note: string | null; value: number }[];
+};
+
+/**
+ * GESTOR de cartera «O v1» (16/12/2026): lo que tus copias de cortos no usan, en oro. Por ahora simulado (no envía
+ * órdenes): muestra cuánto habría en oro y cuánto habría ganado o perdido.
+ */
+function GoldReserve() {
+  const [r, setR] = useState<Reserve | null>(null);
+  useEffect(() => {
+    api<Reserve | null>("reserva").then(setR, () => setR(null));
+  }, []);
+  if (!r) return null;
+  const idle = Math.max(0, r.capital - r.committed);
+  const since = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(new Date(r.startedAt));
+  const last = r.moves[0];
+  return (
+    <div className="mt-3 rounded-xl bg-amber-50/60 px-3 py-2.5 text-xs text-slate-700">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-slate-900">Gestor · lo parado, en oro</span>
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">{r.mode === "real" ? "real" : "simulado"}</span>
+      </div>
+      <p className="mt-1 tabular-nums">
+        En oro: <b>{r.value === null ? "—" : eur(r.value, 2)}</b> de {eur(idle, 2)} sin usar por tus agentes
+        {r.result !== null && (
+          <>
+            {" "}· resultado <b className={r.result >= 0 ? "text-emerald-700" : "text-red-700"}>{r.result >= 0 ? "+" : ""}{eur(r.result, 2)}</b> desde el {since}
+          </>
+        )}
+      </p>
+      {last && (
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          Último ajuste: {last.note} ({new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(last.at))}). Se reajusta cuando el desfase pasa del 10 %.
+        </p>
+      )}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { applyAiSettings } from "@/lib/ai/usage";
 import { addMyAgent, getWallets, myAgents, removeMyAgent } from "@/lib/trading/wallets";
 import { getMarketPhase } from "@/lib/trading/chip/phase-service";
 import { listSignals } from "@/lib/trading/semaforo";
+import { goldReserveView } from "@/lib/trading/gestor/reserva";
 import { INTERVALS, velas, type Interval } from "@/lib/trading/velas";
 import { listDetector, listVolatility } from "@/lib/trading/detectores/volatilidad";
 import { BIG_COINS } from "@/lib/trading/kamikaze/roster";
@@ -89,6 +90,8 @@ export async function GET(req: Request, route: RouteContext) {
       return NextResponse.json({ points: await chartBars(symbol, from, Math.min(to, Date.now())).catch(() => []) });
     }
     if (action === "phase") return NextResponse.json(await getMarketPhase());
+    // GESTOR de cartera: reserva en oro de lo parado (simulada por ahora).
+    if (action === "reserva") return NextResponse.json(await goldReserveView(ctx.workspaceId));
     // Detector de volatilidad de un mercado: decisiones guardadas y su nota.
     if (action === "detectores/volatilidad") {
       const m = url.searchParams.get("mercado") ?? "cripto";

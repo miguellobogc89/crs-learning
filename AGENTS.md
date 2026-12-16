@@ -22,6 +22,8 @@ Léelo antes de hacer nada.
 ## Dinero real
 - Copio ENJAMBRE x3 en Kraken Futures (derivados) con apalancamiento. El importe asignado y el apalancamiento cambian: no los des por fijos, consúltalos en la app o la base de datos.
 - La copia pone stops reales en Kraken, máximo 3 cortos nuevos por hora y tamaño = 10 % de (asignado + resultado).
+- 16/12/2026: ningún agente va apalancado (los virtuales operan a x1); el apalancamiento lo elige cada usuario en su copia (Mi cartera → gestionar, x1-x5). La copia real de CENTINELA está a x5.
+- GESTOR de cartera «O v1» (16/12/2026, `lib/trading/gestor/reserva.ts`, tablas `trading_gold_reserve` y `trading_gold_reserve_log`): lo que tus copias de cortos en real no usan va a oro (PAXG en euros), reajustando si el desfase pasa del 10 %. Por ahora SIMULADO (no envía órdenes). Antes de pasarlo a real: confirmar con Kraken cómo convive el oro con la garantía de los cortos y el coste. Idea siguiente: que el gestor elija también qué agente activar según dónde esté la mejor oportunidad.
 
 ## Agentes
 - Detector de fase: Bitcoin por encima de sus medias de 200 y 50 días y del precio de hace 10 días = ataque; si no, defensa.
