@@ -395,13 +395,14 @@ ALL_KAMIKAZES.push(
     slots: 10,
     coins: BIG_COINS,
     engine: "enjambre-corto",
-    leverage: 3,
+    // 16/12/2026: x3 → x5 por decisión de Miguel (6 años: cada año gana más; peor caída 17 % → 27 %).
+    leverage: 5,
     stopMul: 2,
     marketGate: "semaforo",
     // 15/12/2026: el GESTOR manda (estudio en scripts/trading/abiertas: 913 operaciones, 2021-2024 → 2025-2026).
     gestor: "G v1",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Gana cuando el mercado cae. Solo actúa cuando el semáforo dice «flojo» (el mercado entero por debajo de su media de 20 días, sin tirón al alza reciente y sin casi todo el mundo ya en corto): vende en corto la moneda grande que pierde el suelo de su rango de 24 h, x3, con un stop amplio que baja detrás del precio para que los tirones normales no lo saquen. Su gestor cierra los cortos cuando el semáforo se apaga y aumenta una vez el que ya va ganando.",
+    tagline: "Gana cuando el mercado cae. Solo actúa cuando el semáforo dice «flojo» (el mercado entero por debajo de su media de 20 días, sin tirón al alza reciente y sin casi todo el mundo ya en corto): vende en corto la moneda grande que pierde el suelo de su rango de 24 h, x5, con un stop amplio que baja detrás del precio para que los tirones normales no lo saquen. Su gestor cierra los cortos cuando el semáforo se apaga y aumenta una vez el que ya va ganando.",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
