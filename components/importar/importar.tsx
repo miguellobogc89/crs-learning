@@ -162,6 +162,7 @@ export function Importar({ drive, canManage }: { drive: DriveState; canManage: b
           {uploads.flatMap((u, i) => [
             ...u.nombres.map(n => <li key={`${i}-${n}`} className="flex items-center gap-3 px-3 py-2.5">
               <FileText className="size-4 shrink-0 text-slate-400" /><span className="min-w-0 flex-1 truncate text-[13px] text-slate-800">{n}</span>
+              {fromQueue(u.loteId ? queue.get(u.loteId) : undefined) === "fallo" && <span className="shrink-0 text-[11px] text-slate-500">vuelve a subirlo</span>}
               <Chip s={fromQueue(u.loteId ? queue.get(u.loteId) : undefined) ?? "pasando"} /></li>),
             ...(u.aviso ? [<li key={`${i}-aviso`} className="px-3 py-2 text-xs text-slate-500">{u.aviso}</li>] : []),
           ])}

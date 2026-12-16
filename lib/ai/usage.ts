@@ -8,10 +8,15 @@ import { prisma } from "@/lib/prisma";
 export type AiApp = "trade" | "finance" | "business";
 
 /** Precio por millón de tokens (dólares) de los modelos que se pueden elegir. */
-export const MODEL_PRICES: Record<string, { input: number; output: number; label: string }> = {
-  "gpt-5": { input: 1.25, output: 10, label: "GPT-5 (alto)" },
-  "gpt-5-mini": { input: 0.25, output: 2, label: "GPT-5 mini (medio)" },
-  "gpt-5-nano": { input: 0.05, output: 0.4, label: "GPT-5 nano (mínimo)" },
+// GPT-5 y o3 los retiró OpenAI el 11/12/2026 (lib/ai/openai.ts los cambia por su sustituto); se quedan aquí para
+// poner precio al consumo ya apuntado. Las opciones para elegir son las de GPT-6.
+export const MODEL_PRICES: Record<string, { input: number; output: number; label: string; retired?: boolean }> = {
+  "gpt-6.2-sol": { input: 2, output: 10, label: "GPT-6.2 Sol (alto)" },
+  "gpt-6.1-terra": { input: 1, output: 5, label: "GPT-6.1 Terra (medio)" },
+  "gpt-6-luna": { input: 0.1, output: 0.5, label: "GPT-6 Luna (mínimo)" },
+  "gpt-5": { input: 1.25, output: 10, label: "GPT-5 (retirado)", retired: true },
+  "gpt-5-mini": { input: 0.25, output: 2, label: "GPT-5 mini (retirado)", retired: true },
+  "gpt-5-nano": { input: 0.05, output: 0.4, label: "GPT-5 nano (retirado)", retired: true },
   "gpt-4.1-mini": { input: 0.4, output: 1.6, label: "GPT-4.1 mini" },
 };
 const USD_EUR = 0.92;
@@ -79,7 +84,7 @@ export async function saveAiSetting(key: string, value: string | null) {
   if (!d) throw new Error("Ajuste desconocido");
   let v = (value ?? "").trim();
   if (v) {
-    if (d.kind === "model" && !MODEL_PRICES[v]) throw new Error("Modelo no válido");
+    if (d.kind === "model" && (!MODEL_PRICES[v] || MODEL_PRICES[v].retired)) throw new Error("Modelo no válido");
     if (d.kind === "effort" && !["low", "medium", "high"].includes(v)) throw new Error("Valor no válido");
     if (d.kind === "bool" && !["true", "false"].includes(v)) throw new Error("Valor no válido");
     if (d.kind === "number") {

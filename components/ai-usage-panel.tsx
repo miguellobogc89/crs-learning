@@ -44,7 +44,8 @@ export function AiUsagePanel() {
       setSaving(null);
     }
   };
-  const models = data ? Object.entries(data.prices) : [];
+  // Retired models only price old usage; they are not offered.
+  const models = data ? Object.entries(data.prices).filter(([, p]) => !(p as { retired?: boolean }).retired) : [];
   const total = (app?: string) => (data?.usage ?? []).filter((u) => !app || u.app === app).reduce((s, u) => s + u.cost[period], 0);
   const top = data?.usage.slice().sort((a, b) => b.cost[period] - a.cost[period] || b.tokens[period] - a.tokens[period])[0];
 

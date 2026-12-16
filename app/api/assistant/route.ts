@@ -20,7 +20,7 @@ import { recordResourceAccess } from "@/lib/services/resource-access.service";
 import { getActiveWorkspaceContext } from "@/lib/services/workspace.service";
 import { assistantBlock, chargeMessage } from "@/lib/crs/wallet";
 import { resolveRetrievalQuery } from "@/lib/ai/assistant/resolve-retrieval-query";
-import { getOpenAIClient, getOpenAIModel } from "@/lib/ai/openai";
+import { currentModel, getOpenAIClient, getOpenAIModel } from "@/lib/ai/openai";
 import { applyAiSettings, recordAiUsage } from "@/lib/ai/usage";
 import {
   CHANGES_TOOL_NAME,
@@ -625,7 +625,8 @@ function claimsProposal(text: string) {
 
 /** The assistant can use its own (more capable) model: OPENAI_ASSISTANT_MODEL, or the general one. */
 function assistantModel() {
-  return process.env.OPENAI_ASSISTANT_MODEL?.trim() || getOpenAIModel();
+  // A retired model (a saved setting) goes to its replacement, and is priced as that one.
+  return currentModel(process.env.OPENAI_ASSISTANT_MODEL?.trim() || getOpenAIModel());
 }
 
 function normalizeRole(role: string) {
