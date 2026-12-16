@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server";
 import { isOfficialDeployment, notOfficial } from "@/lib/app/official";
 import { tickers } from "@/lib/trading/kamikaze/market";
-import { backfillSignals, evaluateSignals, semaforoToday } from "@/lib/trading/semaforo";
+import { backfillSignals, evaluateSignals, scoreSignals, semaforoToday } from "@/lib/trading/semaforo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ export async function GET(req: Request) {
     const rebuilt = days ? await backfillSignals(market, days) : 0;
     const today = await semaforoToday(market);
     const evaluated = await evaluateSignals(market);
-    return NextResponse.json({ today: today ? { state: today.state, reason: today.reason } : null, rebuilt, evaluated });
+    const scored = await scoreSignals();
+    return NextResponse.json({ today: today ? { state: today.state, reason: today.reason } : null, rebuilt, evaluated, scored });
   } catch (e) {
     console.error("[semaforo] cron", e);
     return NextResponse.json({ error: "Falló el semáforo" }, { status: 500 });

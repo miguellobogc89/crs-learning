@@ -23,6 +23,7 @@ import { attackDays } from "./lab/swarm";
 import { dailyCloses } from "./kamikaze/market";
 import type { Ticker } from "./kamikaze/logic";
 import { BIG_COINS } from "./kamikaze/roster";
+import { scoreDays, type ScoreState } from "./semaforo-score";
 
 const DAY = 86_400_000;
 /** H v2: sin cortos si la volatilidad de 7 días pasa de 1,5 veces la de 60. */
@@ -280,6 +281,24 @@ export async function evaluateSignals(market: Ticker[]): Promise<number> {
     const fwd = { d1: o1 / o0 - 1, d3: o3 / o0 - 1, d7: o7 / o0 - 1 };
     await prisma.$executeRaw`UPDATE trading_market_signals SET fwd = ${JSON.stringify(fwd)}::jsonb, label = ${label}, correct = ${correct}, evaluated_at = now()
       WHERE day = ${p.day}::date`;
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Guarda la nota de cada día (ver semaforo-score.ts) cuando el día ya ha terminado: estimación, lo que pasó, error y
+ * si entró en el margen. Recalcula los que falten; los ya guardados no cambian.
+ */
+export async function scoreSignals(): Promise<number> {
+  const rows = await prisma.$queryRaw<{ day: string; state: ScoreState; ret1: number | null; scored: boolean }[]>`
+    SELECT day::text AS day, state, (inputs->>'ret1')::float AS ret1, score IS NOT NULL AS scored FROM trading_market_signals ORDER BY day`;
+  const scored = new Set(rows.filter((r) => r.scored).map((r) => r.day));
+  let n = 0;
+  for (const s of scoreDays(rows)) {
+    if (s.err === null || scored.has(s.day)) continue;
+    await prisma.$executeRaw`UPDATE trading_market_signals SET score = ${JSON.stringify({ normal: s.normal, est: s.est, real: s.real, err: s.err, hit: s.hit })}::jsonb
+      WHERE day = ${s.day}::date AND score IS NULL`;
     n++;
   }
   return n;

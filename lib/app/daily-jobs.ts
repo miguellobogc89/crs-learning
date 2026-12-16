@@ -14,6 +14,8 @@ export const DAILY_JOBS: Job[] = [
   { name: "semaforo", path: "/api/trading/semaforo/cron", at: "00:20" },
   // Una vez: reconstruye las decisiones de los últimos 60 días para empezar con historial.
   { name: "semaforo-rellenar", path: "/api/trading/semaforo/cron?rellenar=60", at: "00:00", onDay: "2026-12-11" },
+  // 16/12/2026: guardar ya la nota de los días pasados (columna score), sin esperar a la tarea de la noche.
+  { name: "semaforo-nota-1", path: "/api/trading/semaforo/cron", at: "00:00", onDay: "2026-12-16" },
   { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
   { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
   // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.

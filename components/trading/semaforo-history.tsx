@@ -1,23 +1,25 @@
 "use client";
-// Mercado · el semáforo frente a lo que pasó (16/12/2026, rehecho para que se entienda de un vistazo):
-// la línea es el índice del mercado cripto y el fondo, de qué color estaba el semáforo cada día. Encima de cada tramo
-// (días seguidos con el mismo color) se ve cuánto se movió el mercado durante ese tramo: si en un tramo rojo la línea
-// baja, acertó; si sube, falló; y el número dice si fue mucho o poco.
-// La línea sale de lo que se sabía cada mañana (lo que cambió el índice el día anterior), así que llega hasta hoy.
-// Estudio de 6 años (2021-2026): la dirección la acierta un 53 % frente al 50 % del azar; lo que aporta es el tamaño
-// de los movimientos (tras «Alcista», subidas de más del 10 % en una semana el 23 % de las veces; caídas así, el 10 %).
+// Mercado · el semáforo frente a lo que pasó (16/12/2026, tercera versión, diseñada con Miguel sobre bocetos):
+// - Arriba, dos líneas: el mercado real y la estimación del semáforo. Cada mañana la estimación parte del precio real y
+//   baja (Bajista), sube (Alcista) o se queda (Lateral) lo que se mueve un día normal. Alrededor, el margen de acierto
+//   (un día normal). El fondo de cada tramo lleva el color de lo que dijo el semáforo.
+// - Debajo, una barra por día con el tamaño del error: verde si quedó dentro del margen, roja si se pasó.
+// La regla de la nota es la de lib/trading/semaforo-score.ts (la misma que se guarda en la base de datos y se usa en
+// los estudios de 6 años).
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { api, pct } from "./format";
 import { useTradingRefresh } from "./navigation";
+import { scoreDays, scoreSummary, type ScoreState } from "@/lib/trading/semaforo-score";
 
-type State = "flojo" | "lateral" | "fuerte";
-type Row = { day: string; state: State; reason: string | null; ret1: number | null };
+type Row = { day: string; state: ScoreState; ret1: number | null };
 
-const META: Record<State, { label: string; band: string; dot: string; text: string; chip: string }> = {
-  flojo: { label: "Bajista", band: "#fee2e2", dot: "#ef4444", text: "text-red-600", chip: "bg-red-50 text-red-700" },
-  lateral: { label: "Lateral", band: "#f1f5f9", dot: "#94a3b8", text: "text-slate-600", chip: "bg-slate-100 text-slate-700" },
-  fuerte: { label: "Alcista", band: "#dcfce7", dot: "#22c55e", text: "text-emerald-600", chip: "bg-emerald-50 text-emerald-700" },
+const META: Record<ScoreState, { label: string; band: string; dot: string; text: string; chip: string }> = {
+  flojo: { label: "Bajista", band: "rgba(239,68,68,0.10)", dot: "#ef4444", text: "text-red-600", chip: "bg-red-50 text-red-700" },
+  lateral: { label: "Lateral", band: "rgba(100,116,139,0.10)", dot: "#94a3b8", text: "text-slate-600", chip: "bg-slate-100 text-slate-700" },
+  fuerte: { label: "Alcista", band: "rgba(34,197,94,0.12)", dot: "#22c55e", text: "text-emerald-600", chip: "bg-emerald-50 text-emerald-700" },
 };
+const REAL = "#2563eb";
+const EST = "#f97316";
 const RANGES = [
   { key: 30, label: "1M" },
   { key: 60, label: "2M" },
@@ -26,9 +28,6 @@ const RANGES = [
 
 const dayLabel = (d: string, long = false) =>
   new Intl.DateTimeFormat("es-ES", long ? { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
-
-/** ¿Acertó el tramo? Bajista si el mercado bajó; Alcista si subió. Lateral no apuesta: sin veredicto. */
-const verdict = (st: State, move: number) => (st === "flojo" ? move < 0 : st === "fuerte" ? move > 0 : null);
 
 export function SemaforoHistory() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -50,91 +49,74 @@ export function SemaforoHistory() {
     return () => ro.disconnect();
   }, [rows]);
 
-  // Días en orden, con el nivel del índice al empezar cada día y lo que se movió ese día.
-  const data = useMemo(() => {
-    const all = [...(rows ?? [])].reverse();
-    const level: number[] = [];
-    all.forEach((r, i) => level.push(i === 0 ? 100 : level[i - 1] * (1 + (r.ret1 ?? 0))));
-    const start = Math.max(0, all.length - days);
-    const shown = all.slice(start);
-    const lv = level.slice(start);
-    // Movimiento de cada día: del nivel al empezarlo al del día siguiente (hoy aún no se sabe).
-    const move = lv.map((v, i) => (i < lv.length - 1 ? lv[i + 1] / v - 1 : null));
-    // Tramos: días seguidos con el mismo estado; su movimiento, de la mañana del primero a la del día siguiente al último.
-    const runs: { a: number; b: number; state: State; move: number | null }[] = [];
-    shown.forEach((r, i) => {
-      const last = runs[runs.length - 1];
-      if (last && last.state === r.state) last.b = i;
-      else runs.push({ a: i, b: i, state: r.state, move: null });
-    });
-    for (const t of runs) {
-      const end = t.b + 1 < lv.length ? lv[t.b + 1] : lv[t.b];
-      t.move = t.b + 1 < lv.length || t.b > t.a ? end / lv[t.a] - 1 : null;
+  // Nota de todos los días (con su historia para el «día normal») y, del periodo elegido, solo los ya terminados.
+  const view = useMemo(() => {
+    const all = scoreDays([...(rows ?? [])].reverse());
+    const done = all.filter((d) => d.real !== null && d.est !== null);
+    const shown = done.slice(-days);
+    // Niveles: el mercado real empieza en 100 la mañana del primer día.
+    const open: number[] = [];
+    let L = 100;
+    for (const d of shown) {
+      open.push(L);
+      L *= 1 + (d.real ?? 0);
     }
-    // Resumen: lo que hizo el mercado sumando solo los días de cada color, y en todo el periodo.
-    const total = (st: State | null) => {
-      let f = 1;
-      let n = 0;
-      move.forEach((m, i) => {
-        if (m === null || (st && shown[i].state !== st)) return;
-        f *= 1 + m;
-        n++;
-      });
-      return { move: n ? f - 1 : null, n };
-    };
-    const runOf = shown.map((_, i) => runs.findIndex((t) => i >= t.a && i <= t.b));
-    return { shown, lv, move, runs, runOf, all: total(null), flojo: total("flojo"), lateral: total("lateral"), fuerte: total("fuerte") };
+    // Referencia: la nota que sacaría quien no apuesta nunca (siempre «Lateral»). Para servir, el semáforo tiene que superarla.
+    const flat = scoreDays([...(rows ?? [])].reverse().map((r) => ({ ...r, state: "lateral" as const }))).filter((d) => d.real !== null && d.est !== null).slice(-days);
+    return { shown, open, sum: scoreSummary(shown), ref: scoreSummary(flat), pending: all.length ? all[all.length - 1] : null };
   }, [rows, days]);
 
-  if (rows === null) return <div className="h-72 animate-pulse rounded-2xl bg-slate-50" />;
+  if (rows === null) return <div className="h-80 animate-pulse rounded-2xl bg-slate-50" />;
   if (!rows.length) return null;
 
-  const { shown, lv, move, runs, runOf } = data;
+  const { shown, open, sum, ref, pending } = view;
   const n = shown.length;
+  if (n < 2) return null;
   const w = width;
-  const labelsH = 22;
-  const plotTop = labelsH + 4;
-  const plotH = 190;
-  const axisY = plotTop + plotH + 16;
+  const step = w / n;
+  // Gráfica de arriba: puntos al final de cada día.
+  const realEnd = shown.map((d, i) => open[i] * (1 + (d.real ?? 0)));
+  const estEnd = shown.map((d, i) => open[i] * (1 + (d.est ?? 0)));
+  const hiEnd = shown.map((d, i) => open[i] * (1 + (d.est ?? 0) + (d.normal ?? 0)));
+  const loEnd = shown.map((d, i) => open[i] * (1 + (d.est ?? 0) - (d.normal ?? 0)));
+  const vals = [...realEnd, ...hiEnd, ...loEnd];
+  const vmin = Math.min(...vals);
+  const vmax = Math.max(...vals);
+  const vpad = (vmax - vmin) * 0.06 || 1;
+  const top = { y: 4, h: 210 };
+  const yT = (v: number) => top.y + ((vmax + vpad - v) / (vmax - vmin + 2 * vpad)) * top.h;
+  const x0 = (i: number) => i * step;
+  const xc = (i: number) => i * step + step / 2;
+  // Gráfica de abajo: error de cada día frente a su margen.
+  const bot = { y: top.y + top.h + 30, h: 90 };
+  const emax = Math.max(...shown.map((d) => Math.max(d.err ?? 0, d.normal ?? 0))) * 1.1 || 0.01;
+  const yB = (v: number) => bot.y + bot.h - (v / emax) * bot.h;
+  const axisY = bot.y + bot.h + 16;
   const h = axisY + 4;
-  const step = w / Math.max(1, n);
-  const lo = Math.min(...lv);
-  const hi = Math.max(...lv);
-  const pad = (hi - lo) * 0.08 || 1;
-  const y = (v: number) => plotTop + ((hi + pad - v) / (hi - lo + 2 * pad)) * plotH;
-  const cx = (i: number) => i * step + step / 2;
-  const line = lv.map((v, i) => `${i ? "L" : "M"}${cx(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  const labelIdx = n <= 1 ? [0] : [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
-  const hr = hover !== null ? shown[hover] : null;
-  const hRun = hover !== null ? runs[runOf[hover]] : null;
-  const today = shown[n - 1];
+  const corridor = shown.map((_, i) => `${i ? "L" : "M"}${x0(i).toFixed(1)},${yT(hiEnd[i]).toFixed(1)}L${(x0(i) + step).toFixed(1)},${yT(hiEnd[i]).toFixed(1)}`).join("")
+    + shown.map((_, k) => {
+      const i = n - 1 - k;
+      return `L${(x0(i) + step).toFixed(1)},${yT(loEnd[i]).toFixed(1)}L${x0(i).toFixed(1)},${yT(loEnd[i]).toFixed(1)}`;
+    }).join("") + "Z";
+  const estPath = shown.map((_, i) => `${i ? "L" : "M"}${x0(i).toFixed(1)},${yT(estEnd[i]).toFixed(1)}L${(x0(i) + step).toFixed(1)},${yT(estEnd[i]).toFixed(1)}`).join("");
+  const realPath = shown.map((_, i) => `${i ? "L" : "M"}${xc(i).toFixed(1)},${yT(realEnd[i]).toFixed(1)}`).join("");
+  const marginPath = shown.map((d, i) => `${i ? "L" : "M"}${x0(i).toFixed(1)},${yB(d.normal ?? 0).toFixed(1)}L${(x0(i) + step).toFixed(1)},${yB(d.normal ?? 0).toFixed(1)}`).join("");
+  // Fondo por tramos.
+  const runs: { a: number; b: number; state: ScoreState }[] = [];
+  shown.forEach((d, i) => {
+    const last = runs[runs.length - 1];
+    if (last && last.state === d.state) last.b = i;
+    else runs.push({ a: i, b: i, state: d.state });
+  });
+  const labelIdx = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const hd = hover !== null ? shown[hover] : null;
+  const gap = step > 5 ? 1.5 : 0.5;
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     setHover(Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - rect.left) / rect.width) * w) / step))));
   };
-
-  const card = (st: State) => {
-    const t = data[st];
-    const ok = t.move === null ? null : verdict(st, t.move);
-    return (
-      <div key={st} className="rounded-xl bg-slate-50 px-3 py-2.5">
-        <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: META[st].dot }} /> Días en {META[st].label.toLowerCase()}
-        </dt>
-        <dd className={`mt-0.5 text-xl font-bold tabular-nums ${t.move === null ? "text-slate-400" : t.move >= 0 ? "text-emerald-600" : "text-red-600"}`}>{t.move === null ? "—" : pct(t.move * 100, 1)}</dd>
-        <dd className="text-[11px] leading-snug text-slate-500">
-          {t.n ? (
-            <>
-              el mercado en esos {t.n} días{ok === null ? "" : ok ? " · ✓ fue en la dirección" : " · ✗ fue al revés"}
-            </>
-          ) : (
-            "ningún día en el periodo"
-          )}
-        </dd>
-      </div>
-    );
-  };
+  const statesIn = (["flojo", "lateral", "fuerte"] as ScoreState[]).map((st) => ({ st, ...scoreSummary(shown.filter((d) => d.state === st)) }));
 
   return (
     <section className="rounded-2xl bg-white">
@@ -142,7 +124,7 @@ export function SemaforoHistory() {
         <div>
           <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">Mercado cripto · el semáforo frente a lo que pasó</h2>
           <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
-            La línea es el mercado; el color de fondo, lo que dijo el semáforo cada día. Si en lo <span className="font-semibold text-red-600">rojo</span> la línea baja y en lo <span className="font-semibold text-emerald-600">verde</span> sube, acierta. Encima de cada tramo, cuánto se movió.
+            Cada mañana el semáforo estima cuánto se moverá el mercado ese día. Si la línea real queda dentro del margen de la estimada, cuenta como acierto.
           </p>
         </div>
         <div role="group" aria-label="Periodo" className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -154,79 +136,97 @@ export function SemaforoHistory() {
         </div>
       </div>
 
-      {/* Lo que hizo el mercado sumando solo los días de cada color, frente a todo el periodo. */}
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {card("flojo")}
-        {card("lateral")}
-        {card("fuerte")}
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Todo el periodo</dt>
-          <dd className={`mt-0.5 text-xl font-bold tabular-nums ${(data.all.move ?? 0) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{data.all.move === null ? "—" : pct(data.all.move * 100, 1)}</dd>
-          <dd className="text-[11px] leading-snug text-slate-500">el mercado en {data.all.n} días, para comparar</dd>
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Días dentro del margen</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{sum.n ? `${Math.round((sum.hits / sum.n) * 100)} %` : "—"}</dd>
+          <dd className="text-[11px] text-slate-500">{sum.hits} de {sum.n} días</dd>
         </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Error medio por día</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{sum.meanErr === null ? "—" : `${(sum.meanErr * 100).toFixed(1).replace(".", ",")} %`}</dd>
+          <dd className="text-[11px] text-slate-500">margen de hoy: {pending?.normal ? `${(pending.normal * 100).toFixed(1).replace(".", ",")} %` : "—"} (un día normal)</dd>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sin apostar nunca</dt>
+          <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{ref.n ? `${Math.round((ref.hits / ref.n) * 100)} %` : "—"}</dd>
+          <dd className="text-[11px] text-slate-500">si dijera siempre Lateral: la nota a superar</dd>
+        </div>
+        {statesIn.filter((s) => s.n).slice(0, 1).map((s) => (
+          <div key={s.st} className="rounded-xl bg-slate-50 px-3 py-2.5">
+            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: META[s.st].dot }} /> Días {META[s.st].label.toLowerCase()}
+            </dt>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{Math.round((s.hits / s.n) * 100)} %</dd>
+            <dd className="text-[11px] text-slate-500">{s.hits} de {s.n} dentro del margen</dd>
+          </div>
+        ))}
       </dl>
 
-      {/* Detalle del día: en su propia línea, encima de la gráfica (no tapa nada ni mueve nada). */}
-      <div className="mt-4 flex h-6 items-center gap-2 overflow-hidden text-xs text-slate-600">
-        {hr && hover !== null ? (
+      {/* Leyenda y, al pasar el dedo, el detalle del día: en su sitio fijo, sin tapar la gráfica. */}
+      <div className="mt-4 flex min-h-[40px] flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+        {hd && hover !== null ? (
           <>
-            <b className="text-slate-900">{dayLabel(hr.day, true)}</b>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${META[hr.state].chip}`}>{META[hr.state].label}</span>
-            {move[hover] !== null && (
-              <span>
-                ese día <b className={`tabular-nums ${(move[hover] ?? 0) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{pct((move[hover] ?? 0) * 100, 1)}</b>
-              </span>
-            )}
-            {hRun && hRun.move !== null && (
-              <span className="truncate">
-                · tramo de {hRun.b - hRun.a + 1} {hRun.b > hRun.a ? "días" : "día"}: <b className={`tabular-nums ${hRun.move >= 0 ? "text-emerald-600" : "text-red-600"}`}>{pct(hRun.move * 100, 1)}</b>
-              </span>
-            )}
+            <b className="text-slate-900">{dayLabel(hd.day, true)}</b>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${META[hd.state].chip}`}>{META[hd.state].label}</span>
+            <span>
+              estimó <b className="tabular-nums" style={{ color: EST }}>{pct((hd.est ?? 0) * 100, 1)}</b>
+            </span>
+            <span>
+              fue <b className="tabular-nums" style={{ color: REAL }}>{pct((hd.real ?? 0) * 100, 1)}</b>
+            </span>
+            <span>
+              error <b className={`tabular-nums ${hd.hit ? "text-emerald-600" : "text-red-600"}`}>{((hd.err ?? 0) * 100).toFixed(1).replace(".", ",")} %</b>
+              <span className="text-slate-400"> · margen {((hd.normal ?? 0) * 100).toFixed(1).replace(".", ",")} % → {hd.hit ? "dentro" : "fuera"}</span>
+            </span>
           </>
         ) : (
-          <span className="text-slate-400">
-            Hoy: <b className={META[today.state].text}>{META[today.state].label}</b> · pasa el dedo por la gráfica para ver cada día
-          </span>
+          <>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: REAL }} /> Real</span>
+            <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed" style={{ borderColor: EST }} /> Estimada</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm" style={{ background: "rgba(249,115,22,0.18)" }} /> Margen de acierto</span>
+            {(["flojo", "lateral", "fuerte"] as ScoreState[]).map((st) => (
+              <span key={st} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: META[st].band.replace(/0\.1\d?\)/, "0.35)") }} /> {META[st].label}</span>
+            ))}
+          </>
         )}
       </div>
 
       <div ref={box} className="relative mt-1 w-full">
-        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block max-w-full touch-pan-y select-none" role="img" aria-label="Índice del mercado cripto con el color del semáforo de cada día" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
-          {/* Fondo: el color del semáforo, tramo a tramo. */}
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block max-w-full touch-pan-y select-none" role="img" aria-label="Mercado real frente a la estimación del semáforo, con el margen de acierto y el error de cada día" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
           {runs.map((t) => (
-            <rect key={`r${t.a}`} x={t.a * step} y={plotTop} width={(t.b - t.a + 1) * step} height={plotH} fill={META[t.state].band} opacity={hover === null || runOf[hover] === runs.indexOf(t) ? 1 : 0.55} />
+            <rect key={`r${t.a}`} x={x0(t.a)} y={top.y} width={(t.b - t.a + 1) * step} height={top.h} fill={META[t.state].band} />
           ))}
-          {/* Encima de cada tramo: cuánto se movió el mercado, con ✓ o ✗ si apostaba (si cabe). */}
-          {runs.map((t) => {
-            const wd = (t.b - t.a + 1) * step;
-            if (t.move === null || wd < 38) return null;
-            const ok = verdict(t.state, t.move);
-            return (
-              <text key={`l${t.a}`} x={(t.a * step + (t.b + 1) * step) / 2} y={labelsH - 6} fontSize="11" fontWeight={600} textAnchor="middle" fill={ok === null ? "#64748b" : ok ? "#059669" : "#dc2626"}>
-                {ok === null ? "" : ok ? "✓ " : "✗ "}
-                {pct(t.move * 100, 0)}
-              </text>
-            );
-          })}
-          <path d={line} fill="none" stroke="#0f172a" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={corridor} fill="rgba(249,115,22,0.16)" />
+          <path d={estPath} fill="none" stroke={EST} strokeWidth={1.75} strokeDasharray="4 3" />
+          <path d={realPath} fill="none" stroke={REAL} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {step >= 5 && shown.map((d, i) => <circle key={`p${d.day}`} cx={xc(i)} cy={yT(realEnd[i])} r={2.25} fill={REAL} />)}
+
+          <text x={0} y={bot.y - 8} fontSize="11" fill="#64748b">Error de cada día</text>
+          <line x1={0} x2={w} y1={bot.y + bot.h} y2={bot.y + bot.h} stroke="#e2e8f0" />
+          {shown.map((d, i) => (
+            <rect key={`e${d.day}`} x={x0(i) + gap / 2} y={yB(d.err ?? 0)} width={Math.max(1, step - gap)} height={Math.max(1, bot.y + bot.h - yB(d.err ?? 0))} rx={step > 6 ? 2 : 0} fill={d.hit ? "#10b981" : "#ef4444"} opacity={hover === null || hover === i ? 1 : 0.5} />
+          ))}
+          <path d={marginPath} fill="none" stroke="#475569" strokeWidth={1.5} strokeDasharray="6 4" />
+          <text x={w - 2} y={yB(shown[n - 1].normal ?? 0) - 4} fontSize="10" fill="#475569" textAnchor="end">margen</text>
+
           {labelIdx.map((i, k) => (
-            <text key={i} x={k === 0 ? 0 : k === labelIdx.length - 1 ? w : cx(i)} y={axisY} fontSize="11" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === labelIdx.length - 1 ? "end" : "middle"}>
+            <text key={i} x={k === 0 ? 0 : k === labelIdx.length - 1 ? w : xc(i)} y={axisY} fontSize="11" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === labelIdx.length - 1 ? "end" : "middle"}>
               {dayLabel(shown[i].day)}
             </text>
           ))}
-          {hover !== null ? (
+          {hover !== null && (
             <g>
-              <line x1={cx(hover)} x2={cx(hover)} y1={plotTop} y2={plotTop + plotH} stroke="#475569" strokeDasharray="3 3" />
-              <circle cx={cx(hover)} cy={y(lv[hover])} r={4.5} fill="white" stroke="#0f172a" strokeWidth={2} />
+              <line x1={xc(hover)} x2={xc(hover)} y1={top.y} y2={bot.y + bot.h} stroke="#475569" strokeDasharray="3 3" />
+              <circle cx={xc(hover)} cy={yT(realEnd[hover])} r={4.5} fill="white" stroke={REAL} strokeWidth={2} />
             </g>
-          ) : (
-            <circle cx={cx(n - 1)} cy={y(lv[n - 1])} r={4} fill="#0f172a" />
           )}
         </svg>
       </div>
 
       <p className="mt-3 max-w-2xl text-[11px] leading-snug text-slate-400">
-        Lateral no apuesta: es «no hay tendencia clara o hay riesgo de rebote». En 6 años (2021-2026) el semáforo acierta la dirección un 53 % de las veces (al azar, 50 %); lo que aporta es el tamaño: en verde, las subidas grandes son más del doble de frecuentes que las caídas grandes.
+        Día normal = lo que se movió el mercado de media en los 60 días anteriores (hoy, {pending?.normal ? `${(pending.normal * 100).toFixed(1).replace(".", ",")} %` : "—"}). Bajista estima que bajará eso, Alcista que subirá eso y Lateral que se quedará igual. El margen de acierto es ese mismo día normal. Hoy:{" "}
+        {pending && <b className={META[pending.state].text}>{META[pending.state].label}</b>} (se puntúa mañana).
       </p>
     </section>
   );
