@@ -7,7 +7,7 @@ export const defaultKrakenDeps = (): KrakenApiDeps => ({ fetch: (input, init) =>
 
 type Endpoint =
   | "accounts" | "tickers" | "instruments" | "openorders" | "openpositions"
-  | "fills" | "historical-funding-rates" | "sendorder" | "cancelorder" | `tickers/${string}`;
+  | "fills" | "historical-funding-rates" | "sendorder" | "cancelorder" | "transfer" | `tickers/${string}`;
 
 export type KrakenApiResponse = Record<string, unknown>;
 const PROVIDER = "kraken";
@@ -39,7 +39,7 @@ export function createKrakenApi(deps: KrakenApiDeps = defaultKrakenDeps()) {
   ): Promise<KrakenApiResponse> {
     const method = options.method ?? "GET";
     const write = method === "POST";
-    if (write && endpoint !== "sendorder" && endpoint !== "cancelorder") {
+    if (write && endpoint !== "sendorder" && endpoint !== "cancelorder" && endpoint !== "transfer") {
       throw new BrokerError("invalid_request", "Método de Kraken Futures no permitido.", { provider: PROVIDER });
     }
     if (endpoint.startsWith("tickers/") && !/^tickers\/PF_[A-Z0-9]{2,12}USD$/.test(endpoint)) {
@@ -47,11 +47,13 @@ export function createKrakenApi(deps: KrakenApiDeps = defaultKrakenDeps()) {
     }
     const endpointPath = `/api/v3/${endpoint}`;
     const params = new URLSearchParams(options.params).toString();
-    const query = !write && params ? `?${params}` : "";
-    const body = write ? params : undefined;
+    // «transfer» lleva los datos en la URL (así lo documenta Kraken); la firma es la misma.
+    const inQuery = !write || endpoint === "transfer";
+    const query = inQuery && params ? `?${params}` : "";
+    const body = inQuery ? undefined : params;
     const origin = session.environment === "demo" ? "https://demo-futures.kraken.com" : "https://futures.kraken.com";
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (write) headers["Content-Type"] = "application/x-www-form-urlencoded";
+    if (body !== undefined) headers["Content-Type"] = "application/x-www-form-urlencoded";
     if (!options.public) {
       const { apiKey, apiSecret } = session.credentials;
       if (!apiKey || !apiSecret) throw new BrokerError("auth_failed", "Faltan la API key o el secreto de Kraken Futures.", { provider: PROVIDER });

@@ -127,7 +127,7 @@ export function IntegrationsPanel() {
           key={c.id}
           c={c}
           p={p}
-          copying={c.provider === "kraken" && c.environment === "real" ? copies : c.usedByTrading ? "Tu cartera de Trading" : null}
+          copying={c.provider === "kraken" && c.environment === "real" ? copies : c.provider === "kraken_spot" ? "Oro del gestor" : c.usedByTrading ? "Tu cartera de Trading" : null}
           canManage={data.canManage}
           busy={busy}
           canAddEnv={p.environments.some((e) => (e !== "real" || data.realEnabled) && !(connectionsByProvider.get(p.id) ?? []).some((x) => x.environment === e))}
@@ -338,7 +338,7 @@ function ConnectedHero({
         <div className="flex flex-col gap-1">
           <span className={`text-[13px] ${ok ? "text-[#3D5A50]" : "text-amber-800"}`}>
             <span className="sm:hidden">{envLabel(c.environment)}, </span>
-            <span className="max-sm:lowercase">Copiando a</span>
+            <span className="max-sm:lowercase">{c.provider === "kraken_spot" ? "Lo usa" : "Copiando a"}</span>
           </span>
           <span className="text-base font-semibold text-slate-900">{copying ?? "Nada todavía"}</span>
         </div>

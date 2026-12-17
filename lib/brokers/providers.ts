@@ -5,6 +5,7 @@ import { createBinanceAdapter } from "./adapters/binance";
 import { createBitvavoAdapter } from "./adapters/bitvavo";
 import { createCoinbaseAdapter } from "./adapters/coinbase";
 import { createKrakenAdapter } from "./adapters/kraken";
+import { createKrakenSpotAdapter } from "./adapters/kraken_spot";
 import { createOkxAdapter } from "./adapters/okx";
 import { createRevolutXAdapter } from "./adapters/revolutx";
 import { createTrading212Adapter } from "./adapters/trading212";
@@ -18,6 +19,7 @@ brokerRegistry.register(createBinanceAdapter());
 brokerRegistry.register(createBitvavoAdapter());
 brokerRegistry.register(createCoinbaseAdapter());
 brokerRegistry.register(createKrakenAdapter());
+brokerRegistry.register(createKrakenSpotAdapter());
 brokerRegistry.register(createOkxAdapter());
 brokerRegistry.register(createRevolutXAdapter());
 

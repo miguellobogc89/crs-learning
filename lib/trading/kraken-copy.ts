@@ -48,6 +48,11 @@ export async function krakenProblem(workspaceId: string): Promise<string | null>
   return null;
 }
 
+/** Sesión de tu Kraken Futures (real); null si no está conectado. */
+export async function krakenFuturesSession(workspaceId: string) {
+  return session(workspaceId);
+}
+
 async function session(workspaceId: string): Promise<BrokerSession | null> {
   const row = await krakenRow(workspaceId);
   if (!row?.credentials_enc) return null;

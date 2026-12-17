@@ -131,7 +131,16 @@ export function createKrakenFuturesClient(deps: KrakenApiDeps = defaultKrakenDep
     if (row?.status !== "cancelled") throw new BrokerError("unknown_outcome", "No se pudo confirmar la cancelación en Kraken Futures.", { provider: ID });
   }
 
-  return { getAccount, getTicker, getPerpetualContracts, placeOrder, cancelOrder, getOpenOrders, getOpenPositions, getFills, getFundingRates };
+  /**
+   * Mueve dinero entre la cartera de futuros (flex) y la cuenta normal de Kraken (spot). Necesita una clave de futuros
+   * con permiso de retiradas. Kraken lo liquida antes de responder.
+   */
+  async function transfer(session: BrokerSession, from: "flex" | "spot", to: "flex" | "spot", unit: string, amount: number): Promise<void> {
+    if (from === to || !/^[a-z]{2,8}$/.test(unit) || !Number.isFinite(amount) || amount <= 0) throw invalid("Transferencia no válida.");
+    await request(session, "transfer", { method: "POST", params: { fromAccount: from, toAccount: to, unit, amount: amount.toFixed(2) } });
+  }
+
+  return { getAccount, getTicker, getPerpetualContracts, placeOrder, cancelOrder, getOpenOrders, getOpenPositions, getFills, getFundingRates, transfer };
 }
 
 export function createKrakenAdapter(deps: KrakenApiDeps = defaultKrakenDeps()): BrokerAdapter {
