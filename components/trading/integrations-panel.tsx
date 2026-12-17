@@ -8,7 +8,6 @@ import type { ConnectionView, ProviderView } from "@/lib/brokers/gateway";
 import type { BrokerEnvironment, BrokerPermission, OrderStatus } from "@/lib/brokers/types";
 import { api, errorText, field, ghost, panel, primary, th } from "./format";
 import { refreshTrading } from "./navigation";
-import { BrokerPanel } from "./broker-panel";
 import { AccountModal } from "./integrations-account";
 import { ErrorNote, LoadingCard, Modal, Pill, Segmented } from "./ui";
 
@@ -91,6 +90,7 @@ export function IntegrationsPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ c: ConnectionView; p: ProviderView } | null>(null);
   const [copies, setCopies] = useState<string | null>(null);
+  const [view, setView] = useState<"cuentas" | "historial">("cuentas");
   useEffect(() => {
     api<{ mirrors: { name: string; mode: string; active: boolean; leverage: number | null }[]; shortAgents: string[] }>("mirror")
       .then((m) => {
@@ -151,6 +151,17 @@ export function IntegrationsPanel() {
     <div className="space-y-6">
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      <Segmented
+        label="Sección de Conexiones"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "cuentas", label: "Cuentas" },
+          { value: "historial", label: `Historial de órdenes${log?.length ? ` (${log.length})` : ""}` },
+        ]}
+      />
+
+      {view === "cuentas" && (<>
       {/* Cuentas conectadas: una franja por cuenta (verde si va bien; ámbar con un solo aviso claro si falla). */}
       {hero.map(({ c, p }) => (
         <ConnectedHero
@@ -271,8 +282,9 @@ export function IntegrationsPanel() {
         )}
       </div>
 
-      <BrokerPanel />
+      </>)}
 
+      {view === "historial" && (
       <section className={`${panel} overflow-x-auto`}>
         <header className="border-b border-slate-100 px-5 py-4">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
@@ -334,6 +346,7 @@ export function IntegrationsPanel() {
           </table>
         )}
       </section>
+      )}
 
       {viewing && (
         <AccountModal
