@@ -19,7 +19,7 @@ import { Bone, HomeSkeleton } from "./skeletons";
 import { AssetIcon } from "./asset-icon";
 import { EquityChart, PERIODS, PeriodPicker, realBalancePoints, virtualBalancePoints, type PeriodKey } from "./equity-chart";
 import { pnlSeries, realFigures, type PnlView, type Wallets } from "./real-figures";
-import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromPositions, sortOps } from "./operation";
+import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromPositions, opsFromReserve, sortOps, useGoldReserve } from "./operation";
 import type { PositionView } from "@/lib/trading/accounts";
 
 type Summary = Awaited<ReturnType<typeof getSummary>>;
@@ -97,6 +97,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const [fetched, setFetched] = useState<Record<Mode, boolean>>({ real: false, virtual: false });
   const [period, setPeriod] = useState<PeriodKey>("1s");
   const [opsView, setOpsView] = useState<"abiertas" | "recientes">("recientes");
+  const gold = useGoldReserve();
   const load = useCallback(async () => {
     try {
       setData(await api<Summary>("summary"));
@@ -163,6 +164,7 @@ export function SummaryPanel({ tabs }: { tabs: ReactNode }) {
   const periodPct = pnl && pnl.base > 0 ? (series.total / pnl.base) * 100 : null;
   // Las mismas operaciones y el mismo detalle que en Mi cartera.
   const realOps = sortOps([
+    ...opsFromReserve(gold),
     ...opsFromManual(manual?.trades ?? []),
     ...(mirrors?.mirrors ?? []).filter((m) => m.mode === "real").flatMap((m) => opsFromMirror(m)),
   ]);

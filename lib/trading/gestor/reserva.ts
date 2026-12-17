@@ -237,6 +237,8 @@ export async function goldReserveView(workspaceId: string) {
     mode: row.mode,
     startedAt: row.started_at.toISOString(),
     units: row.units,
+    /** Lo pagado por el oro que hay (neto de ventas) y las comisiones. */
+    netIn: row.net_in,
     price,
     value,
     /** Ganado o perdido con el oro (precio) menos las comisiones supuestas. */

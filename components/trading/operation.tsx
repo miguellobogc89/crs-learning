@@ -73,6 +73,58 @@ export function opsFromMirror(m: Mirror, mode: "real" | "virtual" = "real"): Op[
     }));
 }
 
+/** Reserva en oro del GESTOR de cartera (lo que de verdad tienes comprado en tu cuenta normal de Kraken). */
+export type GoldReserveView = {
+  mode: string;
+  startedAt: string;
+  units: number;
+  netIn: number;
+  fees: number;
+  price: number | null;
+  value: number | null;
+  result: number | null;
+};
+
+/** El oro comprado por el GESTOR como una operación abierta más (solo en real y si hay oro). */
+export function opsFromReserve(r: GoldReserveView | null): Op[] {
+  if (!r || r.mode !== "real" || !(r.units > 1e-6)) return [];
+  const entry = r.netIn / r.units;
+  return [
+    {
+      id: "gestor:oro",
+      symbol: "PAXG-EUR",
+      origin: "GESTOR",
+      mode: "real",
+      status: "abierta",
+      short: false,
+      leverage: null,
+      margin: null,
+      invested: r.netIn,
+      entry,
+      price: r.price,
+      exitPrice: null,
+      stop: 0,
+      initialStop: 0,
+      target: 0,
+      result: r.result,
+      openedAt: r.startedAt,
+      closedAt: null,
+      feePct: 0.8,
+      note: "Oro (PAXG) en tu cuenta normal de Kraken. Lo compra y vende el gestor de cartera: el 70 % del dinero de tus copias de cortos mientras no lo usan; el resto queda en futuros como garantía.",
+    },
+  ];
+}
+
+/** Lee la reserva en oro (null si no hay). */
+export function useGoldReserve(enabled = true) {
+  const [r, setR] = useState<GoldReserveView | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    api<GoldReserveView | null>("reserva").then(setR, () => setR(null));
+  }, [enabled]);
+  return r;
+}
+
 /** Operaciones manuales antiguas (ya no se pueden abrir nuevas; se conservan en el historial). */
 export function opsFromManual(trades: ManualTrade[]): Op[] {
   return trades

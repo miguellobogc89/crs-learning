@@ -16,7 +16,7 @@ import { AgentAvatar, ErrorNote, Modal, ReturnPill, Segmented, StopTargetBar } f
 import { PortfolioAgents, PortfolioBalance, PortfolioColumns, PortfolioOpportunities } from "./portfolio-layout";
 import type { Agent, Data as AgentsData } from "./agents-panel";
 import { realFigures, type PnlView } from "./real-figures";
-import { OperationList, isOpen, opsFromManual, opsFromMirror, sortOps } from "./operation";
+import { OperationList, isOpen, opsFromManual, opsFromMirror, opsFromReserve, sortOps, useGoldReserve } from "./operation";
 import { realBalancePoints, type PeriodKey } from "./equity-chart";
 
 type Wallets = Awaited<ReturnType<typeof getWallets>>;
@@ -727,7 +727,8 @@ type Filter = "todas" | "activas" | "historial";
  */
 function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirror[] }) {
   const [filter, setFilter] = useState<Filter>("todas");
-  const ops = sortOps([...opsFromManual(data?.trades ?? []), ...mirrors.flatMap((m) => opsFromMirror(m))]);
+  const gold = useGoldReserve();
+  const ops = sortOps([...opsFromReserve(gold), ...opsFromManual(data?.trades ?? []), ...mirrors.flatMap((m) => opsFromMirror(m))]);
   const active = ops.filter(isOpen);
   const history = ops.filter((o) => !isOpen(o));
   const list = filter === "activas" ? active : filter === "historial" ? history : ops;
@@ -757,7 +758,7 @@ function MyOpportunities({ data, mirrors }: { data: Manual | null; mirrors: Mirr
         className="-mx-1 max-h-[32rem] overflow-auto"
         empty={<p className="px-1 py-8 text-center text-sm text-slate-500">{filter === "historial" ? "Todavía no hay operaciones cerradas." : "No hay operaciones abiertas ahora."}</p>}
       />
-      <p className="mt-2 px-1 text-[11px] text-slate-400">Operaciones de tus agentes ejecutadas con tu dinero. Las que el agente hizo y no llegaron a tu exchange no aparecen.</p>
+      <p className="mt-2 px-1 text-[11px] text-slate-400">Operaciones de tus agentes y del gestor ejecutadas con tu dinero. Las que el agente hizo y no llegaron a tu exchange no aparecen.</p>
     </PortfolioOpportunities>
   );
 }
