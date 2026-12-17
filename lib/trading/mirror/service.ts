@@ -20,6 +20,7 @@ import { chipByKey } from "../chip/roster";
 import { referencePrice } from "../kamikaze/market";
 import { FEE_PCT, legResult, MIN_ORDER_EUR, planMirror, stepQuantity } from "./logic";
 import { closeKrakenLeg, isShortSwarm, KRAKEN_FEE_PCT, krakenFundsEur, krakenProblem } from "../kraken-copy";
+import { goldForCopy } from "../gestor/reserva";
 
 const MODES = ["ensayo", "real"] as const;
 export type MirrorMode = (typeof MODES)[number];
@@ -338,7 +339,14 @@ async function buyLeg(m: trading_mirrors, legId: string, symbol: string, amount:
   try {
     const r = await realConnection(m.workspace_id);
     if (!r.conn) throw new BrokerError("not_connected", realProblem(r) ?? "Sin conexión");
-    const cash = (await brokers.getAccounts(r.conn.actor, r.conn.connectionId))[0]?.cashAvailable ?? 0;
+    let cash = (await brokers.getAccounts(r.conn.actor, r.conn.connectionId))[0]?.cashAvailable ?? 0;
+    // Kraken (cuenta normal): si faltan euros, el GESTOR vende el oro que haga falta antes de comprar.
+    if (cash < amount) {
+      const provider = (await prisma.broker_connections.findUnique({ where: { id: r.conn.connectionId }, select: { provider: true } }))?.provider;
+      if (provider === "kraken_spot" && (await goldForCopy(m.workspace_id, amount - cash).catch(() => 0)) > 0) {
+        cash = (await brokers.getAccounts(r.conn.actor, r.conn.connectionId))[0]?.cashAvailable ?? 0;
+      }
+    }
     const spend = Math.min(amount, cash * 0.98);
     if (spend < MIN_ORDER_EUR) return note(legId, { status: "omitida", pair: venue.pair, note: `Sin euros libres en ${r.name} (hay ${cash.toFixed(2)} €)` });
     const quantity = stepQuantity(spend, price, venue.step);

@@ -1,13 +1,14 @@
 // lib/brokers/adapters/kraken_spot/index.ts
 // Kraken, cuenta normal (al contado), 17/12/2026. Para el GESTOR de cartera: guardar en oro tokenizado (PAXG/EUR) el
-// dinero que tus copias de cortos no usan. La clave necesita: consultar fondos, consultar órdenes (abiertas y cerradas)
+// dinero que tus copias de cortos no usan. Y como exchange de la cartera (17/12/2026): copia de los agentes de compra
+// (TRAMOS) al contado, sin funding; si faltan euros, el gestor vende oro antes de comprar. La clave necesita: consultar fondos, consultar órdenes (abiertas y cerradas)
 // y crear y cancelar órdenes. Ningún permiso de retiradas: el dinero se mueve entre la cuenta normal y la de futuros con
 // la clave de Kraken Futures (que ya tiene el permiso de transferencias).
 // Firma (API REST de Kraken): API-Sign = base64(HMAC-SHA512(base64decode(secret), ruta + SHA256(nonce + datos))).
 // Sin reintentos automáticos en las órdenes: si no se sabe si llegó, «unknown_outcome».
 import { createHash, createHmac } from "node:crypto";
 import type { BrokerAdapter, BrokerSession } from "../../adapter";
-import { BrokerError, type ProviderInfo } from "../../types";
+import { BrokerError, type BrokerOrder, type BrokerPosition, type OrderStatus, type ProviderInfo, type SymbolResolution } from "../../types";
 
 const ID = "kraken_spot";
 const ORIGIN = "https://api.kraken.com";
@@ -20,8 +21,8 @@ export const KRAKEN_SPOT_INFO: ProviderInfo = {
   availability: "available",
   environments: ["real"],
   markets: ["crypto"],
-  capabilities: ["accounts"],
-  orderTypes: [],
+  capabilities: ["accounts", "positions", "instruments", "place_order", "order_status"],
+  orderTypes: ["market"],
   credentialFields: [
     {
       key: "apiKey",
@@ -34,6 +35,7 @@ export const KRAKEN_SPOT_INFO: ProviderInfo = {
   notes: [
     "Es la cuenta normal de Kraken, no la de futuros: son claves distintas.",
     "La usa el gestor de cartera para comprar y vender oro tokenizado (PAXG) con euros.",
+    "Puede ser el exchange de tu cartera: copia aquí a los agentes de compra (como TRAMOS), al contado y sin funding.",
     "No des permisos de depósitos ni retiradas a esta clave.",
   ],
   fees: { maker: 0.25, taker: 0.4, source: "kraken.com/features/fee-schedule" },
@@ -41,6 +43,10 @@ export const KRAKEN_SPOT_INFO: ProviderInfo = {
 
 export type SpotDeps = { fetch: typeof fetch };
 type Json = Record<string, unknown>;
+
+/** Nombres de Kraken para las monedas clásicas (XXBT, XXDG…) → símbolo normal. */
+const KRAKEN_ASSET: Record<string, string> = { XXBT: "BTC", XBT: "BTC", XXDG: "DOGE", XDG: "DOGE", XETH: "ETH", XXRP: "XRP", XLTC: "LTC", XXLM: "XLM", XETC: "ETC", XZEC: "ZEC", XXMR: "XMR", XREP: "REP", XMLN: "MLN", ZEUR: "EUR", ZUSD: "USD" };
+export const assetName = (k: string) => KRAKEN_ASSET[k] ?? k;
 
 let lastNonce = 0;
 const nonce = () => {
@@ -103,7 +109,9 @@ export function createKrakenSpotClient(deps: SpotDeps = { fetch: (i, init) => fe
     const r = await priv(session, "Balance");
     const out: Record<string, number> = {};
     for (const [k, v] of Object.entries(r)) {
-      const name = k === "ZEUR" ? "EUR" : k === "ZUSD" ? "USD" : k;
+      // Saldos en «earn» (.F, .S…): no se pueden vender directamente; no cuentan.
+      if (k.includes(".")) continue;
+      const name = assetName(k);
       out[name] = (out[name] ?? 0) + (Number(v) || 0);
     }
     return out;
@@ -133,13 +141,40 @@ export function createKrakenSpotClient(deps: SpotDeps = { fetch: (i, init) => fe
   /** Estado de una orden: ejecutado (cantidad), coste en euros y comisión. */
   async function order(session: BrokerSession, txid: string) {
     const r = await priv(session, "QueryOrders", { txid });
-    const o = r[txid] as { status?: string; vol_exec?: string; cost?: string; fee?: string; price?: string } | undefined;
+    const o = r[txid] as { status?: string; vol?: string; vol_exec?: string; cost?: string; fee?: string; price?: string; descr?: { type?: string; pair?: string } } | undefined;
     if (!o) return null;
-    return { status: o.status ?? "", volume: Number(o.vol_exec) || 0, cost: Number(o.cost) || 0, fee: Number(o.fee) || 0, price: Number(o.price) || 0 };
+    return {
+      status: o.status ?? "",
+      side: (o.descr?.type === "sell" ? "sell" : "buy") as "buy" | "sell",
+      pair: o.descr?.pair ?? "",
+      ordered: Number(o.vol) || 0,
+      volume: Number(o.vol_exec) || 0,
+      cost: Number(o.cost) || 0,
+      fee: Number(o.fee) || 0,
+      price: Number(o.price) || 0,
+    };
   }
 
-  return { balances, pair, marketOrder, order };
+  /** Pares contra euros: moneda → par de Kraken (altname) y reglas de cantidad. Se guarda una hora. */
+  let pairsCache: { at: number; map: Map<string, { pair: string; lotDecimals: number; ordermin: number }> } | null = null;
+  async function eurPairs() {
+    if (pairsCache && Date.now() - pairsCache.at < 3_600_000) return pairsCache.map;
+    const a = await pub("AssetPairs", "");
+    const map = new Map<string, { pair: string; lotDecimals: number; ordermin: number }>();
+    for (const v of Object.values(a) as { altname?: string; base?: string; quote?: string; lot_decimals?: number; ordermin?: string; status?: string }[]) {
+      if (v.quote !== "ZEUR" || !v.altname || !v.base || (v.status && v.status !== "online")) continue;
+      map.set(assetName(v.base), { pair: v.altname, lotDecimals: v.lot_decimals ?? 8, ordermin: Number(v.ordermin) || 0 });
+    }
+    pairsCache = { at: Date.now(), map };
+    return map;
+  }
+
+  return { balances, pair, marketOrder, order, eurPairs };
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const statusOf = (s: string): OrderStatus =>
+  s === "closed" ? "filled" : s === "canceled" ? "cancelled" : s === "expired" ? "expired" : s === "open" ? "open" : s === "pending" ? "open" : "unknown";
 
 export function createKrakenSpotAdapter(deps?: SpotDeps): BrokerAdapter {
   const client = createKrakenSpotClient(deps);
@@ -163,6 +198,64 @@ export function createKrakenSpotAdapter(deps?: SpotDeps): BrokerAdapter {
     connect: account,
     async getAccounts(session) {
       return [await account(session)];
+    },
+    async getPositions(session): Promise<BrokerPosition[]> {
+      const [b, pairs] = await Promise.all([client.balances(session), client.eurPairs()]);
+      return Object.entries(b)
+        .filter(([k, q]) => k !== "EUR" && k !== "USD" && q > 0)
+        .map(([k, q]) => ({
+          symbol: `${k}-EUR`,
+          providerSymbol: pairs.get(k)?.pair ?? `${k}EUR`,
+          name: k,
+          quantity: q,
+          quantityAvailable: q,
+          averagePrice: null,
+          currentPrice: null,
+          currency: "EUR",
+        }));
+    },
+    async resolveSymbol(_session, ref): Promise<SymbolResolution> {
+      if (ref.market !== "crypto") return { status: "unsupported", reason: "Kraken (cuenta normal) solo opera cripto" };
+      const base = ref.symbol.toUpperCase().replace(/-EUR$/, "");
+      const p = (await client.eurPairs()).get(base);
+      if (!p) return { status: "not_found" };
+      return {
+        status: "ok",
+        how: "par contra euros de Kraken",
+        instrument: { symbol: `${base}-EUR`, providerSymbol: p.pair, name: base, market: "crypto", currency: "EUR", isin: null, quantityStep: 10 ** -p.lotDecimals },
+      };
+    },
+    async placeOrder(session, order) {
+      if (order.type !== "market") throw new BrokerError("unsupported", "Kraken (cuenta normal): solo órdenes a mercado.", { provider: ID });
+      const lot = [...(await client.eurPairs()).values()].find((p) => p.pair === order.providerSymbol);
+      const volume = lot ? (Math.floor(order.quantity * 10 ** lot.lotDecimals) / 10 ** lot.lotDecimals).toFixed(lot.lotDecimals) : String(order.quantity);
+      const id = await client.marketOrder(session, order.providerSymbol, order.side, volume);
+      return { orderId: id, status: "open", providerStatus: "pending" };
+    },
+    async getOrder(session, orderId): Promise<BrokerOrder | null> {
+      // Las órdenes a mercado se ejecutan en un instante: se espera un poco a que Kraken las dé por cerradas.
+      let o = await client.order(session, orderId);
+      for (let i = 0; i < 5 && o && (o.status === "open" || o.status === "pending"); i++) {
+        await sleep(600);
+        o = await client.order(session, orderId);
+      }
+      if (!o) return null;
+      return {
+        orderId,
+        symbol: null,
+        providerSymbol: o.pair,
+        side: o.side,
+        type: "market",
+        status: statusOf(o.status),
+        providerStatus: o.status,
+        quantity: o.ordered || o.volume,
+        filledQuantity: o.volume,
+        limitPrice: null,
+        stopPrice: null,
+        averageFillPrice: o.price || (o.volume > 0 ? o.cost / o.volume : null),
+        createdByApi: true,
+        createdAt: null,
+      } as BrokerOrder;
     },
   };
 }

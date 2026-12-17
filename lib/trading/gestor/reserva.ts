@@ -50,17 +50,23 @@ async function goldEur(): Promise<number | null> {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
-type Book = { capital: number; committed: number };
+/** spot: lo invertido ahora en copias al contado (agentes de compra, como TRAMOS) en real: sale del oro. */
+type Book = { capital: number; committed: number; spot: number };
 
 /** Capital y garantía comprometida de las copias de cortos en real, por negocio. */
 async function books(): Promise<Map<string, Book>> {
   const mirrors = await prisma.trading_mirrors.findMany({ where: { active: true, mode: "real" }, include: { legs: true } });
   const out = new Map<string, Book>();
-  for (const m of mirrors) {
-    if (!isShortSwarm(m.agent)) continue;
+  // Primero los cortos (son los que dan capital al gestor); después lo invertido al contado.
+  for (const m of [...mirrors].sort((a, b) => Number(isShortSwarm(b.agent)) - Number(isShortSwarm(a.agent)))) {
+    if (!isShortSwarm(m.agent)) {
+      const b = out.get(m.workspace_id);
+      if (b) b.spot += m.legs.filter((l) => l.mode === "real" && ["abriendo", "abierta", "vendiendo"].includes(l.status)).reduce((a, l) => a + (l.amount ?? 0), 0);
+      continue;
+    }
     const realized = m.legs.filter((l) => l.mode === "real" && l.status === "cerrada").reduce((a, l) => a + (l.result ?? 0), 0);
     const committed = m.legs.filter((l) => l.mode === "real" && (l.status === "abierta" || l.status === "abriendo")).reduce((a, l) => a + (l.amount ?? 0), 0);
-    const b = out.get(m.workspace_id) ?? { capital: 0, committed: 0 };
+    const b = out.get(m.workspace_id) ?? { capital: 0, committed: 0, spot: 0 };
     b.capital += Math.max(0, m.budget + realized);
     b.committed += committed;
     out.set(m.workspace_id, b);
@@ -138,7 +144,8 @@ async function rebalanceReal(ws: string, b: Book, price0: number): Promise<strin
   const price = pair.price || price0;
   const units = bal.PAXG ?? 0;
   const eurSpot = bal.EUR ?? 0;
-  const goldTarget = Math.max(0, Math.min(GOLD_SHARE * b.capital, b.capital - b.committed - CUSHION * b.capital));
+  // Lo que tengas invertido al contado en copias de compra (TRAMOS) sale del oro.
+  const goldTarget = Math.max(0, Math.min(GOLD_SHARE * b.capital, b.capital - b.committed - CUSHION * b.capital) - b.spot);
   const diff = goldTarget - units * price;
   await prisma.$executeRaw`UPDATE trading_gold_reserve SET units = ${units}, updated_at = now() WHERE workspace_id = ${ws}`;
   if (Math.abs(diff) < Math.max(MIN_EUR, BAND * b.capital)) return "real: sin cambios";
@@ -182,6 +189,32 @@ async function rebalanceReal(ws: string, b: Book, price0: number): Promise<strin
   const note = `REAL: vende ${o.cost.toFixed(2)} € de oro (${o.volume} PAXG, comisión ${o.fee.toFixed(2)} €${moved})`;
   await log(ws, b, price, units, units - o.volume, note);
   return note;
+}
+
+/**
+ * Una copia de compras al contado (TRAMOS) necesita euros en tu cuenta normal de Kraken: el gestor vende el oro que
+ * haga falta y deja los euros ahí (no los manda a futuros). Devuelve los euros conseguidos (0 si no hay oro o no está
+ * en real). Lo llama la copia justo antes de comprar.
+ */
+export async function goldForCopy(ws: string, euros: number): Promise<number> {
+  const row = (await prisma.$queryRaw<{ mode: string }[]>`SELECT mode FROM trading_gold_reserve WHERE workspace_id = ${ws}`)[0];
+  if (row?.mode !== "real" || !(euros > 0)) return 0;
+  const s = await spotSession(ws);
+  if (!s) return 0;
+  const [bal, pair] = await Promise.all([spot.balances(s), spot.pair(PAIR)]);
+  const units = bal.PAXG ?? 0;
+  const volume = floorTo(Math.min(units, (euros * (1 + FEE) * 1.01) / pair.price), pair.lotDecimals);
+  if (volume < pair.ordermin || volume * pair.price < pair.costmin) return 0;
+  const txid = await spot.marketOrder(s, PAIR, "sell", volume.toFixed(pair.lotDecimals));
+  const o = await filled(s, txid);
+  const b = (await books()).get(ws) ?? { capital: 0, committed: 0, spot: 0 };
+  if (!o || o.volume <= 0) {
+    await log(ws, b, pair.price, units, units, `REAL: venta ${txid} para la copia de compras enviada; Kraken aún no la confirma`);
+    return 0;
+  }
+  await prisma.$executeRaw`UPDATE trading_gold_reserve SET units = ${units - o.volume}, net_in = net_in - ${o.cost}, fees = fees + ${o.fee}, updated_at = now() WHERE workspace_id = ${ws}`;
+  await log(ws, b, pair.price, units, units - o.volume, `REAL: vende ${o.cost.toFixed(2)} € de oro para la copia de compras (${o.volume} PAXG, comisión ${o.fee.toFixed(2)} €); los euros se quedan en la cuenta normal`);
+  return o.cost - o.fee;
 }
 
 /**
