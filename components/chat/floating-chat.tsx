@@ -33,7 +33,7 @@ type ChatSource = {
   description: string | null;
   libraryId: string | null;
   libraryName: string | null;
-  sourceType: "analysis" | "manual" | "file";
+  sourceType: "analysis" | "manual" | "file" | "documento";
   fileName: string | null;
   score: number;
 };

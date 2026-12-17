@@ -23,7 +23,7 @@ type ChatSource = {
   description: string | null;
   libraryId: string | null;
   libraryName: string | null;
-  sourceType: "analysis" | "manual" | "file";
+  sourceType: "analysis" | "manual" | "file" | "documento";
   fileName: string | null;
   score: number;
 };
@@ -479,7 +479,7 @@ function InlineSourceReference({
           </span>
 
           <Link
-            href={`/knowledge/${source.knowledgeSourceId}`}
+            href={source.sourceType === "documento" ? `/documentacion?doc=${source.knowledgeSourceId}` : `/knowledge/${source.knowledgeSourceId}`}
             className="
               mt-2 inline-flex font-semibold
               text-primary hover:underline

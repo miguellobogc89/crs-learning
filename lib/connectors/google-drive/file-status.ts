@@ -55,7 +55,7 @@ export function fileRows(files: DriveFile[], registry: Map<string, RegistryRow>,
     const batch = r.importId ? batches.get(r.importId) : undefined;
     if (!batch) return { ...seen, estado: "error" as const, detalle: "Su importación ya no existe" };
     if (batch.estado === "guardado" && withData && r.importFileId && !withData.has(r.importFileId))
-      return { ...seen, estado: "sin_datos" as const, fase: batch.fase, detalle: "Su tipo de documento todavía no tiene tabla: créala en «Documentos sin tabla»", loteId: r.importId };
+      return { ...seen, estado: "sin_datos" as const, fase: batch.fase, detalle: "Está en Documentación, tal cual", loteId: r.importId };
     return { ...seen, estado: batch.estado, fase: batch.fase, detalle: batch.error, loteId: r.importId,
       archivoId: batch.estado === "guardado" ? r.importFileId ?? null : null };
   });

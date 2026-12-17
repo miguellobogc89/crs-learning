@@ -8,7 +8,6 @@ import { IntakeQueue, saveClean, type QueueItem, type SaveOutcome } from "@/comp
 import { DriveDoubtsDialog } from "@/components/connectors/drive-doubts-dialog";
 import { DriveFolderPicker } from "@/components/connectors/drive-folder-picker";
 import { cn } from "@/lib/utils";
-import { SinTabla } from "./sin-tabla";
 
 /**
  * «Importar»: subir documentos desde el ordenador o pasar a la app los de la carpeta de Google Drive. Cada documento
@@ -20,7 +19,7 @@ type DriveRow = { id: string; nombre: string; modificado: string | null; estado:
 type Upload = { loteId: string | null; nombres: string[]; aviso: string | null };
 
 /** What the person sees: five plain states. */
-/** «Sin tabla»: read, but its type has no table yet (the question above decides: create one, or «Otros documentos»). */
+/** «Sin tabla»: read, but its type has no table: it is in «Documentación», as it is. */
 type Simple = "en_app" | "falta" | "pasando" | "revisar" | "sin_tabla" | "fallo";
 const SIMPLE: Record<FileStatus, Simple> = { guardado: "en_app", repetido: "en_app", sin_traer: "falta", procesando: "pasando", por_guardar: "revisar", sin_datos: "sin_tabla", error: "fallo", no_legible: "fallo" };
 const SHOW: Record<Simple, { label: string; className: string }> = {
@@ -28,7 +27,7 @@ const SHOW: Record<Simple, { label: string; className: string }> = {
   falta: { label: "No está", className: "bg-slate-100 text-slate-600" },
   pasando: { label: "Pasando…", className: "bg-[#EDF3FF] text-[#0A58FF]" },
   revisar: { label: "Revisar", className: "bg-amber-50 text-amber-700" },
-  sin_tabla: { label: "Sin tabla", className: "bg-amber-50 text-amber-700" },
+  sin_tabla: { label: "En Documentación", className: "bg-emerald-50 text-emerald-700" },
   fallo: { label: "No se pudo", className: "bg-rose-50 text-rose-700" },
 };
 const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" }) : "";
@@ -40,7 +39,7 @@ const fromQueue = (q: QueueItem | undefined): Simple | null => !q ? null : q.sta
 
 function Chip({ s }: { s: Simple }) {
   return <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", SHOW[s].className)}>
-    {s === "pasando" ? <Loader2 className="size-3 animate-spin" /> : s === "en_app" ? <Check className="size-3" /> : s === "revisar" || s === "fallo" || s === "sin_tabla" ? <TriangleAlert className="size-3" /> : null}
+    {s === "pasando" ? <Loader2 className="size-3 animate-spin" /> : s === "en_app" ? <Check className="size-3" /> : s === "sin_tabla" ? <Check className="size-3" /> : s === "revisar" || s === "fallo" ? <TriangleAlert className="size-3" /> : null}
     {SHOW[s].label}</span>;
 }
 
@@ -134,11 +133,7 @@ export function Importar({ drive, canManage }: { drive: DriveState; canManage: b
   const toReview = [...new Set([...driveRows.filter(r => r.simple === "revisar" && r.loteId).map(r => r.loteId!),
     ...uploads.filter(u => u.loteId && fromQueue(queue.get(u.loteId)) === "revisar").map(u => u.loteId!)])];
 
-  // Each finished document can bring a new type without a table: «SinTabla» looks again.
-  const finished = [...queue.values()].filter(q => q.status === "guardado" || q.status === "por_guardar" || q.status === "error").length;
-
   return <div className="space-y-4 pt-4">
-    <SinTabla refreshKey={finished} canManage={canManage} />
     {notice && <p className="flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"><TriangleAlert className="size-4" />{notice}
       <button type="button" aria-label="Cerrar" onClick={() => setNotice(null)} className="ml-auto"><X className="size-4" /></button></p>}
     {toReview.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">

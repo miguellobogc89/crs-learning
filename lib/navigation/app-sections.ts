@@ -1,6 +1,7 @@
 // lib/navigation/app-sections.ts
 import {
   BarChart3,
+  FileText,
   Wallet,
   Plug,
   MessageCircle,
@@ -46,6 +47,11 @@ export const APP_SECTIONS = {
     label: "Importar",
     href: "/importar",
     icon: Upload,
+  },
+  documentacion: {
+    label: "Documentación",
+    href: "/documentacion",
+    icon: FileText,
   },
   connectors: {
     label: "Conectores",

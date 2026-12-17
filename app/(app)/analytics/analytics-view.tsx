@@ -1,3 +1,4 @@
+import { isUserAdmin } from "@/lib/auth/admin";
 import { Suspense } from "react";
 import { CrsBanner } from "@/components/crs/crs-banner";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { AppSectionShell } from "@/components/app/section-sidebar";
 import { APP_SECTIONS } from "@/lib/navigation/app-sections";
 import { getActiveWorkspaceContext } from "@/lib/services/workspace.service";
 import { ANALYTICS_LIMIT, loadAnalyticsData } from "@/lib/analytics/data";
-import { availableYears, buildTable, companyOptions, invoiceOptions, duplicatedLineIssues, CATEGORIES, computeDashboard, computeIncome, computeOverview, computeProducts, MONTH_LABEL, TABLE_KEYS, type Period, type Table } from "@/lib/analytics/compute";
+import { availableYears, buildTable, companyOptions, invoiceOptions, duplicatedLineIssues, CATEGORIES, computeDashboard, computeIncome, computeOverview, computeProducts, MONTH_LABEL, TABLE_KEYS, type Period } from "@/lib/analytics/compute";
 import { AnalyticsNavigation } from "@/components/analytics/analytics-navigation";
 import { GroupedBarChart } from "@/components/analytics/grouped-bar-chart";
 import { RankingList } from "@/components/analytics/ranking-list";
@@ -115,22 +116,16 @@ export async function renderAnalytics(params: AnalyticsParams, { home = false, f
   const typeKey = (g: PendingGroup) => `${g.familia}|${g.tipo}|${g.subtipo ?? ""}`;
   // Types the business left in «Otros documentos» are not asked about again (not «Sin tabla»).
   const missing = groups.filter(g => !g.plantilla && !(g as PendingGroup & { otros?: boolean }).otros && g.documentos.some(d => d.estado !== "ignorado"));
-  // «Otros documentos»: every read document whose type has no table — nothing imported is lost, and the assistant can read it.
-  const otrosRows = groups.filter(g => !g.plantilla).flatMap(g => g.documentos.filter(d => d.estado !== "ignorado").map(d => ({
-    _id: d.importFileId, archivo: d.archivo, tipo: g.label, estado: (g as PendingGroup & { otros?: boolean }).otros ? "En Otros" : "Sin decidir", documento: d.importFileId })));
-  const otrosTable: Table | null = otrosRows.length ? { key: "otros", label: "Otros documentos", title: "archivo",
-    description: "Documentos leídos cuyo tipo no tiene tabla. Desde Importar puedes crearle su tabla.",
-    columns: [{ key: "archivo", label: "Documento" }, { key: "tipo", label: "Tipo" }, { key: "estado", label: "Estado" }, { key: "documento", label: "Ver", kind: "document" }],
-    rows: otrosRows } : null;
-  const pending = missing.map(g => ({ key: typeKey(g), label: g.label, count: g.documentos.filter(d => d.estado !== "ignorado").length }));
-  const unsupported = view === "tablas" && params.sintabla ? missing.find(g => typeKey(g) === params.sintabla) : undefined;
+  // Lo que no tiene tabla vive en «Documentación»: crear tablas a partir de ello queda solo para el administrador.
+  const platformAdmin = await isUserAdmin(session.user.id).catch(() => false);
+  const pending = (platformAdmin ? missing : []).map(g => ({ key: typeKey(g), label: g.label, count: g.documentos.filter(d => d.estado !== "ignorado").length }));
+  const unsupported = view === "tablas" && platformAdmin && params.sintabla ? missing.find(g => typeKey(g) === params.sintabla) : undefined;
   // Tables beyond the base ones: made from documents (templates) and created with the assistant.
   const templateTables = [...(data.templates ?? []).map(t => ({ key: `plantilla:${t.id}`, label: t.nombre, categoria: t.analitica.categoria })),
-    ...(data.custom ?? []).map(t => ({ key: `tabla:${t.typeKey}`, label: t.nombre, categoria: null as string | null })),
-    ...(otrosTable ? [{ key: "otros", label: "Otros documentos", categoria: "otros" as string | null }] : [])];
+    ...(data.custom ?? []).map(t => ({ key: `tabla:${t.typeKey}`, label: t.nombre, categoria: null as string | null }))];
   // No (valid) table chosen: the overview of all tables.
   const tableKey = params.table === "proveedores" ? "empresas" : TABLE_KEYS.includes(params.table as (typeof TABLE_KEYS)[number]) || templateTables.some(t => t.key === params.table) ? params.table! : null;
-  const table = view === "tablas" && !unsupported && tableKey ? (tableKey === "otros" ? otrosTable : buildTable(data, tableKey, { screen: true })) : null;
+  const table = view === "tablas" && !unsupported && tableKey ? buildTable(data, tableKey, { screen: true }) : null;
   const tableView = table ? normalizeView(await loadTableView(session.user.id, activeWorkspace.id, table.key).catch(error => {
     console.warn("[analytics] vista de tabla:", error instanceof Error ? error.message : error); return null; }), table.columns) : null;
 

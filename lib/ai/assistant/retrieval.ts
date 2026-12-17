@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { documentText, recentDocuments } from "@/lib/documentacion/service";
 import { knowledgeSourceReadWhere } from "@/lib/knowledge/access-control";
 import { listAccessibleKnowledgeLibraries } from "@/lib/services/knowledge-access.service";
 import { listAccessibleKnowledgeSpaces } from "@/lib/services/knowledge-space.service";
@@ -11,7 +12,7 @@ export type RetrievedKnowledgeItem = {
   content: string;
   libraryId: string | null;
   libraryName: string | null;
-  sourceType: "analysis" | "manual" | "file";
+  sourceType: "analysis" | "manual" | "file" | "documento";
   fileName: string | null;
   documentName: string | null;
   score: number;
@@ -28,7 +29,7 @@ type KnowledgeChunk = {
   description: string | null;
   libraryId: string | null;
   libraryName: string | null;
-  sourceType: "analysis" | "manual" | "file";
+  sourceType: "analysis" | "manual" | "file" | "documento";
   fileName: string | null;
   documentName: string | null;
   content: string;
@@ -213,6 +214,20 @@ export async function retrieveKnowledge(
           ),
         });
       }
+    }
+  }
+
+  // «Documentación»: what was uploaded and has no table (recipes, contracts…), as it is. Its id opens it there.
+  const documents = await recentDocuments(workspaceId).catch(() => []);
+  for (const doc of documents) {
+    const header = `Título: ${doc.nombre}\nBiblioteca: Documentación`;
+    for (const chunk of splitIntoChunks(documentText(doc), 1800)) {
+      chunks.push({
+        knowledgeSourceId: doc.id, title: doc.nombre, description: null, libraryId: null, libraryName: "Documentación",
+        sourceType: "documento", fileName: doc.nombre, documentName: doc.nombre,
+        content: `${header}\n\nTipo: Documento subido\n\n${chunk}`,
+        score: scoreText(`${header}\n${chunk}`, keywords),
+      });
     }
   }
 

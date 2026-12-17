@@ -3,6 +3,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SheetClose } from "@/components/ui/sheet";
@@ -16,6 +17,7 @@ import {
   Settings,
   ShieldCheck,
   Upload,
+  FileText,
 } from "lucide-react";
 import { SidebarUserMenu, type SidebarUser } from "@/components/app/sidebar-user-menu";
 
@@ -33,12 +35,28 @@ type AppSidebarProps = {
  * The business menu. Conocimiento, WhatsApp, Licitaciones, Academy and Bandeja are off it for now (the platform admin
  * reaches them from cards at the bottom of «Inicio», with Usuarios); Trading and Finanzas are in the user menu at the bottom.
  */
-const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean; adminOnly?: boolean }[] = [
+const navItems: { href: string; icon: typeof Home; label: string; disabled?: boolean; notifications?: boolean; adminOnly?: boolean; dot?: "documentacion" | "analitica" }[] = [
   { href: "/dashboard", icon: Home, label: "Inicio" },
-  { href: "/analytics", icon: BarChart3, label: "Analítica" },
+  { href: "/analytics", icon: BarChart3, label: "Analítica", dot: "analitica" },
   // Subir documentos y la carpeta de Google Drive (sustituye a «Conectores»).
   { href: "/importar", icon: Upload, label: "Importar" },
+  // Lo que se sube y no tiene tabla, tal cual (antes «Knowledge»).
+  { href: "/documentacion", icon: FileText, label: "Documentación", dot: "documentacion" },
 ];
+
+/** Blue dots: something new arrived in Documentación / Analítica since the person last opened it. */
+function useNovelties(pathname: string) {
+  const [dots, setDots] = useState<{ documentacion: boolean; analitica: boolean }>({ documentacion: false, analitica: false });
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetch(`/api/novedades?en=${encodeURIComponent(pathname)}`, { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null).then(j => { if (alive && j) setDots({ documentacion: !!j.documentacion, analitica: !!j.analitica }); }).catch(() => undefined);
+    void load();
+    const timer = setInterval(load, 60_000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [pathname]);
+  return dots;
+}
 
 function SidebarTooltip({
   label,
@@ -73,6 +91,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const hostname = useModuleHostname();
+  const dots = useNovelties(pathname ?? "");
 
   return (
     <aside
@@ -170,6 +189,10 @@ export function AppSidebar({
                 {mobile ? (
                   <span>{item.label}</span>
                 ) : null}
+
+                {item.dot && dots[item.dot] && !active && (
+                  <span aria-label="Novedades" className={cn("size-2 rounded-full bg-[#0A58FF] ring-2 ring-background", mobile ? "ml-auto" : "absolute right-[4px] top-[4px]")} />
+                )}
 
                 {item.notifications &&
                   notificationCount > 0 && (
