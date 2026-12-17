@@ -41,13 +41,14 @@ test('evidence must be literal text of the same part: wrong block numbers are co
  const table=valid();table.partes[0].evidencia=[{pagina:1,bloque:2,texto:'TOTAL (€) |  1,00'}];
  assert.equal(contract.validateClassification(table,file).partes[0].evidencia[0].bloque,2,'table cells are quotable, whitespace-insensitive');
 });
-test('types must fit the taxonomy; "otro" is always available with a description',()=>{
+test('types outside the taxonomy become «otro» with a description; nothing fails the upload',()=>{
  const bad=valid();bad.partes[0].tipo='receta_escandallo';
- assert.throws(()=>contract.validateClassification(bad,file),/no existe en la familia «transaccion»/);
+ const b=contract.validateClassification(bad,file);
+ assert.equal(b.partes[0].tipo,'otro');assert.equal(b.partes[0].descripcion,'Receta escandallo');assert.match(b.incidencias.join(),/no existe en la familia «transaccion»/);
  const sub=valid();sub.partes[0].subtipo='hosteleria';
- assert.throws(()=>contract.validateClassification(sub,file),/subtipo «hosteleria» no existe/);
+ assert.equal(contract.validateClassification(sub,file).partes[0].tipo,'otro');
  const other=valid();Object.assign(other.partes[0],{tipo:'otro',subtipo:null,descripcion:''});
- assert.throws(()=>contract.validateClassification(other,file),/requiere descripción/);
+ assert.ok(contract.validateClassification(other,file).partes[0].descripcion.trim(),'described from its motivo');
  other.partes[0].descripcion='Vale de descuento';
  assert.equal(contract.validateClassification(other,file).partes[0].descripcion,'Vale de descuento');
  const none=valid();none.partes[0].subtipo=null;

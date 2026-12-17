@@ -68,11 +68,32 @@ export function validateClassification(raw: unknown, file: ClassifiableFile): Cl
   const partes = raw.partes.map((value, index): Part => {
     if (!object(value)) throw new Error(`${file.archivo}: parte ${index + 1} inválida`);
     const id = `p${index + 1}`;
-    const { familia, tipo, subtipo, descripcion, destino, contieneTablas, confianza, evidencia, motivo, bloques } = value;
+    const { familia, tipo, destino, contieneTablas, confianza, evidencia, motivo, bloques } = value;
+    let { subtipo, descripcion } = value;
+    // Model slips on «otro» (no description, or a subtype on an «otro» type) are corrected, not fatal: the document
+    // must still reach «Sin tabla» / «Otros documentos» instead of failing the whole upload.
+    if (typeof descripcion !== "string") descripcion = "";
+    if ((tipo === "otro" || subtipo === "otro") && !(descripcion as string).trim()) {
+      descripcion = (typeof motivo === "string" && motivo.trim() ? motivo.trim() : "Documento sin describir").slice(0, 120);
+      incidencias.push(`${id}: el clasificador no describió el tipo «otro»; se usa su motivo`);
+    }
+    if (tipo === "otro" && subtipo !== null) subtipo = null;
     if (typeof familia !== "string" || !FAMILIES.includes(familia as never)) throw new Error(`${file.archivo} ${id}: familia inválida`);
     if (typeof tipo !== "string" || !(subtipo === null || typeof subtipo === "string") || typeof descripcion !== "string") throw new Error(`${file.archivo} ${id}: tipo inválido`);
-    const taxonomyError = checkTaxonomy(familia, tipo, subtipo as string | null, descripcion);
-    if (taxonomyError) throw new Error(`${file.archivo} ${id}: ${taxonomyError}`);
+    let tipoFinal = tipo as string;
+    // A type or subtype outside the taxonomy (e.g. «receta_escandallo») becomes «otro» described by what the model
+    // called it: the document still reaches «Sin tabla», where the business decides whether it gets a table.
+    const taxonomyError = checkTaxonomy(familia, tipoFinal, subtipo as string | null, descripcion as string);
+    if (taxonomyError) {
+      // Name it after what was invented: the type if the type is unknown, else the subtype.
+      const tipoMalo = tipo !== "otro" && !!checkTaxonomy(familia, tipo, null, "x");
+      const said = String((tipoMalo ? tipo : subtipo) ?? "").replace(/_/g, " ").trim();
+      incidencias.push(`${id}: ${taxonomyError}; se guarda como «otro»`);
+      if (!(descripcion as string).trim() || tipoFinal !== "otro") descripcion = (said ? said.charAt(0).toUpperCase() + said.slice(1) : (descripcion as string).trim() || "Documento sin describir").slice(0, 120);
+      tipoFinal = "otro"; subtipo = null;
+      const still = checkTaxonomy(familia, tipoFinal, null, descripcion as string);
+      if (still) throw new Error(`${file.archivo} ${id}: ${still}`);
+    }
     if (destino !== "engine" && destino !== "knowledge" && destino !== "hibrido") throw new Error(`${file.archivo} ${id}: destino inválido`);
     if (confianza !== "alta" && confianza !== "media" && confianza !== "baja") throw new Error(`${file.archivo} ${id}: confianza inválida`);
     if (typeof contieneTablas !== "boolean" || typeof motivo !== "string" || !motivo.trim()) throw new Error(`${file.archivo} ${id}: falta el motivo`);
@@ -102,7 +123,7 @@ export function validateClassification(raw: unknown, file: ClassifiableFile): Cl
     });
     const level = evidence.length ? confianza : "baja";
     if (!evidence.length) incidencias.push(`${id}: sin evidencia literal verificable; confianza rebajada a baja`);
-    return { id, bloques: ranges, familia, tipo, subtipo: subtipo as string | null, descripcion, destino, contieneTablas, confianza: level, evidencia: evidence, motivo };
+    return { id, bloques: ranges, familia, tipo: tipoFinal, subtipo: subtipo as string | null, descripcion: descripcion as string, destino, contieneTablas, confianza: level, evidencia: evidence, motivo };
   });
   // Blocks the model left out are kept visible as an explicit low-confidence part, not dropped.
   const missing = file.paginas.flatMap(p => p.bloques.map((_, b) => ({ pagina: p.numero, bloque: b + 1 }))).filter(ref => !owner.has(`${ref.pagina}:${ref.bloque}`));

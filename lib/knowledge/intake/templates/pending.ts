@@ -42,7 +42,7 @@ export function pendingGroups(docs: ClassifiedDoc[], templates: TemplateRef[], s
       const [familia, tipo, sub] = key.split("|");
       const subtipo = sub || null;
       const template = templates.find(t => matches(t.definition, { familia, tipo, subtipo }));
-      const g = groups.get(key) ?? { familia, tipo, subtipo, label: typeLabel(tipo, subtipo), documentos: [], plantilla: template ? { id: template.id, nombre: template.nombre } : null };
+      const g = groups.get(key) ?? { familia, tipo, subtipo, label: (tipo === "otro" || subtipo === "otro") && partes[0]?.descripcion?.trim() ? partes[0].descripcion.trim() : typeLabel(tipo, subtipo), documentos: [], plantilla: template ? { id: template.id, nombre: template.nombre } : null };
       const state = template ? states.get(`${template.id}|${doc.importFileId}`) : undefined;
       // A document processed with an older version of the template is pending again.
       const current = state && state.version === template!.version;
