@@ -68,6 +68,12 @@ async function closedCoins(def: ChipDef): Promise<{ coins: Coin[]; lastDay: numb
 export async function chipTick(force = false): Promise<ChipRunSummary[]> {
   const out: ChipRunSummary[] = [];
   for (const def of CHIP_AGENTS) out.push(await runChip(def, force).catch((e) => ({ agent: def.key, skipped: e instanceof Error ? e.message : "error", actions: [] })));
+  // Lo último que hizo o por qué no decidió cada agente (para revisarlo sin los registros del servidor).
+  for (const r of out) {
+    const status = (r.skipped ? `no decide: ${r.skipped}` : `ok: ${r.actions.join(", ") || "sin cambios"}`).slice(0, 300);
+    await prisma.$executeRaw`INSERT INTO app_job_runs (name, last_status, last_at) VALUES (${"chip:" + r.agent}, ${status}, now())
+      ON CONFLICT (name) DO UPDATE SET last_status = EXCLUDED.last_status, last_at = now()`.catch(() => undefined);
+  }
   // Copia al instante de lo que haya comprado o vendido.
   const moved = out.filter((r) => !r.skipped && r.actions.length).map((r) => r.agent);
   if (moved.length) await runMirrors({ agents: moved }).catch((e) => console.error("[trading] copias de CAMALEÓN", e));
