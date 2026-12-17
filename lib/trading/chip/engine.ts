@@ -118,6 +118,7 @@ async function runChip(def: ChipDef, force: boolean): Promise<ChipRunSummary> {
     let state = await accountState(WS, def.key);
     const open = state.positions.filter((p) => (OPEN_STATUSES as readonly string[]).includes(p.status));
     const step = Math.floor((lastDay - dayOf(account.created_at.getTime())) / DAY);
+    if (def.strategy === "resorte") return await resorteTurn(def, coins, lastDay, open, state.summary.equity, actions);
     const ctx = contextAt(coins, lastDay, step, (s) => open.some((p) => p.symbol === s));
     const why = def.universe ? explainDetectorOn(ctx, def.universe.benchmark, def.universe.label) : explainDetectorB(ctx);
     const mode = why.attack ? "ataque" : "defensa";
@@ -264,6 +265,100 @@ async function runChip(def: ChipDef, force: boolean): Promise<ChipRunSummary> {
 }
 
 /** Modo del agente según su última decisión (para la interfaz). */
+/** RSI de 2 sesiones (media de Wilder), como en el laboratorio. */
+function rsi2(closes: number[]): number | null {
+  if (closes.length < 30) return null;
+  let up = 0, dn = 0, wu = 0, wd = 0;
+  const a = 1 / 2;
+  // Media exponencial con ajuste (como pandas ewm(alpha=1/2)): pesos que decaen a la mitad.
+  for (let i = 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    up = (1 - a) * up + Math.max(d, 0);
+    dn = (1 - a) * dn + Math.max(-d, 0);
+    wu = (1 - a) * wu + 1;
+    wd = wu;
+  }
+  const u = up / wu, w = dn / wd;
+  return w === 0 ? 100 : 100 - 100 / (1 + u / w);
+}
+
+const RESORTE_RSI = 5;
+
+/**
+ * RESORTE (17/12/2026): una decisión por sesión cerrada. Base: el índice comprado con todo el dinero (sin stop de
+ * verdad). Extra: otro tanto a crédito cuando el RSI de 2 sesiones baja de 5 y el índice sigue sobre su media de 200;
+ * lo vende cuando el cierre vuelve sobre la media de 5 sesiones.
+ */
+async function resorteTurn(
+  def: ChipDef,
+  coins: Coin[],
+  lastDay: number,
+  open: Awaited<ReturnType<typeof accountState>>["positions"],
+  equity: number,
+  actions: string[],
+): Promise<ChipRunSummary> {
+  const sym = def.universe!.benchmark;
+  const candles = coins.find((c) => c.symbol === sym)?.candles ?? [];
+  const closes = candles.map((c) => c.c);
+  if (closes.length < 200) return { agent: def.key, skipped: `pocas sesiones de ${sym} (${closes.length})`, actions };
+  const close = closes[closes.length - 1];
+  const avg = (n: number) => closes.slice(-n).reduce((s, x) => s + x, 0) / n;
+  const ma5 = avg(5), ma200 = avg(200), r = rsi2(closes)!;
+  const name = (await prisma.market_instruments.findUnique({ where: { symbol: sym }, select: { name: true } }))?.name ?? sym;
+  const mine = await prisma.trading_positions.findMany({ where: { id: { in: open.map((p) => p.id) } }, select: { id: true, signal_key: true } });
+  const extraIds = new Set(mine.filter((m) => m.signal_key?.includes(":extra:")).map((m) => m.id));
+  const base = open.filter((p) => p.symbol === sym && !extraIds.has(p.id));
+  const extra = open.filter((p) => extraIds.has(p.id));
+  const execution = marketOpenNow("us") ? "now" : "next_open";
+  const proposals: ProposalRow[] = [];
+  const row = (action: "comprar" | "vender", quantity: number, rationale: string, positionId: string | null): ProposalRow => ({
+    workspace_id: WS, agent: def.key, symbol: sym, name, market: "bolsa", action, conviction: 4, horizon_days: action === "comprar" ? 5 : 1,
+    price: close, stop: null, target: null, quantity, rationale, evidence: [], risks: null, status: "ejecutada", position_id: positionId, decided_at: new Date(),
+  });
+  const key = (k: string) => `resorte:${def.key}:${k}:${dayKey(new Date(lastDay))}`;
+  const nums = `RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}; cierre ${close.toFixed(2)} €, media de 5 ${ma5.toFixed(2)} €, media de 200 ${ma200.toFixed(2)} €`;
+
+  // 1) El extra: fuera si ya se ha recuperado.
+  if (extra.length && close > ma5) {
+    for (const p of extra) {
+      await closePosition(WS, p.id, def.key, "el rebote ya se ha recuperado");
+      proposals.push(row("vender", p.quantity, `**Vende el extra de ${name}**: el precio ya ha vuelto sobre su media de 5 sesiones; el rebote ha cumplido. Se queda con la base.`, p.id));
+    }
+    actions.push(`vende el extra de ${sym}`);
+  }
+  // 2) La base: siempre dentro.
+  if (!base.length) {
+    const quantity = (equity * 0.99) / close;
+    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: close * 0.3, target: close * 10, execution, fractional: true, signalKey: key("base"), maxHoldDays: null, notes: `${def.name}: la base, el índice comprado siempre`, source: "agente" }, def.key);
+    proposals.push(row("comprar", quantity, `**Compra ${name}** con todo el dinero: es la base, que se queda siempre.`, pos.id));
+    actions.push(`compra la base de ${sym}`);
+  }
+  // 3) El extra: dentro si cae fuerte sin romper la tendencia de fondo.
+  if (!extra.length && r < RESORTE_RSI && close > ma200) {
+    const quantity = equity / close;
+    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: close * 0.3, target: close * 10, execution, fractional: true, margin: true, signalKey: key("extra"), maxHoldDays: null, notes: `${def.name}: el extra del rebote (x2 hasta que se recupere)`, source: "agente" }, def.key);
+    proposals.push(row("comprar", quantity, `**Compra otro tanto de ${name}** (pasa a x2): ha caído fuerte en pocas sesiones (RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}) pero sigue sobre su media de 200. Lo venderá cuando vuelva sobre su media de 5.`, pos.id));
+    actions.push(`compra el extra de ${sym}`);
+  }
+  const now = (await accountState(WS, def.key)).positions.filter((p) => (OPEN_STATUSES as readonly string[]).includes(p.status));
+  const doubled = now.length > 1;
+  const view = doubled
+    ? `**x2 en el rebote.** ${nums}. Vende el extra al volver sobre la media de 5.`
+    : r < RESORTE_RSI && close <= ma200
+      ? `**x1.** Ha caído fuerte, pero está por debajo de su media de 200: no dobla. ${nums}.`
+      : `**x1, esperando un rebote.** ${nums}. Dobla si el RSI baja de ${RESORTE_RSI} sin perder la media de 200.`;
+  const run = await prisma.trading_committee_runs.create({
+    data: {
+      workspace_id: WS, agent: def.key, as_of: dayDate(dayKey(new Date(lastDay))), market_view: view,
+      context: JSON.parse(JSON.stringify({ resorte: { rsi2: r, close, ma5, ma200, doubled } })), model: "reglas",
+      proposals: { create: proposals },
+    },
+    include: { proposals: true },
+  });
+  for (const p of run.proposals) await replicate(def.key, p, equity, "now").catch(() => undefined);
+  return { agent: def.key, mode: "ataque", actions };
+}
+
 export function chipModeOf(context: unknown): { mode: "ataque" | "defensa"; checks: { ok: boolean; text: string }[] } | null {
   const c = (context as { chip?: { mode?: string; checks?: { ok: boolean; text: string }[] } } | null)?.chip;
   if (!c || (c.mode !== "ataque" && c.mode !== "defensa")) return null;

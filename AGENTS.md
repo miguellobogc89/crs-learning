@@ -31,6 +31,8 @@ Léelo antes de hacer nada.
 - En defensa solo operan en corto: ENJAMBRE (x1, x2, x3, funding), OLEADA y REBOTE. Los de compra solo operan en ataque.
 - OLEADA (virtual, en evaluación): ENJAMBRE con x2 que, cuando un corto ya gana lo que arriesgaba (1 R), abre otro corto igual en la misma moneda y pone el stop de los dos en la entrada del primero. En simulación supera a ENJAMBRE x3 en rentabilidad y caída máxima, tanto en el último año como en 2022. Se puede copiar en real; la idea es verlo unas semanas en vivo frente a ENJAMBRE x3.
 
+- RESORTE S&P y RESORTE NASDAQ (17/12/2026, virtuales; lib/trading/chip, estrategia «resorte»): índice siempre x1 y otro x1 a crédito cuando el RSI de 2 sesiones < 5 y sigue sobre su media de 200; el extra sale al volver sobre la media de 5. Lab 1995-2026 (scripts/trading/mercados/resorte.py): mejora a aguantar en EE. UU. (S&P 2 de 3 décadas, Nasdaq 3 de 3, misma caída); en Europa y Japón no. TRAMOS en bolsa: peor que aguantar en los 7 índices. En real: base al contado (SPYx/QQQx solo por «Convert» de kraken.com, no por API) y el extra en PF_SPYXUSD / PF_QQQXUSD (funding muy variable: −100 % a +40 %/año por meses; últimos 90 días +15 % y +10 %).
+
 ## Simulador
 Código: `lib/trading/lab/swarm.ts` + `app/api/trading/lab/swarm/route.ts`; resultados en la tabla `trading_lab_results`.
 
