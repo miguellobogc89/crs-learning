@@ -334,7 +334,8 @@ async function resorteTurn(
   }
   // 2) La base: siempre dentro.
   if (!base.length) {
-    const quantity = (equity * 0.99) / close;
+    // Con margen: el precio de ahora puede estar por encima del último cierre (la sesión ya ha abierto).
+    const quantity = (equity * 0.95) / close;
     const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: close * 0.3, target: close * 10, execution, fractional: true, signalKey: key("base"), maxHoldDays: null, notes: `${def.name}: la base, el índice comprado siempre`, source: "agente" }, def.key);
     proposals.push(row("comprar", quantity, `**Compra ${name}** con todo el dinero: es la base, que se queda siempre.`, pos.id));
     actions.push(`compra la base de ${sym}`);
