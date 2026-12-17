@@ -14,7 +14,7 @@ const YAHOO: Record<Exclude<VolMarket, "cripto">, string> = {
   hangseng: "^HSI", oro: "GC=F", petroleo: "CL=F", plata: "SI=F", bonos: "TLT", eurusd: "EURUSD=X",
 };
 
-async function yahooDaily(symbol: string): Promise<{ day: string; c: number }[]> {
+export async function yahooDaily(symbol: string): Promise<{ day: string; c: number }[]> {
   const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5y&includePrePost=false`, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; Crussader/1.0)", Accept: "application/json" },
     cache: "no-store",

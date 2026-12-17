@@ -18,6 +18,7 @@ import { marketOpenNow } from "../live-logic";
 import { CRYPTO_MARKET, CRYPTO_BENCHMARK } from "../market-data";
 import { dayDate, dayKey, loadSeries } from "../sync";
 import { CHIP_AGENTS, chipByKey, type ChipDef } from "./roster";
+import { yahooDaily } from "../detectores/volatilidad";
 
 const WS = AGENTS_WORKSPACE;
 const DAY = 86_400_000;
@@ -304,8 +305,11 @@ async function resorteTurn(
   actions: string[],
 ): Promise<ChipRunSummary> {
   const sym = def.universe!.benchmark;
-  const candles = coins.find((c) => c.symbol === sym)?.candles ?? [];
-  const closes = candles.map((c) => c.c);
+  // Señal en dólares, como en el laboratorio (en euros, el cambio euro-dólar movería la media de 200 por su cuenta).
+  // Si Yahoo no responde, con las velas en euros de la app.
+  const usd = await yahooDaily(sym).catch(() => [] as { day: string; c: number }[]);
+  const closes = usd.length >= 200 ? usd.map((x) => x.c) : (coins.find((c) => c.symbol === sym)?.candles ?? []).map((c) => c.c);
+  const cur = usd.length >= 200 ? "$" : "€";
   if (closes.length < 200) return { agent: def.key, skipped: `pocas sesiones de ${sym} (${closes.length})`, actions };
   const close = closes[closes.length - 1];
   const avg = (n: number) => closes.slice(-n).reduce((s, x) => s + x, 0) / n;
@@ -319,10 +323,12 @@ async function resorteTurn(
   const proposals: ProposalRow[] = [];
   const row = (action: "comprar" | "vender", quantity: number, rationale: string, positionId: string | null): ProposalRow => ({
     workspace_id: WS, agent: def.key, symbol: sym, name, market: "bolsa", action, conviction: 4, horizon_days: action === "comprar" ? 5 : 1,
-    price: close, stop: null, target: null, quantity, rationale, evidence: [], risks: null, status: "ejecutada", position_id: positionId, decided_at: new Date(),
+    price: eurClose, stop: null, target: null, quantity, rationale, evidence: [], risks: null, status: "ejecutada", position_id: positionId, decided_at: new Date(),
   });
   const key = (k: string) => `resorte:${def.key}:${k}:${dayKey(new Date(lastDay))}`;
-  const nums = `RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}; cierre ${close.toFixed(2)} €, media de 5 ${ma5.toFixed(2)} €, media de 200 ${ma200.toFixed(2)} €`;
+  const nums = `RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}; cierre ${close.toFixed(2)} ${cur}, media de 5 ${ma5.toFixed(2)} ${cur}, media de 200 ${ma200.toFixed(2)} ${cur}`;
+  // Para comprar: el último precio en euros de la app (las órdenes van en euros).
+  const eurClose = (coins.find((c) => c.symbol === sym)?.candles ?? []).at(-1)?.c ?? close;
 
   // 1) El extra: fuera si ya se ha recuperado.
   if (extra.length && close > ma5) {
@@ -335,15 +341,15 @@ async function resorteTurn(
   // 2) La base: siempre dentro.
   if (!base.length) {
     // Con margen: el precio de ahora puede estar por encima del último cierre (la sesión ya ha abierto).
-    const quantity = (equity * 0.95) / close;
-    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: close * 0.3, target: close * 10, execution, fractional: true, signalKey: key("base"), maxHoldDays: null, notes: `${def.name}: la base, el índice comprado siempre`, source: "agente" }, def.key);
+    const quantity = (equity * 0.95) / eurClose;
+    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: eurClose * 0.3, target: eurClose * 10, execution, fractional: true, signalKey: key("base"), maxHoldDays: null, notes: `${def.name}: la base, el índice comprado siempre`, source: "agente" }, def.key);
     proposals.push(row("comprar", quantity, `**Compra ${name}** con todo el dinero: es la base, que se queda siempre.`, pos.id));
     actions.push(`compra la base de ${sym}`);
   }
   // 3) El extra: dentro si cae fuerte sin romper la tendencia de fondo.
   if (!extra.length && r < RESORTE_RSI && close > ma200) {
-    const quantity = equity / close;
-    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: close * 0.3, target: close * 10, execution, fractional: true, margin: true, signalKey: key("extra"), maxHoldDays: null, notes: `${def.name}: el extra del rebote (x2 hasta que se recupere)`, source: "agente" }, def.key);
+    const quantity = equity / eurClose;
+    const pos = await placeOrder(WS, null, { symbol: sym, direction: "long", quantity, stop: eurClose * 0.3, target: eurClose * 10, execution, fractional: true, margin: true, signalKey: key("extra"), maxHoldDays: null, notes: `${def.name}: el extra del rebote (x2 hasta que se recupere)`, source: "agente" }, def.key);
     proposals.push(row("comprar", quantity, `**Compra otro tanto de ${name}** (pasa a x2): ha caído fuerte en pocas sesiones (RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}) pero sigue sobre su media de 200. Lo venderá cuando vuelva sobre su media de 5.`, pos.id));
     actions.push(`compra el extra de ${sym}`);
   }
