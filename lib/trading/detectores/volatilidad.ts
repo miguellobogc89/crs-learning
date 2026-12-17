@@ -98,3 +98,18 @@ export async function listDetector(detector: string, market: string, limit = 420
     SELECT day::text AS day, state, inputs, score FROM trading_detector_signals WHERE detector = ${detector} AND market = ${market} ORDER BY day DESC LIMIT ${limit}`;
   return rows.reverse().map((r) => ({ day: r.day, state: r.state, ...r.inputs, real: r.score?.real ?? null, got: r.score?.got ?? null, hit: r.score?.hit ?? null, big: r.score?.big ?? null }));
 }
+
+/** Estado del detector de volatilidad de cripto para hoy (la última decisión guardada que no sea del futuro). */
+export async function cryptoVolState(): Promise<"tranquilo" | "normal" | "agitado" | null> {
+  const r = await prisma.$queryRaw<{ state: string }[]>`
+    SELECT state FROM trading_detector_signals WHERE detector = 'volatilidad' AND market = 'cripto' AND day <= current_date ORDER BY day DESC LIMIT 1`;
+  const st = r[0]?.state;
+  return st === "tranquilo" || st === "normal" || st === "agitado" ? st : null;
+}
+
+/** Factor de volumen de un agente con «volSizing» (V v1): ×1,2 normal o tranquilo, ×0,6 agitado; ×1 si no hay dato. */
+export async function volumeFactor(volSizing: string | undefined): Promise<number> {
+  if (volSizing !== "V v1") return 1;
+  const st = await cryptoVolState().catch(() => null);
+  return st === null ? 1 : st === "agitado" ? 0.6 : 1.2;
+}

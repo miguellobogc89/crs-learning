@@ -12,6 +12,7 @@ import { cryptoAttackNow } from "../crypto-phase";
 import "server-only";
 import { Prisma, type trading_kamikaze_rounds } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { volumeFactor } from "../detectores/volatilidad";
 import { accountState, closePosition, costOf, ensureAccount, madridDay, placeOrder } from "../accounts";
 import { AGENTS_WORKSPACE } from "../agents/roster";
 import { ensureFresh } from "../agents/restart";
@@ -687,7 +688,9 @@ async function shortSwarmTurn(def: KamikazeDef, accountId: string, market: Ticke
     const mul = def.stopMul && def.stopMul > 0 ? def.stopMul : 1;
     const stop = px + mul * (lo + 0.5 * w - px);
     const st = await accountState(WS, def.key);
-    const budget = Math.min(st.summary.available, st.summary.equity * ((def.sizeOfEquityPct ?? 10) / 100));
+    // Volumen según la volatilidad (detector V v1) si el agente lo usa: ×1,2 normal, ×0,6 agitado.
+    const vf = await volumeFactor(def.volSizing);
+    const budget = Math.min(st.summary.available, st.summary.equity * ((def.sizeOfEquityPct ?? 10) / 100) * vf);
     if (budget < 10) break;
     const symbol = `${t.base}-EUR`;
     // Con apalancamiento, el corto es `leverage` veces el margen (el 10 % de su dinero).

@@ -9,6 +9,7 @@
 // real y BROKERS_REAL_ENABLED=true (el mismo interruptor que las demás copias).
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { volumeFactor } from "./detectores/volatilidad";
 import { decrypt } from "@/lib/connectors/crypto";
 import { realEnabledFromEnv } from "@/lib/brokers/policy";
 import { createKrakenFuturesClient } from "@/lib/brokers/adapters/kraken";
@@ -342,7 +343,8 @@ async function copyTurn(): Promise<{ agent: string; text: string }[]> {
       const realized = legs.filter((l) => l.mode === m.mode && l.status === "cerrada").reduce((a, l) => a + (l.result ?? 0), 0);
       const equity = Math.max(0, m.budget + realized);
       // Con «stop ×N» el agente abre cortos N veces más pequeños (mismos euros en riesgo): la copia, igual.
-      let margin = (equity * ((def?.sizeOfEquityPct ?? 10) / 100)) / (def?.stopMul && def.stopMul > 0 ? def.stopMul : 1);
+      // Volumen según la volatilidad (detector V v1) si el agente lo usa: igual que el agente (×1,2 / ×0,6).
+      let margin = ((equity * ((def?.sizeOfEquityPct ?? 10) / 100)) / (def?.stopMul && def.stopMul > 0 ? def.stopMul : 1)) * (await volumeFactor(def?.volSizing));
       if (real) {
         if (ctx.freeMargin === null) {
           // Sin lectura del margen no se abre; se reintenta en la siguiente revisión mientras el corto sea reciente.

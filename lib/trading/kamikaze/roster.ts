@@ -88,6 +88,11 @@ export type KamikazeDef = {
   /** GESTOR de las posiciones abiertas (lib/trading/gestor): con «G v1» cierra los cortos al apagarse el semáforo y
    * aumenta una vez el que ya gana la mitad de lo arriesgado con el semáforo en «flojo». */
   gestor?: "G v1";
+  /**
+   * Volumen según el detector de volatilidad de cripto (V v1, 30 días): 1,2 veces su tamaño normal en épocas
+   * tranquilas o normales y 0,6 en las agitadas. No toca el apalancamiento (es del usuario).
+   */
+  volSizing?: "V v1";
   /** ENJAMBRE: stop (y su distancia al bajar detrás del precio) tantas veces más lejos, con el tamaño dividido por lo
    * mismo: se arriesgan los mismos euros, pero cada cierre con deslizamiento cuesta menos (lab: regla «costes»). */
   stopMul?: number;
@@ -399,8 +404,12 @@ ALL_KAMIKAZES.push(
     marketGate: "semaforo",
     // 15/12/2026: el GESTOR manda (estudio en scripts/trading/abiertas: 913 operaciones, 2021-2024 → 2025-2026).
     gestor: "G v1",
+    // 17/12/2026: volumen según la volatilidad (×1,2 normal / ×0,6 agitado). Laboratorio 2021-2026 con la copia a x5
+    // (equivale a x6 con la mitad en agitado): ×20,5 frente a ×14,8 y peor caída 24 % frente a 27 %; gana más o igual
+    // todos los años. Control: reducir al azar el mismo tiempo no baja la caída (26 %).
+    volSizing: "V v1",
     settings: { ...SETTINGS, commission_pct: 0.05, commission_min: 0, slippage_bps: 2, max_open_positions: 20 },
-    tagline: "Gana cuando el mercado cae. Solo actúa cuando el semáforo dice «flojo» (el mercado entero por debajo de su media de 20 días, sin tirón al alza reciente y sin casi todo el mundo ya en corto): vende en corto la moneda grande que pierde el suelo de su rango de 24 h, con un stop amplio que baja detrás del precio para que los tirones normales no lo saquen. Su gestor cierra los cortos cuando el semáforo se apaga y aumenta una vez el que ya va ganando.",
+    tagline: "Gana cuando el mercado cae. Solo actúa cuando el semáforo dice «flojo» (el mercado entero por debajo de su media de 20 días, sin tirón al alza reciente y sin casi todo el mundo ya en corto): vende en corto la moneda grande que pierde el suelo de su rango de 24 h, con un stop amplio que baja detrás del precio para que los tirones normales no lo saquen. Su gestor cierra los cortos cuando el semáforo se apaga y aumenta una vez el que ya va ganando. Apuesta algo más en épocas tranquilas o normales y la mitad en las agitadas (según el detector de volatilidad).",
   }),
   // REBOTE (22/11/2026): corto en el rebote de una caída. Laboratorio (…/lab/swarm?regla=rebotes): +7,3 % en el
   // último año (Bitcoin −30 %) y +5,8 % en 2022 (Bitcoin −58 %), peor bache −7,9 %, y poco parecido a ENJAMBRE
