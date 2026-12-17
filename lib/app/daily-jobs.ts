@@ -22,6 +22,8 @@ export const DAILY_JOBS: Job[] = [
   { name: "detectores-hoy-2", path: "/api/trading/detectores/cron", at: "00:00", onDay: "2026-12-16" },
   { name: "detectores-hoy-3", path: "/api/trading/detectores/cron", at: "00:00", onDay: "2026-12-16" },
   { name: "detectores-hoy-4", path: "/api/trading/detectores/cron", at: "00:00", onDay: "2026-12-16" },
+  // 17/12/2026: prueba pequeña del oro en real (trae euros de futuros, compra el mínimo de PAXG, lo vende y los devuelve).
+  { name: "oro-prueba-1", path: "/api/trading/gestor/prueba-oro", at: "00:00", onDay: "2026-12-17" },
   { name: "trading-cierre", path: "/api/trading/cron", at: "17:50", weekdays: true },
   { name: "trading-agentes", path: "/api/trading/cron/agents", at: "18:15", weekdays: true },
   // Prueba puntual (9/12/2026): gestión del stop de ENJAMBRE cuando ya se gana, en el último año y en 2022.
