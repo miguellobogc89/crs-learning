@@ -3,30 +3,15 @@
 // central (/api/brokers): proveedores, capacidades, entornos, permisos y estado. Aquí no hay lógica
 // de ningún bróker concreto. Las credenciales se envían una vez y no vuelven nunca al navegador.
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, ClipboardList, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
 import type { ConnectionView, ProviderView } from "@/lib/brokers/gateway";
-import type { BrokerEnvironment, BrokerPermission, OrderStatus } from "@/lib/brokers/types";
-import { api, errorText, field, ghost, panel, primary, th } from "./format";
+import type { BrokerEnvironment, BrokerPermission } from "@/lib/brokers/types";
+import { api, errorText, field, ghost, primary } from "./format";
 import { refreshTrading } from "./navigation";
 import { AccountModal } from "./integrations-account";
-import { ErrorNote, LoadingCard, Modal, Pill, Segmented } from "./ui";
+import { ErrorNote, LoadingCard, Modal, Segmented } from "./ui";
 
 type Data = { providers: ProviderView[]; connections: ConnectionView[]; realEnabled: boolean; canManage: boolean };
-type LogItem = {
-  id: string;
-  provider: string;
-  environment: string;
-  actor: string;
-  reference: string | null;
-  symbol: string;
-  side: string;
-  type: string;
-  quantity: number;
-  status: OrderStatus;
-  orderId: string | null;
-  error: string | null;
-  createdAt: string;
-};
 
 async function brokerApi<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/brokers/${path}`, {
@@ -49,22 +34,11 @@ const CAPABILITY: Record<string, string> = {
   order_status: "Estado de órdenes",
   cancel_order: "Cancelar órdenes",
 };
-const ORDER_TYPE: Record<string, string> = { market: "a mercado", limit: "limitada", stop: "stop", stop_limit: "stop limitada" };
 const PERMISSION: { key: BrokerPermission; label: string; text: string }[] = [
   { key: "read", label: "Leer", text: "Saldos, posiciones, órdenes e historial." },
   { key: "trade", label: "Operar", text: "Enviar y cancelar las órdenes que tú pidas." },
   { key: "auto", label: "Automático", text: "Que los automatismos de CRS (guardián del stop, modo automático) operen por ti." },
 ];
-const ORDER_STATUS: Record<OrderStatus, string> = {
-  pending_submit: "enviando",
-  open: "abierta",
-  partially_filled: "ejecutada en parte",
-  filled: "ejecutada",
-  cancelled: "cancelada",
-  rejected: "rechazada",
-  expired: "caducada",
-  unknown: "sin confirmar",
-};
 const envLabel = (e: string) => (e === "real" ? "Real" : "Demo");
 const when = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(iso)) : "—";
@@ -84,13 +58,11 @@ function Logo({ p, size = "h-10 w-10" }: { p: { logo: string | null; name: strin
 
 export function IntegrationsPanel() {
   const [data, setData] = useState<Data | null>(null);
-  const [log, setLog] = useState<LogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<ProviderView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ c: ConnectionView; p: ProviderView } | null>(null);
   const [copies, setCopies] = useState<string | null>(null);
-  const [view, setView] = useState<"cuentas" | "historial">("cuentas");
   useEffect(() => {
     api<{ mirrors: { name: string; mode: string; active: boolean; leverage: number | null }[]; shortAgents: string[] }>("mirror")
       .then((m) => {
@@ -102,9 +74,7 @@ export function IntegrationsPanel() {
 
   const load = useCallback(async () => {
     try {
-      const [d, l] = await Promise.all([brokerApi<Data>("integrations"), brokerApi<{ items: LogItem[] }>("log?limit=20")]);
-      setData(d);
-      setLog(l.items);
+      setData(await brokerApi<Data>("integrations"));
       setError(null);
     } catch (e) {
       setError(errorText(e));
@@ -151,17 +121,6 @@ export function IntegrationsPanel() {
     <div className="space-y-6">
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <Segmented
-        label="Sección de Conexiones"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "cuentas", label: "Cuentas" },
-          { value: "historial", label: `Historial de órdenes${log?.length ? ` (${log.length})` : ""}` },
-        ]}
-      />
-
-      {view === "cuentas" && (<>
       {/* Cuentas conectadas: una franja por cuenta (verde si va bien; ámbar con un solo aviso claro si falla). */}
       {hero.map(({ c, p }) => (
         <ConnectedHero
@@ -281,72 +240,6 @@ export function IntegrationsPanel() {
           </section>
         )}
       </div>
-
-      </>)}
-
-      {view === "historial" && (
-      <section className={`${panel} overflow-x-auto`}>
-        <header className="border-b border-slate-100 px-5 py-4">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
-            <ClipboardList className="h-5 w-5 text-blue-600" /> Registro de órdenes
-          </h2>
-          <p className="text-xs text-slate-500">Todo lo que se ha pedido a tus brókeres desde CRS, quién lo pidió y qué respondió el bróker.</p>
-        </header>
-        {!log?.length ? (
-          <p className="px-5 py-6 text-sm text-slate-500">Aún no se ha enviado ninguna orden.</p>
-        ) : (
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr>
-                <th className={`${th} pl-5`}>Cuándo</th>
-                <th className={th}>Bróker</th>
-                <th className={th}>Orden</th>
-                <th className={th}>Pedida por</th>
-                <th className={th}>Estado</th>
-                <th className={th}>Detalle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {log.map((o) => (
-                <tr key={o.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2.5 pl-5 pr-3 text-slate-600">{when(o.createdAt)}</td>
-                  <td className="px-3 py-2.5">
-                    {data.providers.find((p) => p.id === o.provider)?.name ?? o.provider} <span className="text-xs text-slate-500">· {envLabel(o.environment)}</span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <b className="font-medium text-slate-900">
-                      {o.side === "sell" ? "Venta" : "Compra"} {o.quantity} {o.symbol}
-                    </b>{" "}
-                    <span className="text-xs text-slate-500">{ORDER_TYPE[o.type] ?? o.type}</span>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-600">{o.actor}</td>
-                  <td className="px-3 py-2.5">
-                    <Pill color={o.status === "filled" || o.status === "open" ? "emerald" : o.status === "rejected" || o.status === "unknown" ? "orange" : "slate"}>
-                      {ORDER_STATUS[o.status] ?? o.status}
-                    </Pill>
-                  </td>
-                  <td className="px-3 py-2.5 text-xs text-slate-500">
-                    {o.orderId ? `orden ${o.orderId}` : ""}
-                    {o.error && <div className="text-red-700">{o.error}</div>}
-                    {o.reference && <div>{o.reference}</div>}
-                    {(o.status === "unknown" || o.status === "open" || o.status === "partially_filled" || o.status === "pending_submit") && (
-                      <button
-                        type="button"
-                        className="mt-1 font-semibold text-blue-700 hover:underline disabled:opacity-50"
-                        disabled={!!busy}
-                        onClick={() => act(`refresh:${o.id}`, "refresh-order", { requestId: o.id })}
-                      >
-                        {busy === `refresh:${o.id}` ? "Consultando…" : "Consultar estado en el bróker"}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-      )}
 
       {viewing && (
         <AccountModal
