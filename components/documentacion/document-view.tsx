@@ -15,7 +15,7 @@ export function DocumentView({ doc }: { doc: DocContent }) {
         <h2 className="truncate text-base font-semibold text-slate-900">{doc.nombre}</h2>
         <p className="mt-0.5 text-xs text-slate-500">Subido el {fecha(doc.subido)}</p>
       </div>
-      <a href={`/api/knowledge/intake/files/${doc.id}`} target="_blank" rel="noreferrer"
+      <a href={`/api/documentacion/ver/${doc.id}`} target="_blank" rel="noreferrer"
         className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
         <ExternalLink className="size-4" aria-hidden />Abrir original</a>
     </header>
