@@ -328,7 +328,9 @@ async function resorteTurn(
   const key = (k: string) => `resorte:${def.key}:${k}:${dayKey(new Date(lastDay))}`;
   const nums = `RSI de 2 sesiones ${r.toFixed(1).replace(".", ",")}; cierre ${close.toFixed(2)} ${cur}, media de 5 ${ma5.toFixed(2)} ${cur}, media de 200 ${ma200.toFixed(2)} ${cur}`;
   // Para comprar: el último precio en euros de la app (las órdenes van en euros).
-  const eurClose = (coins.find((c) => c.symbol === sym)?.candles ?? []).at(-1)?.c ?? close;
+  // El precio en directo si lo hay (las velas en euros de la app pueden ir un día o dos por detrás).
+  const live = await prisma.market_instruments.findUnique({ where: { symbol: sym }, select: { live_price: true } });
+  const eurClose = live?.live_price ?? (coins.find((c) => c.symbol === sym)?.candles ?? []).at(-1)?.c ?? close;
 
   // 1) El extra: fuera si ya se ha recuperado.
   if (extra.length && close > ma5) {
