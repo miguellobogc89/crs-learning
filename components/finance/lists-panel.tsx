@@ -32,6 +32,26 @@ export function ListsPanel() {
   const [note, setNote] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(null), 6000); return () => window.clearTimeout(t); }, [note]);
+  // Al abrir (o actualizar) Listas, los productos sin foto o sin precio se vuelven a leer solos, uno a uno, para
+  // completar lo que falta. Una vez por producto y sesión, para no repetirlo en cada recarga de datos.
+  const [filling, setFilling] = useState<Set<string>>(new Set());
+  const missing = (data?.items ?? []).filter((i) => !i.imageUrl || i.price == null).map((i) => i.id).join(",");
+  useEffect(() => {
+    if (!missing) return;
+    let tried: string[] = [];
+    try { tried = JSON.parse(sessionStorage.getItem("crs-list-filled") ?? "[]"); } catch { /* sin almacenamiento */ }
+    const ids = missing.split(",").filter((id) => !tried.includes(id));
+    if (!ids.length) return;
+    try { sessionStorage.setItem("crs-list-filled", JSON.stringify([...tried, ...ids])); } catch { /* sin almacenamiento */ }
+    // Sin cancelar al cambiar la lista: cada producto completado cambia «missing» y cortaría el resto.
+    void (async () => {
+      setFilling((f) => new Set([...f, ...ids]));
+      for (const id of ids) {
+        try { await fapi("list/update", { id, fill: true }); refreshFinance(); } catch { /* se queda como estaba */ }
+        setFilling((f) => { const n = new Set(f); n.delete(id); return n; });
+      }
+    })();
+  }, [missing]);
   if (error && !data) return <ErrorNote>{error}</ErrorNote>;
 
   const add = async () => {
@@ -87,6 +107,7 @@ export function ListsPanel() {
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-[15px] font-medium leading-snug text-slate-900">{i.title}</span>
                     {i.store && <span className="mt-0.5 block truncate text-xs text-slate-500">{i.store}</span>}
+                    {filling.has(i.id) && <span className="mt-0.5 flex items-center gap-1 text-xs text-blue-600"><Loader2 className="h-3 w-3 animate-spin" />Completando la foto y el precio…</span>}
                   </span>
                   <span className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${i.price == null ? "text-slate-300" : "text-slate-900"}`}>{price(i) ?? "—"}</span>
                 </button>

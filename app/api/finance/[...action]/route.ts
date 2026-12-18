@@ -181,6 +181,7 @@ export async function POST(req: Request, route: RouteContext) {
           price: price === undefined ? undefined : price === null ? null : Math.round(price * 100) / 100,
           imageUrl: typeof body.imageUrl === "string" || body.imageUrl === null ? (body.imageUrl as string | null) : undefined,
           reread: body.reread === true,
+          fill: body.fill === true,
         }));
       } catch (e) { return fail(message(e)); }
     }

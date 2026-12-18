@@ -278,13 +278,19 @@ export async function addListItem(userId: string, rawUrl: string) {
 }
 
 /** Corregir a mano el nombre, la tienda, el precio o la foto; o volver a leer el enlace. */
-export async function updateListItem(userId: string, id: string, patch: { title?: string; store?: string | null; price?: number | null; imageUrl?: string | null; reread?: boolean }) {
+export async function updateListItem(userId: string, id: string, patch: { title?: string; store?: string | null; price?: number | null; imageUrl?: string | null; reread?: boolean; fill?: boolean }) {
   const own = await prisma.finance_list_items.findFirst({ where: { id, user_id: userId } });
   if (!own) throw new Error("Producto no encontrado");
   const data: Record<string, unknown> = {};
   if (patch.reread) {
     const p = await readProduct(own.url);
     Object.assign(data, { title: p.title, store: p.store, image_url: p.imageUrl ?? own.image_url, price: p.price ?? own.price, currency: p.currency });
+  } else if (patch.fill) {
+    // Al abrir Listas: completa solo lo que falta (la foto o el precio), sin tocar lo que hayas corregido.
+    const p = await readProduct(own.url);
+    if (!own.image_url && p.imageUrl) data.image_url = p.imageUrl;
+    if (own.price == null && p.price != null) Object.assign(data, { price: p.price, currency: p.currency });
+    if (!Object.keys(data).length) return toItem(own);
   }
   if (patch.title !== undefined) { const t = patch.title.trim().slice(0, 120); if (!t) throw new Error("Ponle un nombre"); data.title = t; }
   if (patch.store !== undefined) data.store = patch.store?.trim().slice(0, 60) || null;
