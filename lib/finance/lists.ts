@@ -131,18 +131,11 @@ function cleanTitle(raw: string | null, store: string | null) {
   return t.length > 90 ? `${t.slice(0, 87).replace(/\s+\S*$/, "")}…` : t || null;
 }
 
-/** Lee la página del producto. Si la tienda no deja (Amazon a veces), vuelve con lo que haya y el resto del enlace. */
-async function readPage(url: string): Promise<Read> {
-  const empty: Read = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "" };
+/** Descarga la página (como mucho 2 MB: ahí están el título, la foto y el precio). Null si la tienda no responde bien. */
+async function fetchHtml(url: string, headers: Record<string, string>, timeoutMs: number) {
   let res: Response;
-  try {
-    res = await fetch(url, {
-      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml", "accept-language": "es-ES,es;q=0.9,en;q=0.6" },
-      redirect: "follow", signal: AbortSignal.timeout(10_000),
-    });
-  } catch { return empty; }
-  if (!res.ok || !/html/i.test(res.headers.get("content-type") ?? "html")) return empty;
-  // Como mucho 2 MB de página (con eso están el título, la foto y el precio).
+  try { res = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) }); } catch { return null; }
+  if (!res.ok || !/html|text\/plain/i.test(res.headers.get("content-type") ?? "html")) return null;
   const reader = res.body?.getReader();
   let html = "";
   if (reader) {
@@ -155,23 +148,85 @@ async function readPage(url: string): Promise<Read> {
     }
     void reader.cancel().catch(() => {});
   }
+  // Página de «no eres humano» (Amazon, Akamai, DataDome…): no sirve.
+  if (/captcha|robot check|access denied|are you a robot|datadome|perimeterx|px-captcha/i.test(html.slice(0, 20_000)) && !/og:title|application\/ld\+json/i.test(html)) return null;
+  return { html, finalUrl: res.url || url };
+}
+
+/** La foto de Amazon en su marcado (escritorio o móvil). */
+function amazonImage(html: string) {
+  const unesc = (u: string) => u.replace(/\\u002F/g, "/").replace(/\\\//g, "/");
+  return html.match(/id=["']landingImage["'][^>]*data-old-hires=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/data-old-hires=["'](https:[^"']+)["']/i)?.[1]
+    ?? html.match(/data-a-hires=["'](https:[^"']+)["']/i)?.[1]
+    ?? html.match(/data-a-dynamic-image=["']\{&quot;(https:[^&]+)&quot;/i)?.[1]
+    ?? (() => { const m = html.match(/"hiRes":"(https:[^"]+)"/) ?? html.match(/"large":"(https:[^"]+)"/); return m ? unesc(m[1]) : undefined; })()
+    ?? html.match(/id=["'](?:landingImage|main-image)["'][^>]*src=["'](https:[^"']+)["']/i)?.[1]
+    ?? html.match(/https:\/\/m\.media-amazon\.com\/images\/I\/[\w%+-]+\.(?:_[^"'\s]*_\.)?jpg/)?.[0]
+    ?? null;
+}
+
+/** Lo que se saca de una página: título, foto, precio, moneda, tienda y algo de texto. */
+function parseHtml(html: string, base: string): Read {
   const meta = metaOf(html);
   const ld = jsonLdProduct(html);
   const pageTitle = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "") || null;
   // Amazon: título, foto y precio en su propio marcado.
   const amzTitle = decode(html.match(/id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? "") || null;
-  const amzImage = html.match(/id=["']landingImage["'][^>]*data-old-hires=["']([^"']+)["']/i)?.[1]
-    ?? html.match(/data-old-hires=["']([^"']+)["']/i)?.[1]
-    ?? html.match(/id=["']landingImage["'][^>]*src=["']([^"']+)["']/i)?.[1] ?? null;
   const amzPrice = html.match(/class=["']a-offscreen["'][^>]*>([^<]+)</i)?.[1] ?? null;
   const rawTitle = ld.name ?? meta.get("og:title") ?? meta.get("twitter:title") ?? amzTitle ?? meta.get("name") ?? pageTitle;
-  let image = ld.image ?? meta.get("og:image") ?? meta.get("og:image:secure_url") ?? meta.get("twitter:image") ?? meta.get("image") ?? amzImage;
-  if (image) { try { image = new URL(decode(image), res.url || url).toString(); } catch { image = null; } }
+  let image: string | null = ld.image ?? meta.get("og:image") ?? meta.get("og:image:secure_url") ?? meta.get("twitter:image") ?? meta.get("image") ?? amazonImage(html);
+  if (image) { try { image = new URL(decode(image), base).toString(); } catch { image = null; } }
   const price = ld.price ?? parsePrice(meta.get("product:price:amount") ?? meta.get("og:price:amount") ?? meta.get("price") ?? meta.get("twitter:data1") ?? amzPrice ?? undefined);
   const currency = ld.currency ?? meta.get("product:price:currency") ?? meta.get("og:price:currency") ?? meta.get("pricecurrency") ?? (amzPrice?.includes("€") ? "EUR" : null);
   // Un poco del texto visible, por si la IA tiene que encontrar el precio o el nombre.
   const text = decode(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ").replace(/<[^>]+>/g, " ")).slice(0, 4000);
-  return { title: rawTitle, rawTitle, image: image ?? null, price, currency: currency?.toUpperCase().slice(0, 3) ?? null, store: meta.get("og:site_name") ?? null, text };
+  return { title: rawTitle, rawTitle, image, price, currency: currency?.toUpperCase().slice(0, 3) ?? null, store: meta.get("og:site_name") ?? null, text };
+}
+
+const CHROME: Record<string, string> = {
+  "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "accept-language": "es-ES,es;q=0.9,en;q=0.8",
+  "cache-control": "no-cache",
+  "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"macOS"',
+  "sec-fetch-dest": "document",
+  "sec-fetch-mode": "navigate",
+  "sec-fetch-site": "none",
+  "sec-fetch-user": "?1",
+  "upgrade-insecure-requests": "1",
+};
+
+/**
+ * Lee la página del producto. Primero directamente, como un navegador; si la tienda bloquea al servidor o falta la
+ * foto o el precio (Leroy Merlin, Amazon a veces), otra vez como móvil y, al final, a través de un lector que abre la
+ * página en un navegador de verdad (r.jina.ai, sin clave). Se queda con lo mejor de cada intento.
+ */
+async function readPage(url: string): Promise<Read> {
+  const out: Read = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "" };
+  const merge = (r: Read) => {
+    out.rawTitle ??= r.rawTitle; out.title ??= r.title; out.image ??= r.image; out.store ??= r.store;
+    if (out.price == null && r.price != null) { out.price = r.price; out.currency = r.currency ?? out.currency; }
+    out.currency ??= r.currency;
+    if (r.text.length > out.text.length) out.text = r.text;
+  };
+  const done = () => !!(out.rawTitle && out.image && out.price != null);
+  const tries: (() => Promise<{ html: string; finalUrl: string } | null>)[] = [
+    () => fetchHtml(url, CHROME, 8_000),
+    () => fetchHtml(url, { ...CHROME, "user-agent": UA, "sec-ch-ua-mobile": "?1", "sec-ch-ua-platform": '"iOS"' }, 8_000),
+    async () => {
+      const r = await fetchHtml(`https://r.jina.ai/${url}`, { "x-return-format": "html", "x-timeout": "15", accept: "text/html" }, 20_000);
+      return r ? { html: r.html, finalUrl: url } : null;
+    },
+  ];
+  for (const t of tries) {
+    const got = await t();
+    if (got) merge(parseHtml(got.html, got.finalUrl));
+    if (done()) break;
+  }
+  return out;
 }
 
 /** Lo que se sabe de un producto a partir de su enlace. */
