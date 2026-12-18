@@ -6,6 +6,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { prisma } from "@/lib/prisma";
+import { decrypt, encrypt } from "@/lib/connectors/crypto";
 import { aiAvailable, financeJson } from "./ai";
 
 export type ListItem = { id: string; url: string; title: string; store: string | null; imageUrl: string | null; price: number | null; currency: string; createdAt: string;
@@ -212,7 +213,7 @@ export type ReadTry = { via: string; result: string };
  * foto o el precio (Leroy Merlin, Amazon a veces), otra vez como móvil, luego a través de dos lectores que abren la
  * página en un navegador de verdad (r.jina.ai y Microlink, gratis y sin clave). Se queda con lo mejor de cada intento.
  */
-async function readPage(url: string): Promise<Read & { tries: ReadTry[] }> {
+async function readPage(url: string, scraperKey: string | null = null): Promise<Read & { tries: ReadTry[] }> {
   const out: Read & { tries: ReadTry[] } = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "", tries: [] };
   const merge = (r: Read) => {
     out.rawTitle ??= r.rawTitle; out.title ??= r.title; out.image ??= r.image; out.store ??= r.store;
@@ -230,8 +231,8 @@ async function readPage(url: string): Promise<Read & { tries: ReadTry[] }> {
       return "html" in r ? { html: r.html, finalUrl: url } : r;
     } },
     { via: "microlink", run: async () => {
-      // Microlink: los metadatos (título y foto) y, si puede, el HTML entero para sacar también el precio.
-      const api = `https://api.microlink.io/?url=${encodeURIComponent(url)}&data.html.selector=html&data.html.attr=html`;
+      // Microlink: los metadatos (título y foto; el precio no lo da).
+      const api = `https://api.microlink.io/?url=${encodeURIComponent(url)}`;
       let res: Response;
       try { res = await fetch(api, { signal: AbortSignal.timeout(25_000) }); } catch { return { fail: "no respondió a tiempo" }; }
       const j = await res.json().catch(() => null) as { status?: string; message?: string; data?: { title?: string; image?: { url?: string } | null; publisher?: string; html?: string } } | null;
@@ -244,6 +245,17 @@ async function readPage(url: string): Promise<Read & { tries: ReadTry[] }> {
       return { read };
     } },
   ];
+  // Con clave de ScraperAPI (Conexiones), después del intento directo se va a ella: se conecta como un usuario de casa y
+  // lee también las tiendas que bloquean a los servidores. Primero normal (1 crédito) y, si la tienda aún bloquea,
+  // con conexión «premium» (10 créditos).
+  if (scraperKey) {
+    const scraper = (premium: boolean) => async (): Promise<Fetched> => {
+      const api = `https://api.scraperapi.com/?api_key=${encodeURIComponent(scraperKey)}&url=${encodeURIComponent(url)}&country_code=es${premium ? "&premium=true" : ""}`;
+      const r = await fetchHtml(api, { accept: "text/html" }, 55_000);
+      return "html" in r ? { html: r.html, finalUrl: url } : r;
+    };
+    tries.splice(1, tries.length, { via: "scraperapi", run: scraper(false) }, { via: "scraperapi premium", run: scraper(true) });
+  }
   for (const t of tries) {
     const got = await t.run();
     if ("fail" in got) out.tries.push({ via: t.via, result: got.fail });
@@ -258,11 +270,11 @@ async function readPage(url: string): Promise<Read & { tries: ReadTry[] }> {
 }
 
 /** Lo que se sabe de un producto a partir de su enlace. */
-export async function readProduct(rawUrl: string) {
+export async function readProduct(rawUrl: string, scraperKey: string | null = null) {
   let url: URL;
   try { url = new URL(rawUrl.trim().match(/https?:\/\/\S+/i)?.[0] ?? rawUrl.trim()); } catch { throw new Error("Eso no parece un enlace"); }
   await assertPublic(url);
-  const page = await readPage(url.toString());
+  const page = await readPage(url.toString(), scraperKey);
   const store = storeOf(url.toString(), page.store);
   let title = cleanTitle(page.rawTitle, store) ?? nameFromUrl(url.toString());
   let price = page.price;
@@ -285,6 +297,46 @@ export async function readProduct(rawUrl: string) {
   return { url: url.toString(), title: title || store || "Producto", store, imageUrl: page.image, price, currency: page.currency ?? "EUR", read: !!(page.rawTitle || page.image || page.price != null), tries: page.tries };
 }
 
+// ── Clave de ScraperAPI (Conexiones) ──────────────────────────────────────────────────────────────
+
+async function scraperKeyOf(userId: string) {
+  const s = await prisma.finance_settings.findUnique({ where: { user_id: userId }, select: { scraper_key_enc: true } });
+  if (!s?.scraper_key_enc) return null;
+  try { return decrypt(s.scraper_key_enc); } catch { return null; }
+}
+
+/** Lo que queda de la cuenta de ScraperAPI (lecturas usadas y límite del mes). */
+async function scraperAccount(key: string) {
+  const res = await fetch(`https://api.scraperapi.com/account?api_key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!res) return { ok: false as const, error: "ScraperAPI no responde; prueba en un rato" };
+  if (res.status === 401 || res.status === 403) return { ok: false as const, error: "ScraperAPI no reconoce esa clave" };
+  const j = await res.json().catch(() => null) as { requestCount?: number; requestLimit?: number } | null;
+  if (!res.ok || !j) return { ok: false as const, error: `ScraperAPI respondió ${res.status}` };
+  return { ok: true as const, used: j.requestCount ?? null, limit: j.requestLimit ?? null };
+}
+
+export async function scraperView(userId: string) {
+  const key = await scraperKeyOf(userId);
+  if (!key) return { connected: false as const };
+  const acc = await scraperAccount(key);
+  return { connected: true as const, last4: key.slice(-4), ...(acc.ok ? { used: acc.used, limit: acc.limit } : { error: acc.error }) };
+}
+
+/** Guarda la clave (cifrada) después de comprobar con ScraperAPI que funciona. */
+export async function saveScraperKey(userId: string, raw: string) {
+  const key = raw.trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) throw new Error("Eso no parece una clave de ScraperAPI");
+  const acc = await scraperAccount(key);
+  if (!acc.ok) throw new Error(acc.error);
+  await prisma.finance_settings.upsert({ where: { user_id: userId }, create: { user_id: userId, scraper_key_enc: encrypt(key) }, update: { scraper_key_enc: encrypt(key) } });
+  return scraperView(userId);
+}
+
+export async function removeScraperKey(userId: string) {
+  await prisma.finance_settings.updateMany({ where: { user_id: userId }, data: { scraper_key_enc: null } });
+  return { connected: false as const };
+}
+
 const toItem = (r: { id: string; url: string; title: string; store: string | null; image_url: string | null; price: unknown; currency: string; created_at: Date; read_log?: unknown }): ListItem => ({
   id: r.id, url: r.url, title: r.title, store: r.store, imageUrl: r.image_url, price: r.price == null ? null : Number(r.price), currency: r.currency, createdAt: r.created_at.toISOString(),
   readLog: r.read_log && typeof r.read_log === "object" ? (r.read_log as ListItem["readLog"]) : null,
@@ -299,7 +351,7 @@ export async function listView(userId: string) {
 
 /** Añade un producto leyendo su enlace (los nuevos, arriba). */
 export async function addListItem(userId: string, rawUrl: string) {
-  const p = await readProduct(rawUrl);
+  const p = await readProduct(rawUrl, await scraperKeyOf(userId));
   const first = await prisma.finance_list_items.findFirst({ where: { user_id: userId }, orderBy: { position: "asc" }, select: { position: true } });
   const row = await prisma.finance_list_items.create({
     data: { user_id: userId, url: p.url, title: p.title, store: p.store, image_url: p.imageUrl, price: p.price, currency: p.currency, position: (first?.position ?? 0) - 1, read_log: logOf(p.tries) },
@@ -313,11 +365,11 @@ export async function updateListItem(userId: string, id: string, patch: { title?
   if (!own) throw new Error("Producto no encontrado");
   const data: Record<string, unknown> = {};
   if (patch.reread) {
-    const p = await readProduct(own.url);
+    const p = await readProduct(own.url, await scraperKeyOf(userId));
     Object.assign(data, { title: p.title, store: p.store, image_url: p.imageUrl ?? own.image_url, price: p.price ?? own.price, currency: p.currency, read_log: logOf(p.tries) });
   } else if (patch.fill) {
     // Al abrir Listas: completa solo lo que falta (la foto o el precio), sin tocar lo que hayas corregido.
-    const p = await readProduct(own.url);
+    const p = await readProduct(own.url, await scraperKeyOf(userId));
     if (!own.image_url && p.imageUrl) data.image_url = p.imageUrl;
     if (own.price == null && p.price != null) Object.assign(data, { price: p.price, currency: p.currency });
     data.read_log = logOf(p.tries);

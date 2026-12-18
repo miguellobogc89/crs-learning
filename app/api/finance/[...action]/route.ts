@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { categoryLabel, isCategory, isEventCategory, isProjectCategory } from "@/lib/finance/categories";
 import { accountsView, budgetView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
 import { payslipsView } from "@/lib/finance/payslips";
-import { addListItem, deleteListItem, listView, updateListItem } from "@/lib/finance/lists";
+import { addListItem, deleteListItem, listView, removeScraperKey, saveScraperKey, scraperView, updateListItem } from "@/lib/finance/lists";
 import { syncUser } from "@/lib/finance/sync";
 import { applyToSimilarFields, bulkCorrect, classifyPending, correctTransaction, similarCount, undoSimilar, type SimilarField } from "@/lib/finance/classify";
 import { addDays, cleanView, cycleFor, forecastOccurrenceKey } from "@/lib/finance/logic";
@@ -132,6 +132,7 @@ export async function GET(req: Request, route: RouteContext) {
     if (action === "accounts") return ok(await accountsView(uid));
     if (action === "payslips") return ok(await payslipsView(uid));
     if (action === "lists") return ok(await listView(uid));
+    if (action === "scraper") return ok(await scraperView(uid));
     if (action === "settings") {
       const [settings, rules, memory] = await Promise.all([getSettings(uid), getRules(uid), getMemory(uid)]);
       const hits = new Map((await prisma.finance_rules.findMany({ where: { user_id: uid }, select: { id: true, hits: true, label: true } })).map((r) => [r.id, r]));
@@ -185,6 +186,11 @@ export async function POST(req: Request, route: RouteContext) {
         }));
       } catch (e) { return fail(message(e)); }
     }
+    // Clave de ScraperAPI (Conexiones): se comprueba con ScraperAPI antes de guardarla, cifrada.
+    if (action === "scraper/save") {
+      try { return ok(await saveScraperKey(uid, str("key"))); } catch (e) { return fail(message(e)); }
+    }
+    if (action === "scraper/remove") return ok(await removeScraperKey(uid));
     if (action === "list/delete") {
       try { await deleteListItem(uid, str("id")); return ok({ ok: true }); } catch (e) { return fail(message(e), 404); }
     }
