@@ -1,0 +1,245 @@
+// lib/finance/lists.ts
+// CRS Finance · Listas (18/12/2026): cosas que quieres comprar. Pegas el enlace de un producto y la app lee la página:
+// su foto, su precio, un nombre legible (no el título larguísimo de la tienda) y la tienda. Lo que la página no dé, se
+// saca del propio enlace; si hay IA, ella deja el nombre limpio. Todo se puede corregir a mano.
+import "server-only";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { prisma } from "@/lib/prisma";
+import { aiAvailable, financeJson } from "./ai";
+
+export type ListItem = { id: string; url: string; title: string; store: string | null; imageUrl: string | null; price: number | null; currency: string; createdAt: string };
+
+type Read = { title: string | null; rawTitle: string | null; image: string | null; price: number | null; currency: string | null; store: string | null; text: string };
+
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+// Tiendas conocidas: el nombre como lo escribe la propia tienda.
+const STORES: Record<string, string> = {
+  amazon: "Amazon", pccomponentes: "PcComponentes", elcorteingles: "El Corte Inglés", mediamarkt: "MediaMarkt", fnac: "Fnac",
+  decathlon: "Decathlon", ikea: "IKEA", zara: "Zara", aliexpress: "AliExpress", carrefour: "Carrefour", leroymerlin: "Leroy Merlin",
+  apple: "Apple", coolmod: "Coolmod", worten: "Worten", ebay: "eBay", zalando: "Zalando", primor: "Primor", druni: "Druni",
+  sephora: "Sephora", nike: "Nike", adidas: "Adidas", game: "GAME", lidl: "Lidl", wallapop: "Wallapop", temu: "Temu", shein: "SHEIN",
+  bershka: "Bershka", pullandbear: "Pull&Bear", mango: "Mango", hm: "H&M", xiaomi: "Xiaomi", samsung: "Samsung", miravia: "Miravia",
+  backmarket: "Back Market", conforama: "Conforama", maisonsdumonde: "Maisons du Monde", sprinter: "Sprinter", nintendo: "Nintendo",
+};
+
+/** La tienda a partir del dominio (amazon.es → Amazon; tienda-ejemplo.com → Tienda Ejemplo). */
+export function storeOf(url: string, siteName?: string | null) {
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\d?\.|^m\./, ""); } catch { /* nada */ }
+  const parts = host.split(".");
+  // El nombre de la tienda es la etiqueta antes del dominio (en amazon.co.uk, «amazon»).
+  const label = parts.length >= 3 && ["co", "com", "org", "net"].includes(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2] ?? parts[0] ?? "";
+  if (STORES[label]) return STORES[label];
+  const site = siteName?.trim();
+  if (site && site.length <= 40) return site;
+  return label ? label.split(/[-_]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : null;
+}
+
+/** Solo direcciones web públicas (nada de la red interna del servidor). */
+async function assertPublic(url: URL) {
+  if (!/^https?:$/.test(url.protocol)) throw new Error("El enlace tiene que empezar por http:// o https://");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (/^(localhost|.*\.local|.*\.internal)$/i.test(host)) throw new Error("Ese enlace no es de una tienda en internet");
+  const ips = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => { throw new Error("No encuentro esa web; revisa el enlace"); })).map((a) => a.address);
+  const priv = (ip: string) => /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip)
+    || /^(::1$|::$|f[cd]|fe80|::ffff:(10|127|192\.168|169\.254)\.)/i.test(ip);
+  if (ips.some(priv)) throw new Error("Ese enlace no es de una tienda en internet");
+}
+
+const decode = (s: string) => s
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+  .replace(/\s+/g, " ").trim();
+
+/** «1.299,00 €», «1,299.00», «59.99» → número. */
+export function parsePrice(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw >= 0 ? Math.round(raw * 100) / 100 : null;
+  if (typeof raw !== "string") return null;
+  const m = raw.replace(/\s|\u00a0/g, "").match(/\d[\d.,]*/);
+  if (!m) return null;
+  let t = m[0];
+  const lastComma = t.lastIndexOf(","), lastDot = t.lastIndexOf(".");
+  if (lastComma > -1 && lastDot > -1) t = lastComma > lastDot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  else if (lastComma > -1) t = /,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  else if (lastDot > -1 && !/\.\d{1,2}$/.test(t)) t = t.replace(/\./g, "");
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n < 10_000_000 ? Math.round(n * 100) / 100 : null;
+}
+
+function metaOf(html: string) {
+  const out = new Map<string, string>();
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = tag.match(/\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const content = tag.match(/\bcontent\s*=\s*"([^"]*)"/i)?.[1] ?? tag.match(/\bcontent\s*=\s*'([^']*)'/i)?.[1];
+    if (key && content && !out.has(key)) out.set(key, decode(content));
+  }
+  return out;
+}
+
+/** El producto de los datos estructurados (JSON-LD) de la página, si los tiene. */
+function jsonLdProduct(html: string) {
+  const found: { name?: string; image?: string; price?: number | null; currency?: string } = {};
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    const o = node as Record<string, unknown>;
+    const type = ([] as unknown[]).concat(o["@type"] ?? []).map(String);
+    if (type.some((t) => /^(Product|ProductGroup|IndividualProduct)$/i.test(t))) {
+      if (!found.name && typeof o.name === "string") found.name = decode(o.name);
+      const img = ([] as unknown[]).concat(o.image ?? [])[0];
+      const imgUrl = typeof img === "string" ? img : img && typeof img === "object" ? (img as Record<string, unknown>).url ?? (img as Record<string, unknown>).contentUrl : null;
+      if (!found.image && typeof imgUrl === "string") found.image = imgUrl;
+      for (const offer of ([] as unknown[]).concat(o.offers ?? [])) {
+        if (!offer || typeof offer !== "object") continue;
+        const of = offer as Record<string, unknown>;
+        const price = parsePrice(of.price ?? of.lowPrice ?? (of.priceSpecification as Record<string, unknown> | undefined)?.price);
+        if (found.price == null && price != null) { found.price = price; if (typeof of.priceCurrency === "string") found.currency = of.priceCurrency; }
+      }
+    }
+    if (o["@graph"]) walk(o["@graph"]);
+    if (o.mainEntity) walk(o.mainEntity);
+    if (o.hasVariant) walk(o.hasVariant);
+  };
+  for (const m of html.matchAll(/<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { walk(JSON.parse(m[1].trim())); } catch { /* JSON roto: se ignora */ }
+  }
+  return found;
+}
+
+/** Un nombre a partir del enlace (amazon.es/Apple-AirPods-Pro-segunda/dp/… → «Apple AirPods Pro segunda»). */
+function nameFromUrl(url: string) {
+  try {
+    const segs = new URL(url).pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
+    const words = segs.filter((s) => /[a-z]/i.test(s) && /[-_]/.test(s) && !/^(dp|gp|p|product|products|item|itm|es|es-es)$/i.test(s))
+      .sort((a, b) => b.length - a.length)[0];
+    return words ? words.replace(/\.(html?|php|aspx?)$/i, "").replace(/[-_]+/g, " ").replace(/\b[a-z0-9]{8,}\b$/i, "").trim().slice(0, 120) || null : null;
+  } catch { return null; }
+}
+
+/** Quita lo que las tiendas añaden al título («Amazon.es: … : Electrónica», «… | PcComponentes»). */
+function cleanTitle(raw: string | null, store: string | null) {
+  if (!raw) return null;
+  // Amazon: «Amazon.es: <producto> : <sección>» → solo el producto.
+  const amazon = /^amazon\.[a-z.]+\s*:\s*/i.test(raw);
+  let t = raw.replace(/^amazon\.[a-z.]+\s*:\s*/i, "").replace(/\s*:\s*amazon\.[a-z.]+.*$/i, "");
+  if (amazon) t = t.replace(/\s+:\s+[^:]{2,40}$/, "");
+  if (store) t = t.replace(new RegExp(`\\s*[|\\-–—:]\\s*${store.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*$`, "i"), "");
+  t = t.replace(/\s*[|]\s*[^|]{2,40}$/, "").trim();
+  return t.length > 90 ? `${t.slice(0, 87).replace(/\s+\S*$/, "")}…` : t || null;
+}
+
+/** Lee la página del producto. Si la tienda no deja (Amazon a veces), vuelve con lo que haya y el resto del enlace. */
+async function readPage(url: string): Promise<Read> {
+  const empty: Read = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "" };
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml", "accept-language": "es-ES,es;q=0.9,en;q=0.6" },
+      redirect: "follow", signal: AbortSignal.timeout(10_000),
+    });
+  } catch { return empty; }
+  if (!res.ok || !/html/i.test(res.headers.get("content-type") ?? "html")) return empty;
+  // Como mucho 2 MB de página (con eso están el título, la foto y el precio).
+  const reader = res.body?.getReader();
+  let html = "";
+  if (reader) {
+    const dec = new TextDecoder();
+    for (let total = 0; total < 2_000_000;) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      total += value.length;
+      html += dec.decode(value, { stream: true });
+    }
+    void reader.cancel().catch(() => {});
+  }
+  const meta = metaOf(html);
+  const ld = jsonLdProduct(html);
+  const pageTitle = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "") || null;
+  // Amazon: título, foto y precio en su propio marcado.
+  const amzTitle = decode(html.match(/id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? "") || null;
+  const amzImage = html.match(/id=["']landingImage["'][^>]*data-old-hires=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/data-old-hires=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/id=["']landingImage["'][^>]*src=["']([^"']+)["']/i)?.[1] ?? null;
+  const amzPrice = html.match(/class=["']a-offscreen["'][^>]*>([^<]+)</i)?.[1] ?? null;
+  const rawTitle = ld.name ?? meta.get("og:title") ?? meta.get("twitter:title") ?? amzTitle ?? meta.get("name") ?? pageTitle;
+  let image = ld.image ?? meta.get("og:image") ?? meta.get("og:image:secure_url") ?? meta.get("twitter:image") ?? meta.get("image") ?? amzImage;
+  if (image) { try { image = new URL(decode(image), res.url || url).toString(); } catch { image = null; } }
+  const price = ld.price ?? parsePrice(meta.get("product:price:amount") ?? meta.get("og:price:amount") ?? meta.get("price") ?? meta.get("twitter:data1") ?? amzPrice ?? undefined);
+  const currency = ld.currency ?? meta.get("product:price:currency") ?? meta.get("og:price:currency") ?? meta.get("pricecurrency") ?? (amzPrice?.includes("€") ? "EUR" : null);
+  // Un poco del texto visible, por si la IA tiene que encontrar el precio o el nombre.
+  const text = decode(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ").replace(/<[^>]+>/g, " ")).slice(0, 4000);
+  return { title: rawTitle, rawTitle, image: image ?? null, price, currency: currency?.toUpperCase().slice(0, 3) ?? null, store: meta.get("og:site_name") ?? null, text };
+}
+
+/** Lo que se sabe de un producto a partir de su enlace. */
+export async function readProduct(rawUrl: string) {
+  let url: URL;
+  try { url = new URL(rawUrl.trim().match(/https?:\/\/\S+/i)?.[0] ?? rawUrl.trim()); } catch { throw new Error("Eso no parece un enlace"); }
+  await assertPublic(url);
+  const page = await readPage(url.toString());
+  const store = storeOf(url.toString(), page.store);
+  let title = cleanTitle(page.rawTitle, store) ?? nameFromUrl(url.toString());
+  let price = page.price;
+  // La IA deja un nombre legible (marca y modelo, sin el relleno de la tienda) y, si falta, busca el precio en el texto.
+  if (aiAvailable() && (page.rawTitle || page.text || title)) {
+    try {
+      const ai = await financeJson<{ name: string; price: number | null }>({
+        tier: "fast",
+        schemaName: "producto",
+        instructions: "Te paso los datos de la página de un producto de una tienda online. Devuelve un nombre corto y legible en español para una lista de la compra: marca y modelo o lo que es, sin el relleno de la tienda (sin «envío gratis», tallas, códigos, colores salvo que distingan el producto), con mayúsculas normales y como mucho 60 caracteres. Devuelve también el precio actual en número si aparece claramente (sin envío); si no estás seguro, null. No inventes.",
+        input: JSON.stringify({ enlace: url.toString(), tienda: store, titulo: page.rawTitle, precio_leido: page.price, texto: page.text.slice(0, 2500) }),
+        schema: { type: "object", additionalProperties: false, required: ["name", "price"], properties: { name: { type: "string" }, price: { type: ["number", "null"] } } },
+        maxOutputTokens: 400,
+        timeoutMs: 20_000,
+      });
+      if (ai.name?.trim()) title = ai.name.trim().slice(0, 90);
+      if (price == null && ai.price != null) price = parsePrice(ai.price);
+    } catch { /* sin IA: se queda el nombre limpiado */ }
+  }
+  return { url: url.toString(), title: title || store || "Producto", store, imageUrl: page.image, price, currency: page.currency ?? "EUR", read: !!(page.rawTitle || page.image || page.price != null) };
+}
+
+const toItem = (r: { id: string; url: string; title: string; store: string | null; image_url: string | null; price: unknown; currency: string; created_at: Date }): ListItem => ({
+  id: r.id, url: r.url, title: r.title, store: r.store, imageUrl: r.image_url, price: r.price == null ? null : Number(r.price), currency: r.currency, createdAt: r.created_at.toISOString(),
+});
+
+export async function listView(userId: string) {
+  const rows = await prisma.finance_list_items.findMany({ where: { user_id: userId }, orderBy: [{ position: "asc" }, { created_at: "desc" }] });
+  const items = rows.map(toItem);
+  return { items, total: Math.round(items.reduce((t, i) => t + (i.price ?? 0), 0) * 100) / 100 };
+}
+
+/** Añade un producto leyendo su enlace (los nuevos, arriba). */
+export async function addListItem(userId: string, rawUrl: string) {
+  const p = await readProduct(rawUrl);
+  const first = await prisma.finance_list_items.findFirst({ where: { user_id: userId }, orderBy: { position: "asc" }, select: { position: true } });
+  const row = await prisma.finance_list_items.create({
+    data: { user_id: userId, url: p.url, title: p.title, store: p.store, image_url: p.imageUrl, price: p.price, currency: p.currency, position: (first?.position ?? 0) - 1 },
+  });
+  return { item: toItem(row), read: p.read };
+}
+
+/** Corregir a mano el nombre, la tienda, el precio o la foto; o volver a leer el enlace. */
+export async function updateListItem(userId: string, id: string, patch: { title?: string; store?: string | null; price?: number | null; imageUrl?: string | null; reread?: boolean }) {
+  const own = await prisma.finance_list_items.findFirst({ where: { id, user_id: userId } });
+  if (!own) throw new Error("Producto no encontrado");
+  const data: Record<string, unknown> = {};
+  if (patch.reread) {
+    const p = await readProduct(own.url);
+    Object.assign(data, { title: p.title, store: p.store, image_url: p.imageUrl ?? own.image_url, price: p.price ?? own.price, currency: p.currency });
+  }
+  if (patch.title !== undefined) { const t = patch.title.trim().slice(0, 120); if (!t) throw new Error("Ponle un nombre"); data.title = t; }
+  if (patch.store !== undefined) data.store = patch.store?.trim().slice(0, 60) || null;
+  if (patch.price !== undefined) data.price = patch.price;
+  if (patch.imageUrl !== undefined) data.image_url = patch.imageUrl?.trim() || null;
+  const row = await prisma.finance_list_items.update({ where: { id }, data });
+  return toItem(row);
+}
+
+export async function deleteListItem(userId: string, id: string) {
+  const r = await prisma.finance_list_items.deleteMany({ where: { id, user_id: userId } });
+  if (!r.count) throw new Error("Producto no encontrado");
+}

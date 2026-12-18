@@ -194,6 +194,7 @@ model users {
   finance_wishlist_items                                                                       finance_wishlist_items[]
   finance_packages                                                                             finance_packages[]
   finance_plan_groups                                                                          finance_plan_groups[]
+  finance_list_items                                                                           finance_list_items[]
   finance_memory                                                                               finance_memory[]
   finance_chat_messages                                                                        finance_chat_messages[]
   finance_alert_dismissals                                                                     finance_alert_dismissals[]
@@ -2991,6 +2992,23 @@ model finance_alert_dismissals {
 
 /// CRS Finance: web de cada comercio conocido (Netflix → netflix.com) para su logo. Común a todos los usuarios.
 /// domain null = no es una marca reconocible (25/11/2026).
+/// CRS Finance · Listas (18/12/2026): cosas que quieres comprar, con foto, precio, nombre legible y tienda leídos del enlace.
+model finance_list_items {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  url        String
+  title      String
+  store      String?
+  image_url  String?
+  price      Decimal? @db.Decimal(14, 2)
+  currency   String   @default("EUR")
+  position   Int      @default(0)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id])
+}
+
 model finance_merchant_logos {
   merchant_key String   @id
   domain       String?

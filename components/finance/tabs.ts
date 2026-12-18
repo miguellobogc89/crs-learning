@@ -1,9 +1,9 @@
 // components/finance/tabs.ts
 // Secciones de CRS Finance (panel lateral y rutas /finanzas/<clave>).
 import type { ComponentType } from "react";
-import { FileText, FlaskConical, Home, Landmark, ListOrdered, MessageCircle, PiggyBank, Plug, Settings2 } from "lucide-react";
+import { FlaskConical, FolderOpen, Heart, Home, Landmark, ListOrdered, MessageCircle, PiggyBank, Plug, Settings2 } from "lucide-react";
 
-export const FINANCE_TAB_KEYS = ["inicio", "movimientos", "plan", "copiloto", "documentos", "cuentas", "conexiones", "ajustes", "laboratorio"] as const;
+export const FINANCE_TAB_KEYS = ["inicio", "movimientos", "plan", "copiloto", "listas", "documentos", "cuentas", "conexiones", "ajustes", "laboratorio"] as const;
 export type FinanceTab = (typeof FINANCE_TAB_KEYS)[number];
 type TabDef = { key: FinanceTab; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; description: string };
 
@@ -15,7 +15,10 @@ export const FINANCE_SECTIONS: { title: string | null; items: TabDef[] }[] = [
       { key: "movimientos", label: "Movimientos", icon: ListOrdered, description: "Todos tus movimientos, entendidos y categorizados." },
       { key: "plan", label: "Plan", icon: PiggyBank, description: "Tus grupos de gasto: cuánto se va en cada uno este ciclo." },
       { key: "copiloto", label: "Copiloto", icon: MessageCircle, description: "Pregunta lo que quieras sobre tu dinero." },
-      { key: "documentos", label: "Documentos", icon: FileText, description: "Tus nóminas y sus conceptos, con todo el histórico." },
+      // Listas (18/12/2026): lo que quieres comprar, pegando el enlace del producto (icono de lista de deseos). Ocupa el
+      // sitio que tenía Documentos en la barra de abajo; Documentos (las nóminas) pasa al menú.
+      { key: "listas", label: "Listas", icon: Heart, description: "Lo que quieres comprar: pega el enlace y sale con foto, precio y tienda." },
+      { key: "documentos", label: "Documentos", icon: FolderOpen, description: "Tus nóminas y sus conceptos, con todo el histórico." },
     ],
   },
   {
@@ -42,7 +45,7 @@ export const FITTED_TABS: readonly FinanceTab[] = ["movimientos", "copiloto"];
 export const isFittedTab = (tab: string) => (FITTED_TABS as readonly string[]).includes(tab);
 
 /** Barra inferior del móvil. */
-export const BOTTOM_TABS: FinanceTab[] = ["inicio", "movimientos", "plan", "copiloto", "documentos"];
+export const BOTTOM_TABS: FinanceTab[] = ["inicio", "movimientos", "plan", "copiloto", "listas"];
 
 /** Direcciones antiguas que ahora viven en otra sección. */
 export const LEGACY_TABS: Record<string, FinanceTab> = { presupuesto: "plan", prevision: "plan", configurar: "plan" };

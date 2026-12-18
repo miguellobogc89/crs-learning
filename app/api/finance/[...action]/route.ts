@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { categoryLabel, isCategory, isEventCategory, isProjectCategory } from "@/lib/finance/categories";
 import { accountsView, budgetView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
 import { payslipsView } from "@/lib/finance/payslips";
+import { addListItem, deleteListItem, listView, updateListItem } from "@/lib/finance/lists";
 import { syncUser } from "@/lib/finance/sync";
 import { applyToSimilarFields, bulkCorrect, classifyPending, correctTransaction, similarCount, undoSimilar, type SimilarField } from "@/lib/finance/classify";
 import { addDays, cleanView, cycleFor, forecastOccurrenceKey } from "@/lib/finance/logic";
@@ -130,6 +131,7 @@ export async function GET(req: Request, route: RouteContext) {
     if (action === "transaction/similar") return ok(await similarCount(uid, p.get("id") ?? ""));
     if (action === "accounts") return ok(await accountsView(uid));
     if (action === "payslips") return ok(await payslipsView(uid));
+    if (action === "lists") return ok(await listView(uid));
     if (action === "settings") {
       const [settings, rules, memory] = await Promise.all([getSettings(uid), getRules(uid), getMemory(uid)]);
       const hits = new Map((await prisma.finance_rules.findMany({ where: { user_id: uid }, select: { id: true, hits: true, label: true } })).map((r) => [r.id, r]));
@@ -163,6 +165,27 @@ export async function POST(req: Request, route: RouteContext) {
       const goal = str("goal") as SavingsGoal;
       if (!["sobra", "cantidad", "maximo", "equilibrar"].includes(goal)) return fail("Objetivo no válido");
       return ok(await proposeSavingsPlan(uid, goal, Math.max(0, Math.round(Number(body.target) || 0))));
+    }
+    // Listas (18/12/2026): pegas el enlace de un producto y se lee su foto, precio, nombre y tienda.
+    if (action === "list/add") {
+      if (!str("url").trim()) return fail("Pega el enlace del producto");
+      try { return ok(await addListItem(uid, str("url"))); } catch (e) { return fail(message(e)); }
+    }
+    if (action === "list/update") {
+      const price = body.price === undefined ? undefined : body.price === null || body.price === "" ? null : Number(body.price);
+      if (price !== undefined && price !== null && (!Number.isFinite(price) || price < 0)) return fail("Precio no válido");
+      try {
+        return ok(await updateListItem(uid, str("id"), {
+          title: typeof body.title === "string" ? body.title : undefined,
+          store: typeof body.store === "string" || body.store === null ? (body.store as string | null) : undefined,
+          price: price === undefined ? undefined : price === null ? null : Math.round(price * 100) / 100,
+          imageUrl: typeof body.imageUrl === "string" || body.imageUrl === null ? (body.imageUrl as string | null) : undefined,
+          reread: body.reread === true,
+        }));
+      } catch (e) { return fail(message(e)); }
+    }
+    if (action === "list/delete") {
+      try { await deleteListItem(uid, str("id")); return ok({ ok: true }); } catch (e) { return fail(message(e), 404); }
     }
     if (action === "sync") return ok(await syncUser(uid, { force: body.force === true }));
     if (action === "classify") return ok(await classifyPending(uid, { maxBatches: 2 }));
