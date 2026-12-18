@@ -8,7 +8,9 @@ import { isIP } from "node:net";
 import { prisma } from "@/lib/prisma";
 import { aiAvailable, financeJson } from "./ai";
 
-export type ListItem = { id: string; url: string; title: string; store: string | null; imageUrl: string | null; price: number | null; currency: string; createdAt: string };
+export type ListItem = { id: string; url: string; title: string; store: string | null; imageUrl: string | null; price: number | null; currency: string; createdAt: string;
+  /** La última lectura del enlace: qué devolvió cada intento y cuándo. */
+  readLog: { at: string; tries: ReadTry[] } | null };
 
 type Read = { title: string | null; rawTitle: string | null; image: string | null; price: number | null; currency: string | null; store: string | null; text: string };
 
@@ -131,11 +133,14 @@ function cleanTitle(raw: string | null, store: string | null) {
   return t.length > 90 ? `${t.slice(0, 87).replace(/\s+\S*$/, "")}…` : t || null;
 }
 
-/** Descarga la página (como mucho 2 MB: ahí están el título, la foto y el precio). Null si la tienda no responde bien. */
-async function fetchHtml(url: string, headers: Record<string, string>, timeoutMs: number) {
+/** Descarga la página (como mucho 2 MB: ahí están el título, la foto y el precio). Si no sirve, dice por qué. */
+type Fetched = { html: string; finalUrl: string } | { fail: string };
+async function fetchHtml(url: string, headers: Record<string, string>, timeoutMs: number, accept = /html|text\/plain/i): Promise<Fetched> {
   let res: Response;
-  try { res = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) }); } catch { return null; }
-  if (!res.ok || !/html|text\/plain/i.test(res.headers.get("content-type") ?? "html")) return null;
+  try { res = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) }); }
+  catch (e) { return { fail: e instanceof Error && /timeout|abort/i.test(`${e.name} ${e.message}`) ? "no respondió a tiempo" : "no se pudo conectar" }; }
+  if (!res.ok) { void res.body?.cancel().catch(() => {}); return { fail: `respondió ${res.status}` }; }
+  if (!accept.test(res.headers.get("content-type") ?? "html")) { void res.body?.cancel().catch(() => {}); return { fail: `devolvió ${res.headers.get("content-type")}` }; }
   const reader = res.body?.getReader();
   let html = "";
   if (reader) {
@@ -149,7 +154,7 @@ async function fetchHtml(url: string, headers: Record<string, string>, timeoutMs
     void reader.cancel().catch(() => {});
   }
   // Página de «no eres humano» (Amazon, Akamai, DataDome…): no sirve.
-  if (/captcha|robot check|access denied|are you a robot|datadome|perimeterx|px-captcha/i.test(html.slice(0, 20_000)) && !/og:title|application\/ld\+json/i.test(html)) return null;
+  if (/captcha|robot check|access denied|are you a robot|datadome|perimeterx|px-captcha/i.test(html.slice(0, 20_000)) && !/og:title|application\/ld\+json/i.test(html)) return { fail: "página de bloqueo antibots" };
   return { html, finalUrl: res.url || url };
 }
 
@@ -199,13 +204,16 @@ const CHROME: Record<string, string> = {
   "upgrade-insecure-requests": "1",
 };
 
+/** Lo que pasó en cada intento de lectura (para ver qué tienda bloquea y en qué paso). */
+export type ReadTry = { via: string; result: string };
+
 /**
  * Lee la página del producto. Primero directamente, como un navegador; si la tienda bloquea al servidor o falta la
- * foto o el precio (Leroy Merlin, Amazon a veces), otra vez como móvil y, al final, a través de un lector que abre la
- * página en un navegador de verdad (r.jina.ai, sin clave). Se queda con lo mejor de cada intento.
+ * foto o el precio (Leroy Merlin, Amazon a veces), otra vez como móvil, luego a través de dos lectores que abren la
+ * página en un navegador de verdad (r.jina.ai y Microlink, gratis y sin clave). Se queda con lo mejor de cada intento.
  */
-async function readPage(url: string): Promise<Read> {
-  const out: Read = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "" };
+async function readPage(url: string): Promise<Read & { tries: ReadTry[] }> {
+  const out: Read & { tries: ReadTry[] } = { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "", tries: [] };
   const merge = (r: Read) => {
     out.rawTitle ??= r.rawTitle; out.title ??= r.title; out.image ??= r.image; out.store ??= r.store;
     if (out.price == null && r.price != null) { out.price = r.price; out.currency = r.currency ?? out.currency; }
@@ -213,17 +221,37 @@ async function readPage(url: string): Promise<Read> {
     if (r.text.length > out.text.length) out.text = r.text;
   };
   const done = () => !!(out.rawTitle && out.image && out.price != null);
-  const tries: (() => Promise<{ html: string; finalUrl: string } | null>)[] = [
-    () => fetchHtml(url, CHROME, 8_000),
-    () => fetchHtml(url, { ...CHROME, "user-agent": UA, "sec-ch-ua-mobile": "?1", "sec-ch-ua-platform": '"iOS"' }, 8_000),
-    async () => {
+  const found = (r: Read) => [r.rawTitle && "nombre", r.image && "foto", r.price != null && "precio"].filter(Boolean).join(", ") || "nada útil";
+  const tries: { via: string; run: () => Promise<Fetched | { read: Read }> }[] = [
+    { via: "directo", run: () => fetchHtml(url, CHROME, 8_000) },
+    { via: "móvil", run: () => fetchHtml(url, { ...CHROME, "user-agent": UA, "sec-ch-ua-mobile": "?1", "sec-ch-ua-platform": '"iOS"' }, 8_000) },
+    { via: "jina", run: async () => {
       const r = await fetchHtml(`https://r.jina.ai/${url}`, { "x-return-format": "html", "x-timeout": "15", accept: "text/html" }, 20_000);
-      return r ? { html: r.html, finalUrl: url } : null;
-    },
+      return "html" in r ? { html: r.html, finalUrl: url } : r;
+    } },
+    { via: "microlink", run: async () => {
+      // Microlink: los metadatos (título y foto) y, si puede, el HTML entero para sacar también el precio.
+      const api = `https://api.microlink.io/?url=${encodeURIComponent(url)}&data.html.selector=html&data.html.attr=html`;
+      let res: Response;
+      try { res = await fetch(api, { signal: AbortSignal.timeout(25_000) }); } catch { return { fail: "no respondió a tiempo" }; }
+      const j = await res.json().catch(() => null) as { status?: string; message?: string; data?: { title?: string; image?: { url?: string } | null; publisher?: string; html?: string } } | null;
+      if (!res.ok || j?.status !== "success" || !j.data) return { fail: `respondió ${res.status}${j?.message ? ` (${j.message.slice(0, 80)})` : ""}` };
+      const fromHtml = j.data.html ? parseHtml(j.data.html, url) : null;
+      const read: Read = fromHtml ?? { title: null, rawTitle: null, image: null, price: null, currency: null, store: null, text: "" };
+      read.rawTitle ??= j.data.title ?? null; read.title ??= read.rawTitle;
+      read.image ??= j.data.image?.url ?? null;
+      read.store ??= j.data.publisher ?? null;
+      return { read };
+    } },
   ];
   for (const t of tries) {
-    const got = await t();
-    if (got) merge(parseHtml(got.html, got.finalUrl));
+    const got = await t.run();
+    if ("fail" in got) out.tries.push({ via: t.via, result: got.fail });
+    else {
+      const r = "read" in got ? got.read : parseHtml(got.html, got.finalUrl);
+      out.tries.push({ via: t.via, result: `leyó ${found(r)}` });
+      merge(r);
+    }
     if (done()) break;
   }
   return out;
@@ -254,12 +282,14 @@ export async function readProduct(rawUrl: string) {
       if (price == null && ai.price != null) price = parsePrice(ai.price);
     } catch { /* sin IA: se queda el nombre limpiado */ }
   }
-  return { url: url.toString(), title: title || store || "Producto", store, imageUrl: page.image, price, currency: page.currency ?? "EUR", read: !!(page.rawTitle || page.image || page.price != null) };
+  return { url: url.toString(), title: title || store || "Producto", store, imageUrl: page.image, price, currency: page.currency ?? "EUR", read: !!(page.rawTitle || page.image || page.price != null), tries: page.tries };
 }
 
-const toItem = (r: { id: string; url: string; title: string; store: string | null; image_url: string | null; price: unknown; currency: string; created_at: Date }): ListItem => ({
+const toItem = (r: { id: string; url: string; title: string; store: string | null; image_url: string | null; price: unknown; currency: string; created_at: Date; read_log?: unknown }): ListItem => ({
   id: r.id, url: r.url, title: r.title, store: r.store, imageUrl: r.image_url, price: r.price == null ? null : Number(r.price), currency: r.currency, createdAt: r.created_at.toISOString(),
+  readLog: r.read_log && typeof r.read_log === "object" ? (r.read_log as ListItem["readLog"]) : null,
 });
+const logOf = (tries: ReadTry[]) => ({ at: new Date().toISOString(), tries });
 
 export async function listView(userId: string) {
   const rows = await prisma.finance_list_items.findMany({ where: { user_id: userId }, orderBy: [{ position: "asc" }, { created_at: "desc" }] });
@@ -272,7 +302,7 @@ export async function addListItem(userId: string, rawUrl: string) {
   const p = await readProduct(rawUrl);
   const first = await prisma.finance_list_items.findFirst({ where: { user_id: userId }, orderBy: { position: "asc" }, select: { position: true } });
   const row = await prisma.finance_list_items.create({
-    data: { user_id: userId, url: p.url, title: p.title, store: p.store, image_url: p.imageUrl, price: p.price, currency: p.currency, position: (first?.position ?? 0) - 1 },
+    data: { user_id: userId, url: p.url, title: p.title, store: p.store, image_url: p.imageUrl, price: p.price, currency: p.currency, position: (first?.position ?? 0) - 1, read_log: logOf(p.tries) },
   });
   return { item: toItem(row), read: p.read };
 }
@@ -284,13 +314,13 @@ export async function updateListItem(userId: string, id: string, patch: { title?
   const data: Record<string, unknown> = {};
   if (patch.reread) {
     const p = await readProduct(own.url);
-    Object.assign(data, { title: p.title, store: p.store, image_url: p.imageUrl ?? own.image_url, price: p.price ?? own.price, currency: p.currency });
+    Object.assign(data, { title: p.title, store: p.store, image_url: p.imageUrl ?? own.image_url, price: p.price ?? own.price, currency: p.currency, read_log: logOf(p.tries) });
   } else if (patch.fill) {
     // Al abrir Listas: completa solo lo que falta (la foto o el precio), sin tocar lo que hayas corregido.
     const p = await readProduct(own.url);
     if (!own.image_url && p.imageUrl) data.image_url = p.imageUrl;
     if (own.price == null && p.price != null) Object.assign(data, { price: p.price, currency: p.currency });
-    if (!Object.keys(data).length) return toItem(own);
+    data.read_log = logOf(p.tries);
   }
   if (patch.title !== undefined) { const t = patch.title.trim().slice(0, 120); if (!t) throw new Error("Ponle un nombre"); data.title = t; }
   if (patch.store !== undefined) data.store = patch.store?.trim().slice(0, 60) || null;

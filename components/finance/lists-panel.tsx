@@ -39,10 +39,10 @@ export function ListsPanel() {
   useEffect(() => {
     if (!missing) return;
     let tried: string[] = [];
-    try { tried = JSON.parse(sessionStorage.getItem("crs-list-filled") ?? "[]"); } catch { /* sin almacenamiento */ }
+    try { tried = JSON.parse(sessionStorage.getItem("crs-list-filled-v2") ?? "[]"); } catch { /* sin almacenamiento */ }
     const ids = missing.split(",").filter((id) => !tried.includes(id));
     if (!ids.length) return;
-    try { sessionStorage.setItem("crs-list-filled", JSON.stringify([...tried, ...ids])); } catch { /* sin almacenamiento */ }
+    try { sessionStorage.setItem("crs-list-filled-v2", JSON.stringify([...tried, ...ids])); } catch { /* sin almacenamiento */ }
     // Sin cancelar al cambiar la lista: cada producto completado cambia «missing» y cortaría el resto.
     void (async () => {
       setFilling((f) => new Set([...f, ...ids]));
@@ -171,6 +171,12 @@ function ItemSheet({ item, onClose }: { item: ListItem | null; onClose: () => vo
               </button></li>
             </ul>
             {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
+            {item.readLog && (!item.imageUrl || item.price == null) && (
+              <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                Última lectura ({new Date(item.readLog.at).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}):{" "}
+                {item.readLog.tries.map((t) => `${t.via}: ${t.result}`).join(" · ")}
+              </p>
+            )}
             <a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:bg-blue-700">
               <ExternalLink className="h-4 w-4" />Abrir en {item.store ?? "la tienda"}
             </a>
