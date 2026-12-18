@@ -28,6 +28,12 @@ import { createKrakenFuturesClient } from "@/lib/brokers/adapters/kraken";
 import { createKrakenSpotClient } from "@/lib/brokers/adapters/kraken_spot";
 import { isShortSwarm, krakenFuturesSession } from "../kraken-copy";
 
+/**
+ * 18/12/2026: ya NO compra oro (en real). Con la comisión real de Kraken a mercado (0,8 %) reajustar ~110 veces al año
+ * se come lo que gana el oro: lab 2021-26 (scripts/trading/abiertas/aparcar*.py) CENTINELA x5 sola ×14,8, con 70 % en
+ * oro ×8,8. El oro que hay se queda; solo se vende cuando los cortos necesitan garantía (o una copia de compras, euros).
+ */
+const BUY_GOLD = false;
 /** Comisión al contado de Kraken a mercado (tarifa básica, «taker»). */
 const FEE = 0.004;
 const PAIR = "PAXGEUR";
@@ -151,6 +157,7 @@ async function rebalanceReal(ws: string, b: Book, price0: number): Promise<strin
   if (Math.abs(diff) < Math.max(MIN_EUR, BAND * b.capital)) return "real: sin cambios";
 
   if (diff > 0) {
+    if (!BUY_GOLD) return "real: no compra oro (solo vende si hace falta garantía)";
     const volume = floorTo(diff / price, pair.lotDecimals);
     if (volume < pair.ordermin || volume * price < pair.costmin) return `real: compra de ${diff.toFixed(2)} € por debajo del mínimo de Kraken`;
     // Euros que faltan en la cuenta normal: se traen de futuros (con margen para la comisión).
