@@ -35,7 +35,7 @@ type Ev = { id: string; title: string; category: string; amount: number; count: 
 type Cycle = { invested?: Inv[]; events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
 // Paleta armónica con el azul de la app (#3478f6).
-const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", track: "#b9d2fd" };
+const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", bite: "#e5383b", track: "#b9d2fd" };
 // Fuente de la cifra grande del centro: Inter, más ancha y baja que DM Sans (como las cifras de la captura).
 const numFont = Inter({ subsets: ["latin"], display: "swap" });
 const cx = 160, cy = 166, R = 114, W = 30, RO = R + W / 2 + 9;
@@ -232,10 +232,12 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const savedLeft = saving - s.ateSaving - s.fromCarry;
   const savingSegs: Seg[] = [[saving - s.ateSaving, C.saving], [s.ateSaving, C.over], [s.fromCarry, "#991b1b"]];
 
-  const room = s.left >= 0 ? m.spent : Math.max(0, total - m.fixed - (saving - s.ateSaving));
+  // Si te pasas, lo gastado llega hasta donde empieza tu ahorro y lo que te has comido de él va en rojo, mordiendo el
+  // azul (19/12/2026): se ve cuánto del ahorro previsto te has gastado.
+  const room = s.left >= 0 ? m.spent : Math.max(0, total - m.fixed - saving);
   const segs: Seg[] = s.left >= 0
     ? [[m.fixed, C.fixed], [m.spent, C.spent], [s.left, C.free], [saving, C.saving]]
-    : [[Math.min(m.fixed, total), C.fixed], [room, C.spent], [saving - s.ateSaving, C.saving]];
+    : [[Math.min(m.fixed, total), C.fixed], [room, C.spent], [s.ateSaving, C.bite], [saving - s.ateSaving, C.saving]];
   const glowId = `arc-glow-${kind}`;
   const paths = drawArc(segs, total, glowId, `${glowId}-all`);
   const invested = (m.invested ?? []).reduce((t, i) => t + i.amount, 0);
