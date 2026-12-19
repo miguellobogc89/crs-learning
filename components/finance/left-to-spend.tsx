@@ -30,7 +30,7 @@ type Kind = "prev" | "cur" | "next";
 type Debt = { id: string; title: string; amount: number; category: string; paidOn: string; consumedOn: string; paidCycle: string; consumedCycle: string };
 // Círculos de debajo del aro: «a» ahorro, «c» comprometido, «g» gastado, «i» disponible (muestra lo que entra).
 type Tab = "a" | "c" | "g" | "i" | null;
-type Inv = { id: string; title: string; category: string; amount: number; date: string };
+type Inv = { id: string; title: string; category: string; amount: number; date: string; logo?: string | null };
 type Ev = { id: string; title: string; category: string; amount: number; count: number; left: number; total: number };
 type Cycle = { invested?: Inv[]; events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
@@ -339,6 +339,32 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
       )}
       {x.tab === "a" && (
         <div className="border-t border-slate-100 pt-2">
+          {/* Primero, lo que ahorras en líquido (lo que se queda en tus cuentas); después, lo que mandaste a inversión,
+              de mayor a menor, con el logo de cada sitio (19/12/2026). */}
+          {(x.fixedSaving !== null || custom || !!m.invested?.length) && (
+            <ul className="divide-y divide-slate-100">
+              <li className="flex items-center gap-3 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-blue-50 text-[#1d4fb8]" aria-hidden="true"><PiggyBank className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-slate-900">Ahorro en líquido</span>
+                  <span className="block text-xs text-slate-500">{kind === "prev" ? "Lo que se quedó en tus cuentas" : "Lo que se queda en tus cuentas"}</span>
+                </span>
+                <b className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${shownSaving - invested >= 0 ? "text-[#1d4fb8]" : "text-red-700"}`}>
+                  {shownSaving - invested >= 0 ? "+" : "−"}{eur(Math.abs(shownSaving - invested), 0)}
+                </b>
+              </li>
+              {[...(m.invested ?? [])].sort((a, b) => b.amount - a.amount).map((v) => (
+                <li key={v.id} className="flex items-center gap-3 py-3">
+                  <MerchantLogo domain={v.logo} category={v.category} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-slate-900">{v.title}</span>
+                    <span className="block text-xs text-slate-500">Inversión · {new Date(`${v.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
+                  </span>
+                  <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-[#1d4fb8]">+{eur(v.amount, 0)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="py-1 text-sm text-slate-600">
             {x.fixedSaving === null && !custom ? "Aún no tienes un ahorro fijo al mes." : <>
               {kind === "prev" ? "Querías" : "Quieres"} ahorrar {eur(saving, 0)} en {monthLow}.
@@ -348,23 +374,6 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
             {s.fromCarry > 0 && ` Y te has comido ${eur(s.fromCarry, 0)} de lo que tenías ahorrado de antes${carry > 0 ? ` (${Math.round(carryFrac * 100)} % de ${eur(carry, 0)})` : ""}.`}
             {kind !== "next" && carry > 0 && s.fromCarry <= 0 && ` Al empezar tenías ${eur(carry, 0)}.`}
           </p>
-          {!!m.invested?.length && (
-            <>
-              <h3 className="mt-3 text-sm font-medium text-slate-500">Inversión</h3>
-              <ul className="divide-y divide-slate-100">
-                {m.invested.map((v) => (
-                  <li key={v.id} className="flex items-center gap-3 py-3">
-                    <CategoryIcon category={v.category} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-slate-900">{v.title}</span>
-                      <span className="block text-xs text-slate-500">{new Date(`${v.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
-                    </span>
-                    <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-[#1d4fb8]">+{eur(v.amount, 0)}</b>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
           <div className="mt-1 flex flex-wrap items-center gap-x-5">
             {x.fixedSaving === null && <Link href="/finanzas/plan" className="py-1 text-sm font-semibold text-blue-700">Fija un ahorro mensual</Link>}
             {m.start && (

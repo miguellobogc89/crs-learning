@@ -895,6 +895,12 @@ export async function planView(userId: string) {
   // Una subcategoría con nombre de marca (la pusiste tú: «Mercadona», «Cash Fresh») manda sobre los textos del banco.
   const subNames = [...lineMerchants.keys()].map((k) => k.split("/").slice(1).join("/")).filter((x) => x && x !== "*");
   const subDomains = await domainsFor(subNames.map((x) => merchantKey(x, null)));
+  // Logos de lo que mandas a inversión o ahorro (Kraken, el fondo de Occident…), para la pestaña Ahorro de Inicio.
+  const investKey = (t: Tx) => merchantKey(t.description, t.counterparty);
+  const investSub = (t: Tx) => (t.subcategory ? merchantKey(t.subcategory, null) : "");
+  const investTxs = ctx.txs.filter((t) => t.kind === "ahorro" && t.amount < 0);
+  const investDomains = await domainsFor(investTxs.flatMap((t) => [investKey(t), investSub(t)]));
+  const investLogo = (t: Tx) => investDomains.get(investKey(t)) ?? investDomains.get(investSub(t)) ?? null;
   // Por marca, no por texto del cargo: «Mercadona Parque Airesur» y «Mercadona Online» son la misma web. Logo si todos
   // los comercios conocidos de la línea son la misma marca y los desconocidos no son mayoría; si hay mezcla, icono.
   for (const [k, s] of lineMerchants) {
@@ -975,12 +981,12 @@ export async function planView(userId: string) {
         let inc = 0, fixed = 0, spent = 0;
         const incomeByCat: Record<string, number> = {};
         // Lo que mandaste a inversión o ahorro (Kraken, un fondo…): no es gasto, va en tu ahorro.
-        const invested: { id: string; title: string; category: string; amount: number; date: string }[] = [];
+        const invested: { id: string; title: string; category: string; amount: number; date: string; logo: string | null }[] = [];
         for (const t0 of ctx.txs) {
           const t = moneyDated(t0);
           if (t.date < c.start || t.date > c.end) continue;
           if (t.kind === "ingreso" && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
-          if (t.kind === "ahorro" && t.amount < 0) invested.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, category: t.category, amount: round2(-t.amount), date: t.date });
+          if (t.kind === "ahorro" && t.amount < 0) invested.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, category: t.category, amount: round2(-t.amount), date: t.date, logo: investLogo(t0) });
           if (isPackageCharge(t)) { if (fixedKeys.has(merchantKey(t.description, t.counterparty))) fixed -= t.amount; else spent -= t.amount; }
           // Lo que te devuelven por un evento (incluido en él) resta de lo gastado.
           else if (t.kind === "devolucion" && t.amount > 0 && (t.plannedId || t.refundOf)) spent -= t.amount;
