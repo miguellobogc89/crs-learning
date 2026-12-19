@@ -62,7 +62,9 @@ function sign(path: string, body: string, n: string, secret: string) {
 
 function failure(errors: string[], write: boolean): BrokerError {
   const msg = errors.join(", ");
-  if (/EAPI:Invalid key|EAPI:Invalid signature|EAPI:Invalid nonce|EGeneral:Permission denied/i.test(msg)) {
+  // «Invalid nonce» no es la clave: pasa cuando dos peticiones salen a la vez desde servidores distintos (19/12/2026).
+  if (/EAPI:Invalid nonce/i.test(msg)) return new BrokerError("provider_unavailable", "Kraken rechazó una petición por llegar desordenada; se reintenta.", { provider: ID, retryable: true });
+  if (/EAPI:Invalid key|EAPI:Invalid signature|EGeneral:Permission denied/i.test(msg)) {
     return new BrokerError("auth_failed", `Kraken rechazó la clave o le falta un permiso (${msg}).`, { provider: ID });
   }
   if (/Rate limit|Too many/i.test(msg)) return new BrokerError("rate_limited", "Kraken ha limitado las peticiones.", { provider: ID, retryable: !write });
@@ -92,14 +94,26 @@ export function createKrakenSpotClient(deps: SpotDeps = { fetch: (i, init) => fe
   async function priv(session: BrokerSession, method: string, params: Record<string, string> = {}, write = false) {
     const { apiKey, apiSecret } = session.credentials;
     if (!apiKey || !apiSecret) throw new BrokerError("auth_failed", "Faltan la clave o el secreto de Kraken.", { provider: ID });
-    const n = nonce();
-    const body = new URLSearchParams({ nonce: n, ...params }).toString();
     const path = `/0/private/${method}`;
-    return call(path, {
-      method: "POST",
-      headers: { "API-Key": apiKey, "API-Sign": sign(path, body, n, apiSecret), "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body,
-    }, write);
+    // Kraken exige que cada petición lleve un número mayor que la anterior. Si dos servidores piden a la vez, una puede
+    // llegar «desordenada» y Kraken la rechaza sin hacer nada (tampoco en órdenes): se repite con un número nuevo.
+    for (let attempt = 0; ; attempt++) {
+      const n = nonce();
+      const body = new URLSearchParams({ nonce: n, ...params }).toString();
+      try {
+        return await call(path, {
+          method: "POST",
+          headers: { "API-Key": apiKey, "API-Sign": sign(path, body, n, apiSecret), "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+          body,
+        }, write);
+      } catch (e) {
+        if (attempt < 3 && e instanceof BrokerError && /desordenada/.test(e.message)) {
+          await new Promise((r) => setTimeout(r, 300 + Math.random() * 700));
+          continue;
+        }
+        throw e;
+      }
+    }
   }
 
   const pub = (method: string, q: string) => call(`/0/public/${method}?${q}`, { method: "GET", headers: { Accept: "application/json" } }, false);
