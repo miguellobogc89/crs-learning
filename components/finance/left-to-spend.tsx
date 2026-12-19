@@ -17,7 +17,7 @@ import { ErrorNote } from "@/components/trading/ui";
 import { SkeletonList } from "@/components/trading/skeletons";
 import { useRouter } from "next/navigation";
 import { fapi, refreshFinance, useFinance } from "./api";
-import { GroupsList, type ListProps } from "./home-plan";
+import { GroupsList, sectionOrder, type ListProps } from "./home-plan";
 import { SavingsGoalSheet, type MonthSaving } from "./savings-goal-sheet";
 import Link from "next/link";
 import { CategoryIcon } from "./category-icon";
@@ -212,23 +212,21 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const focus = x.tab;
   const groupsOn = x.plan.groups.filter((g) => x.groupsOn.has(g.id));
   const loneCats = [...x.catsOn].filter((c) => !groupsOn.some((g) => g.categories.includes(c)));
-  const pendingOf = (cats: string[]) => sum(m.pending, cats);
-  const spendGroups = x.plan.groups.filter((g) => !x.groupsOn.has(g.id) && g.categories.length);
-  const grouped = new Set(x.plan.groups.flatMap((g) => g.categories));
-  // Lo gastado de cada categoría, con lo previsto de este ciclo.
-  const spentByCat: Record<string, number> = { ...m.byCat };
-  for (const [c, v] of Object.entries(m.planned ?? {})) spentByCat[c] = (spentByCat[c] ?? 0) + v;
-  const spentSegs: Seg[] = [
-    ...spendGroups.map((g) => [sum(spentByCat, g.categories.filter((c) => !x.committed.has(c))), x.colorOf(g.id) ?? C.spent] as Seg),
-    ...Object.keys(spentByCat).filter((c) => !grouped.has(c) && !x.committed.has(c) && !OTHER_CATS.includes(c)).map((c) => [spentByCat[c] ?? 0, x.colorOf(`cat:${c}`) ?? C.spent] as Seg),
-  ].filter(([v]) => v > 0);
-  for (const e of m.events ?? []) spentSegs.push([e.amount + e.left, x.colorOf(`cat:${e.category}`) ?? C.spent]);
+  // Los colores del aro van en el mismo orden que la lista de debajo (19/12/2026): grupos, categorías sueltas,
+  // eventos sueltos y «Otros gastos»; lo que no sale en la lista, al final.
+  const listMode = kind === "next" ? "next" as const : kind === "prev" ? "prev" as const : "now" as const;
+  const segOf = (base: string) => (r: { kind: "group" | "cat" | "event" | "other"; id: string; value: number }): Seg =>
+    [r.value, r.kind === "other" ? REST_COLOR : (r.kind === "group" ? x.colorOf(r.id) : x.colorOf(`cat:${r.id}`)) ?? base];
+  const spentSegs: Seg[] = sectionOrder(x.plan as never, listMode, { kind: "spent", groupIds: x.groupsOn, cats: x.committed }).map(segOf(C.spent));
+  const spentListed = spentSegs.reduce((t, [v]) => t + v, 0);
+  if (spentListed > m.spent) for (const sg of spentSegs) sg[0] = (sg[0] * m.spent) / spentListed;
   spentSegs.push([Math.max(0, m.spent - spentSegs.reduce((t, [v]) => t + v, 0)), REST_COLOR]);
   const fixedSegs: Seg[] = [
-    ...groupsOn.map((g) => [sum(m.byCat, g.categories) + pendingOf(g.categories), x.colorOf(g.id) ?? C.fixed] as Seg),
-    ...loneCats.map((c) => [(m.byCat[c] ?? 0) + (m.pending[c] ?? 0), x.colorOf(`cat:${c}`) ?? C.fixed] as Seg),
+    ...sectionOrder(x.plan as never, listMode, { kind: "committed", groupIds: x.groupsOn, cats: x.catsOn }).map(segOf(C.fixed)),
     ...(m.debts ?? []).map((d) => [d.amount, x.colorOf(`cat:${d.category}`) ?? C.fixed] as Seg),
   ].filter(([v]) => v > 0);
+  const fixedListed = fixedSegs.reduce((t, [v]) => t + v, 0);
+  if (fixedListed > m.fixed) for (const sg of fixedSegs) sg[0] = (sg[0] * m.fixed) / fixedListed;
   fixedSegs.push([Math.max(0, m.fixed - fixedSegs.reduce((t, [v]) => t + v, 0)), C.fixed]);
   const savedLeft = saving - s.ateSaving - s.fromCarry;
   const savingSegs: Seg[] = [[saving - s.ateSaving, C.saving], [s.ateSaving, C.over], [s.fromCarry, "#991b1b"]];
@@ -242,11 +240,18 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const glowId = `arc-glow-${kind}`;
   const paths = drawArc(segs, total, glowId, `${glowId}-all`);
   const invested = (m.invested ?? []).reduce((t, i) => t + i.amount, 0);
-  const invSegs: Seg[] = [[invested, "#1d4fb8"], [Math.max(0, saving - s.ateSaving - invested), C.saving], [s.ateSaving, C.over], [s.fromCarry, "#991b1b"]];
+  // Ahorro: primero el líquido y luego cada inversión de mayor a menor (como la lista), en azules cada vez más oscuros.
+  const INV_BLUES = ["#1d4fb8", "#173f94", "#11306f", "#0b2150"];
+  const invSegs: Seg[] = [[Math.max(0, saving - s.ateSaving - invested), C.saving],
+    ...[...(m.invested ?? [])].sort((a, b) => b.amount - a.amount).map((v, i) => [v.amount, INV_BLUES[Math.min(i, INV_BLUES.length - 1)]] as Seg),
+    [s.ateSaving, C.over], [s.fromCarry, "#991b1b"]];
+  // Ingreso: de dónde viene, de mayor a menor (como la lista), en verdes.
+  const INC_GREENS = ["#2f9e6b", "#4cc38a", "#7fd6ab", "#b3e8cc"];
+  const incomeRows = Object.entries(m.incomeByCat ?? {}).sort((a, b) => b[1] - a[1]);
+  const incSegs: Seg[] = incomeRows.length ? incomeRows.map(([, v], i) => [v, INC_GREENS[Math.min(i, INC_GREENS.length - 1)]] as Seg) : [[Math.max(1, s.income), C.free]];
   const segTotal = (x: Seg[]) => Math.max(1, x.reduce((t, [v]) => t + Math.max(0, v), 0));
-  const freeSegs: Seg[] = [[Math.max(1, Math.abs(s.left)), s.left >= 0 ? C.free : C.over]];
   const focusArc = focus === "c" ? drawArc(fixedSegs, Math.max(1, m.fixed), glowId, `${glowId}-c`) : focus === "g" ? drawArc(spentSegs, Math.max(1, m.spent), glowId, `${glowId}-g`)
-    : focus === "a" ? drawArc(invSegs, segTotal(invSegs), glowId, `${glowId}-a`) : focus === "i" ? drawArc(freeSegs, segTotal(freeSegs), glowId, `${glowId}-i`)
+    : focus === "a" ? drawArc(invSegs, segTotal(invSegs), glowId, `${glowId}-a`) : focus === "i" ? drawArc(incSegs, segTotal(incSegs), glowId, `${glowId}-i`)
     : null;
   const pct = (v: number) => (s.income > 0 ? `${Math.round((v / s.income) * 100)} % de lo que cobras` : "");
   const carry = m.carry ?? 0;
@@ -273,7 +278,7 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
   const focusText = focus === "c" ? { t: "Comprometido", v: m.fixed, sub: pct(m.fixed), col: "#0f172a" }
     : focus === "g" ? { t: "Gastos", v: m.spent, sub: pct(m.spent), col: "#0f172a" }
     : focus === "a" ? { t: shownSaving >= 0 ? "Ahorro" : "De reservas", v: Math.abs(shownSaving), sub: invested > 0 ? `${eur(invested, 0)} en inversión` : pct(Math.abs(shownSaving)), col: shownSaving >= 0 ? "#1d4fb8" : "#b91c1c" }
-    : focus === "i" ? { t: s.left >= 0 ? "Disponible" : "Te has pasado", v: Math.abs(s.left), sub: isCur && s.left > 0 ? `unos ${eur(s.left / daysLeft, 0)} al día` : pct(Math.abs(s.left)), col: s.left >= 0 ? "#15803d" : "#b91c1c" }
+    : focus === "i" ? { t: "Ingreso", v: s.income, sub: kind === "next" || waiting ? "lo que sueles cobrar" : kind === "prev" ? "lo que entró ese mes" : "lo que ha entrado este mes", col: "#15803d" }
     : null;
   return (
     part === "arc" ? (
@@ -304,10 +309,11 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
       {/* Resumen del mes en cuatro círculos (pulsables): cada uno abre su detalle debajo. */}
       <div className="mt-3 grid grid-cols-4 gap-1.5">
         {([
-          { tab: "a", Icon: PiggyBank, tone: shownSaving >= 0 ? "blue" : "red", label: shownSaving >= 0 ? "Ahorro" : "De reservas", v: `${shownSaving >= 0 ? "+" : "−"}${eur(Math.abs(shownSaving), 0)}`, pct: Math.abs(shownSaving) / total },
+          // Orden (19/12/2026): lo que entra, lo comprometido, lo gastado y lo que ahorras.
+          { tab: "i", Icon: Euro, tone: "green", label: "Ingreso", v: eur(s.income, 0), pct: s.income > 0 ? 1 : 0 },
           { tab: "c", Icon: Home, tone: "gray", label: "Comprometido", v: eur(m.fixed, 0), pct: m.fixed / total },
           { tab: "g", Icon: CreditCard, tone: "orange", label: "Gastado", v: eur(m.spent, 0), pct: m.spent / total },
-          { tab: "i", Icon: Euro, tone: s.left >= 0 ? "green" : "red", label: "Disponible", v: `${s.left < 0 ? "−" : ""}${eur(Math.abs(s.left), 0)}`, pct: Math.abs(s.left) / total },
+          { tab: "a", Icon: PiggyBank, tone: shownSaving >= 0 ? "blue" : "red", label: shownSaving >= 0 ? "Ahorro" : "De reservas", v: `${shownSaving >= 0 ? "+" : "−"}${eur(Math.abs(shownSaving), 0)}`, pct: Math.abs(shownSaving) / total },
         ] as const).map(({ tab, Icon, tone, label, v, pct }) => {
           const on = x.tab === tab;
           return (

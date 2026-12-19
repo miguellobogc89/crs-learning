@@ -988,7 +988,8 @@ export async function planView(userId: string) {
         for (const t0 of ctx.txs) {
           const t = moneyDated(t0);
           if (t.date < c.start || t.date > c.end) continue;
-          if (t.kind === "ingreso" && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
+          // Ingreso: lo que cobras y los regalos en dinero que te hacen; no lo que te devuelven (deudas, gastos compartidos).
+          if ((t.kind === "ingreso" || t.kind === "regalo") && t.amount > 0) { inc += t.amount; incomeByCat[t.category] = round2((incomeByCat[t.category] ?? 0) + t.amount); }
           if (t.kind === "ahorro" && t.amount < 0) invested.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, category: t.category, amount: round2(-t.amount), date: t.date, logo: investLogo(t0) });
           if (isPackageCharge(t)) { if (fixedKeys.has(merchantKey(t.description, t.counterparty))) fixed -= t.amount; else spent -= t.amount; }
           // Lo que te devuelven por un evento (incluido en él) resta de lo gastado.

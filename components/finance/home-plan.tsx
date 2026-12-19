@@ -298,6 +298,58 @@ function LooseMovements({ cat, range, open, onAll }: { cat: string; range: { sta
 /** Para repartir la lista en bloques (laboratorio «Te quedan»): solo lo comprometido o solo lo gastado. */
 export type ListSection = { kind: "committed" | "spent"; groupIds: Set<string>; cats: Set<string> };
 
+/**
+ * Las filas de la lista de grupos en el orden en que salen (19/12/2026): tus grupos, luego las categorías sueltas y al
+ * final «Otros gastos». La usa la lista y también el aro de Inicio, para que sus colores vayan en el mismo orden.
+ */
+export function sectionRows(plan: Plan, mode: Mode, section?: ListSection) {
+  const cycles = plan.history ?? [];
+  const last = cycles[1] ?? null;
+  const { day, totalDays } = plan.cycle;
+  const next = plan.next;
+  const groups = plan.groups.filter((g) => g.categories.length).map((g) => {
+    const lines = linesOf(plan, g.categories, mode);
+    const s = groupSummary({ categories: g.categories, cycles, goal: g.goal, day, totalDays });
+    return { g, s, lines, ...paceOf(s, last ? sumCats(last.atDay, g.categories) : null) };
+  });
+  const rows = groups.filter((r) => r.lines.length || eventsIn(plan, mode, (c) => r.g.categories.includes(c)).length)
+    .filter((r) => !section || (section.kind === "committed") === section.groupIds.has(r.g.id));
+  if (mode === "now") rows.sort((a, b) => PACE_ORDER[a.pace] - PACE_ORDER[b.pace]);
+  const inGroups = new Set(plan.groups.flatMap((g) => g.categories));
+  const candidates = new Set<string>([
+    ...Object.keys((mode === "prev" ? cycles[1]?.full : cycles[0]?.atDay) ?? {}),
+    ...(plan.pending ?? []).map((x) => x.category), ...(plan.planned ?? []).map((x) => x.category),
+    ...(plan.cancelledNow ?? []).map((x) => x.category),
+    ...(next?.items ?? []).map((x) => x.category), ...(next?.cancelled ?? []).map((x) => x.category),
+  ]);
+  const looseLines = [...candidates].filter((c) => !inGroups.has(c))
+    .flatMap((c) => linesOf(plan, [c], mode, false));
+  const shownAmount = (l: Line) => (mode === "next" ? l.committed : l.now > 0 ? l.now : l.pending);
+  const loose = looseLines.filter((l) => !OTHER_CATS.includes(l.cat))
+    .filter((l) => !section || shownAmount(l) > 0)
+    .filter((l) => !section || (section.kind === "committed") === section.cats.has(l.cat))
+    .sort((a, b) => (mode === "now" ? b.now + b.pending - (a.now + a.pending) : b.committed - a.committed));
+  const others = section?.kind === "committed" ? [] : looseLines.filter((l) => OTHER_CATS.includes(l.cat));
+  return { rows, loose, others, inGroups };
+}
+
+/** Lo que pesa cada fila de la lista en el aro, en el mismo orden que la lista (grupos, sueltas y «Otros gastos»). */
+export function sectionOrder(plan: Plan, mode: Mode, section: ListSection) {
+  const { rows, loose, others, inGroups } = sectionRows(plan, mode, section);
+  const lineValue = (l: Line) => (mode === "next" ? l.committed : mode === "prev" ? l.now : l.now + l.pending);
+  return [
+    ...rows.map((r) => {
+      const evSum = eventsIn(plan, mode, (c) => r.g.categories.includes(c)).reduce((t, e) => t + e.amount + e.left, 0);
+      return { kind: "group" as const, id: r.g.id, value: r.lines.reduce((t, l) => t + lineValue(l), 0) + evSum };
+    }),
+    ...loose.map((l) => ({ kind: "cat" as const, id: l.cat, value: lineValue(l) })),
+    // Eventos cuyos gastos no están en ningún grupo: van después de las sueltas, como en la lista.
+    ...eventsIn(plan, mode, (c) => !inGroups.has(c) && (section.kind === "committed") === section.cats.has(c))
+      .map((e) => ({ kind: "event" as const, id: e.category, value: e.amount + e.left })),
+    ...others.map((l) => ({ kind: "other" as const, id: l.cat, value: lineValue(l) })),
+  ].filter((x) => x.value > 0);
+}
+
 export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, openEvent, section, colorOf }: ListProps & { mode: Mode; section?: ListSection; colorOf?: (groupId: string) => string | undefined }) {
   const [adding, setAdding] = useState(false);
   const cycles = plan.history ?? [];
@@ -314,15 +366,7 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
   );
   if (mode === "next" && !next) return null;
 
-  const groups = plan.groups.filter((g) => g.categories.length).map((g) => {
-    const lines = linesOf(plan, g.categories, mode);
-    const s = groupSummary({ categories: g.categories, cycles, goal: g.goal, day, totalDays });
-    return { g, s, lines, ...paceOf(s, last ? sumCats(last.atDay, g.categories) : null) };
-  });
-  // Solo los grupos con algo en ese mes (gastado, previsto, comprometido o cancelado): los que están a 0 no salen.
-  const rows = groups.filter((r) => r.lines.length || eventsIn(plan, mode, (c) => r.g.categories.includes(c)).length)
-    .filter((r) => !section || (section.kind === "committed") === section.groupIds.has(r.g.id));
-  if (mode === "now") rows.sort((a, b) => PACE_ORDER[a.pace] - PACE_ORDER[b.pace]);
+  const { rows, loose, others, inGroups } = sectionRows(plan, mode, section);
   const judged = rows.filter((r) => r.pace !== "sin_datos");
   const good = judged.filter((r) => r.pace === "bien").length;
   const headline = !judged.length ? "Aún no hay con qué compararte"
@@ -331,21 +375,6 @@ export function GroupsList({ plan, mode, open, toggle, toSheet, toCategory, open
   const monthName = next ? monthOf(next.cycle.end) : "";
   // Debajo de tus grupos: cada categoría suelta (sin grupo) con algo ese mes, y al final «Otros gastos» (lo que la
   // app no entiende y lo que no sabes dónde meter), en gris. Una invitación a ordenar, sin avisos.
-  const inGroups = new Set(plan.groups.flatMap((g) => g.categories));
-  const candidates = new Set<string>([
-    ...Object.keys((mode === "prev" ? cycles[1]?.full : cycles[0]?.atDay) ?? {}),
-    ...(plan.pending ?? []).map((x) => x.category), ...(plan.planned ?? []).map((x) => x.category),
-    ...(plan.cancelledNow ?? []).map((x) => x.category),
-    ...(next?.items ?? []).map((x) => x.category), ...(next?.cancelled ?? []).map((x) => x.category),
-  ]);
-  const looseLines = [...candidates].filter((c) => !inGroups.has(c))
-    .flatMap((c) => linesOf(plan, [c], mode, false));
-  const shownAmount = (l: Line) => (mode === "next" ? l.committed : l.now > 0 ? l.now : l.pending);
-  const loose = looseLines.filter((l) => !OTHER_CATS.includes(l.cat))
-    .filter((l) => !section || shownAmount(l) > 0)
-    .filter((l) => !section || (section.kind === "committed") === section.cats.has(l.cat))
-    .sort((a, b) => (mode === "now" ? b.now + b.pending - (a.now + a.pending) : b.committed - a.committed));
-  const others = section?.kind === "committed" ? [] : looseLines.filter((l) => OTHER_CATS.includes(l.cat));
   const extrasNow = mode === "now" && section?.kind !== "committed" ? Object.values(plan.totals?.extrasNow ?? {}).reduce((t, x) => t + x, 0) : 0;
   // Los hijos, un poco a la derecha del padre (en Inicio) para que se vea que cuelgan de él.
   const ind = section ? "pl-3" : "ml-12";
