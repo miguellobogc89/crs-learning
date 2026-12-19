@@ -32,7 +32,8 @@ type Debt = { id: string; title: string; amount: number; category: string; paidO
 type Tab = "a" | "c" | "g" | "i" | null;
 type Inv = { id: string; title: string; category: string; amount: number; date: string; logo?: string | null };
 type Ev = { id: string; title: string; category: string; amount: number; count: number; left: number; total: number };
-type Cycle = { invested?: Inv[]; events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
+type SavedBefore = { liquid: number | null; invested: { key: string; title: string; logo: string | null; category: string; amount: number }[] };
+type Cycle = { savedBefore?: SavedBefore; invested?: Inv[]; events?: Ev[]; incomeByCat?: Record<string, number>; label: string; start?: string; planned?: Record<string, number>; debts?: Debt[]; consumed?: Debt[]; income: number; fixed: number; spent: number; carry: number | null; byCat: Record<string, number>; pending: Record<string, number> };
 
 // Paleta armónica con el azul de la app (#3478f6).
 const C = { fixed: "#9aaccb", spent: "#f59f8b", free: "#4cc38a", saving: "#3478f6", over: "#dc2626", bite: "#e5383b", track: "#b9d2fd" };
@@ -341,32 +342,77 @@ function Gauge({ m, saving, kind, day, days, waiting, x, part }: { m: Cycle; sav
       )}
       {x.tab === "a" && (
         <div className="border-t border-slate-100 pt-2">
-          {/* Primero, lo que ahorras en líquido (lo que se queda en tus cuentas); después, lo que mandaste a inversión,
-              de mayor a menor, con el logo de cada sitio (19/12/2026). */}
+          {/* Ahorrado este mes: lo que ahorras en líquido (lo que se queda en tus cuentas) y lo que mandaste a inversión,
+              de mayor a menor, con el logo de cada sitio. Debajo, el total de antes de este mes (19/12/2026). */}
           {(x.fixedSaving !== null || custom || !!m.invested?.length) && (
-            <ul className="divide-y divide-slate-100">
-              <li className="flex items-center gap-3 py-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-blue-50 text-[#1d4fb8]" aria-hidden="true"><PiggyBank className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold text-slate-900">Ahorro en líquido</span>
-                  <span className="block text-xs text-slate-500">{kind === "prev" ? "Lo que se quedó en tus cuentas" : "Lo que se queda en tus cuentas"}</span>
-                </span>
-                <b className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${shownSaving - invested >= 0 ? "text-[#1d4fb8]" : "text-red-700"}`}>
-                  {shownSaving - invested >= 0 ? "+" : "−"}{eur(Math.abs(shownSaving - invested), 0)}
-                </b>
-              </li>
-              {[...(m.invested ?? [])].sort((a, b) => b.amount - a.amount).map((v) => (
-                <li key={v.id} className="flex items-center gap-3 py-3">
-                  <MerchantLogo domain={v.logo} category={v.category} />
+            <>
+              <h3 className="flex items-baseline justify-between pt-1 text-sm font-medium text-slate-500">
+                <span>{kind === "prev" ? "Ahorrado ese mes" : kind === "next" ? "Ahorrarás ese mes" : "Ahorrado este mes"}</span>
+                <span className="amount tabular-nums">{eur(shownSaving, 0)}</span>
+              </h3>
+              <ul className="divide-y divide-slate-100">
+                <li className="flex items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-blue-50 text-[#1d4fb8]" aria-hidden="true"><PiggyBank className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-slate-900">{v.title}</span>
-                    <span className="block text-xs text-slate-500">Inversión · {new Date(`${v.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
+                    <span className="block truncate text-[15px] font-semibold text-slate-900">Ahorro en líquido</span>
+                    <span className="block text-xs text-slate-500">{kind === "prev" ? "Lo que se quedó en tus cuentas" : "Lo que se queda en tus cuentas"}</span>
                   </span>
-                  <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-[#1d4fb8]">+{eur(v.amount, 0)}</b>
+                  <b className={`amount shrink-0 text-[15px] font-semibold tabular-nums ${shownSaving - invested >= 0 ? "text-[#1d4fb8]" : "text-red-700"}`}>
+                    {shownSaving - invested >= 0 ? "+" : "−"}{eur(Math.abs(shownSaving - invested), 0)}
+                  </b>
                 </li>
-              ))}
-            </ul>
+                {[...(m.invested ?? [])].sort((a, b) => b.amount - a.amount).map((v) => (
+                  <li key={v.id} className="flex items-center gap-3 py-3">
+                    <MerchantLogo domain={v.logo} category={v.category} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-slate-900">{v.title}</span>
+                      <span className="block text-xs text-slate-500">Inversión · {new Date(`${v.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
+                    </span>
+                    <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-[#1d4fb8]">+{eur(v.amount, 0)}</b>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+          {(() => {
+            // Total de antes de este mes: la cuenta de ahorro al empezar y lo aportado antes a cada sitio (sin los que van a 0).
+            const sb = m.savedBefore;
+            if (!sb || kind === "next") return null;
+            const rows = sb.invested.filter((v) => v.amount >= 0.5);
+            const liquid = sb.liquid !== null && Math.abs(sb.liquid) >= 0.5 ? sb.liquid : null;
+            if (!rows.length && liquid === null) return null;
+            const totalBefore = (liquid ?? 0) + rows.reduce((t, v) => t + v.amount, 0);
+            return (
+              <>
+                <h3 className="mt-3 flex items-baseline justify-between text-sm font-medium text-slate-500">
+                  <span>Total de antes</span>
+                  <span className="amount tabular-nums">{eur(totalBefore, 0)}</span>
+                </h3>
+                <ul className="divide-y divide-slate-100">
+                  {liquid !== null && (
+                    <li className="flex items-center gap-3 py-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-blue-50 text-[#1d4fb8]" aria-hidden="true"><PiggyBank className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-slate-900">Ahorro en líquido</span>
+                        <span className="block text-xs text-slate-500">En tu cuenta de ahorro al empezar el mes</span>
+                      </span>
+                      <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-slate-900">{eur(liquid, 0)}</b>
+                    </li>
+                  )}
+                  {rows.map((v) => (
+                    <li key={v.key} className="flex items-center gap-3 py-3">
+                      <MerchantLogo domain={v.logo} category={v.category} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-slate-900">{v.title}</span>
+                        <span className="block text-xs text-slate-500">Aportado antes de este mes</span>
+                      </span>
+                      <b className="amount shrink-0 text-[15px] font-semibold tabular-nums text-slate-900">{eur(v.amount, 0)}</b>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            );
+          })()}
           <p className="py-1 text-sm text-slate-600">
             {x.fixedSaving === null && !custom ? "Aún no tienes un ahorro fijo al mes." : <>
               {kind === "prev" ? "Querías" : "Quieres"} ahorrar {eur(saving, 0)} en {monthLow}.
@@ -613,7 +659,7 @@ export function LeftToSpend() {
       for (const p of (data.planned ?? []).filter((p) => !p.used && p.date >= data.cycle.start && p.date <= data.cycle.end)) plannedByCat[p.category] = (plannedByCat[p.category] ?? 0) + p.amount;
       for (const p of (data.pending ?? []).filter((p) => !committed.has(p.category))) plannedByCat[p.category] = (plannedByCat[p.category] ?? 0) + p.amount;
     }
-    return { invested: mo.invested, events, incomeByCat: mo.incomeByCat, planned: plannedByCat, debts, consumed, label: mo.label, start: mo.start, income: mo.income, fixed: comp + sum(pending, Object.keys(pending)) + debtSum, spent: Math.max(0, totalSpent - comp - debtSum) + planned, carry: mo.carry, byCat, pending };
+    return { savedBefore: mo.savedBefore, invested: mo.invested, events, incomeByCat: mo.incomeByCat, planned: plannedByCat, debts, consumed, label: mo.label, start: mo.start, income: mo.income, fixed: comp + sum(pending, Object.keys(pending)) + debtSum, spent: Math.max(0, totalSpent - comp - debtSum) + planned, carry: mo.carry, byCat, pending };
   };
   const waiting = data.money.cur.income <= 0 && (data.budget.income ?? 0) > 0;
   const cur = cycleOf("cur");

@@ -901,6 +901,9 @@ export async function planView(userId: string) {
   const investTxs = ctx.txs.filter((t) => t.kind === "ahorro" && t.amount < 0);
   const investDomains = await domainsFor(investTxs.flatMap((t) => [investKey(t), investSub(t)]));
   const investLogo = (t: Tx) => investDomains.get(investKey(t)) ?? investDomains.get(investSub(t)) ?? null;
+  // Cada sitio de inversión se reconoce por su web (kraken.com) o, si no tiene, por su nombre.
+  const investTitle = (t: Tx) => t.alias?.trim() || t.counterparty?.trim() || t.description;
+  const investDest = (t: Tx) => investLogo(t) ?? investTitle(t).toLowerCase();
   // Por marca, no por texto del cargo: «Mercadona Parque Airesur» y «Mercadona Online» son la misma web. Logo si todos
   // los comercios conocidos de la línea son la misma marca y los desconocidos no son mayoría; si hay mezcla, icono.
   for (const [k, s] of lineMerchants) {
@@ -999,7 +1002,33 @@ export async function planView(userId: string) {
           const snap = snaps.get(`${a.id}|${dayBefore}`);
           carry += snap ?? (a.balance ?? 0) - ctx.txs.filter((t) => t.accountId === a.id && t.date >= c.start).reduce((t, x) => t + x.amount, 0);
         }
-        return { start: c.start, end: c.end, label: c.label, income: round2(inc), incomeByCat, invested, fixed: round2(fixed + (isCurrent ? pend : 0)), spent: round2(spent), carry: round2(carry) };
+        // Ahorrado antes de este mes (19/12/2026): lo que tenía la cuenta de ahorro al empezar y, por cada sitio donde
+        // has invertido este mes o el anterior, todo lo aportado antes de este mes (Occident: todas sus cuotas menos la
+        // de este mes). Son aportaciones, no lo que valen hoy.
+        const savingsAcc = ctx.settings.savingsAccountId ? acc.find((a) => a.id === ctx.settings.savingsAccountId) : undefined;
+        const liquidBefore = savingsAcc
+          ? round2(snaps.get(`${savingsAcc.id}|${dayBefore}`) ?? (savingsAcc.balance ?? 0) - ctx.txs.filter((t) => t.accountId === savingsAcc.id && t.date >= c.start).reduce((t, x) => t + x.amount, 0))
+          : null;
+        const prevStart = cycleFor(dayBefore, ctx.startDay).start;
+        const recent = new Set(ctx.txs.filter((t) => t.kind === "ahorro" && t.amount < 0 && t.date >= prevStart && t.date <= c.end).map(investDest));
+        const before = new Map<string, { key: string; title: string; logo: string | null; category: string; amount: number; last: string }>();
+        for (const t of ctx.txs) {
+          if (t.kind !== "ahorro" || t.amount >= 0 || t.date >= c.start) continue;
+          const key = investDest(t);
+          if (!recent.has(key)) continue;
+          const b0 = before.get(key) ?? { key, title: investTitle(t), logo: investLogo(t), category: t.category, amount: 0, last: t.date };
+          b0.amount = round2(b0.amount - t.amount);
+          if (t.date >= b0.last) { b0.last = t.date; b0.title = investTitle(t); }
+          before.set(key, b0);
+        }
+        // Los sitios con aportaciones este mes pero sin nada antes salen a 0, para que estén siempre los mismos.
+        for (const v of invested) {
+          const t = ctx.txs.find((x) => x.id === v.id);
+          const key = t ? investDest(t) : v.title.toLowerCase();
+          if (!before.has(key)) before.set(key, { key, title: v.title, logo: v.logo, category: v.category, amount: 0, last: v.date });
+        }
+        const savedBefore = { liquid: liquidBefore, invested: [...before.values()].map((v) => ({ key: v.key, title: v.title, logo: v.logo, category: v.category, amount: v.amount })).sort((a, b) => b.amount - a.amount) };
+        return { start: c.start, end: c.end, label: c.label, income: round2(inc), incomeByCat, invested, savedBefore, fixed: round2(fixed + (isCurrent ? pend : 0)), spent: round2(spent), carry: round2(carry) };
       };
       const nextItems = nextMonthCommitted(ctx);
       return {
