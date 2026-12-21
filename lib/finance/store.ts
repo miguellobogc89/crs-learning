@@ -40,6 +40,7 @@ export const toTx = (r: TxRow): Tx => ({
   refundOf: r.refund_of ?? null,
   owedAmount: r.owed_amount === null || r.owed_amount === undefined ? null : Number(r.owed_amount),
   owedBy: r.owed_by ?? null,
+  owedCash: r.owed_cash === null || r.owed_cash === undefined ? null : Number(r.owed_cash),
 });
 
 /** Movimientos de las cuentas incluidas (en EUR), del más reciente al más antiguo. */

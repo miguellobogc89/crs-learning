@@ -33,6 +33,8 @@ export type Tx = {
   /** «Dividir»: lo que te debe otra persona de este gasto, y quién. */
   owedAmount?: number | null;
   owedBy?: string | null;
+  /** Deudas: lo que te pagaron en efectivo de esta deuda (no deja movimiento en el banco). */
+  owedCash?: number | null;
   /** Movimiento calculado, no del banco (la parte que te deben, mientras no te la pagan). */
   virtual?: boolean;
 };

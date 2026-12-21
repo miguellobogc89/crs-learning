@@ -3,7 +3,7 @@ import { applyAiSettings } from "@/lib/ai/usage";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { categoryLabel, isCategory, isEventCategory, isProjectCategory } from "@/lib/finance/categories";
-import { accountsView, budgetView, contactsView, debtsView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
+import { accountsView, budgetView, contactsView, debtIncomingView, debtsView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
 import { payslipsView } from "@/lib/finance/payslips";
 import { addListItem, deleteListItem, listView, removeScraperKey, saveScraperKey, scraperView, updateListItem } from "@/lib/finance/lists";
 import { syncUser } from "@/lib/finance/sync";
@@ -133,6 +133,7 @@ export async function GET(req: Request, route: RouteContext) {
     if (action === "payslips") return ok(await payslipsView(uid));
     if (action === "lists") return ok(await listView(uid));
     if (action === "debts") return ok(await debtsView(uid));
+    if (action === "debts/incoming") return ok(await debtIncomingView(uid, p.get("type") === "transferencia" ? "transferencia" : "bizum", p.get("person") ?? ""));
     if (action === "contacts") return ok(await contactsView(uid));
     if (action === "scraper") return ok(await scraperView(uid));
     if (action === "settings") {
@@ -242,6 +243,25 @@ export async function POST(req: Request, route: RouteContext) {
     if (action === "logos/resolve") {
       // Logos de comercios: la IA dice la marca de los aún no mirados y Brandfetch confirma su web (se guarda para todos).
       return ok(await resolveLogos(uid));
+    }
+    // Deudas (21/12/2026): te lo pagaron en efectivo (no deja movimiento): resta de lo que te deben de ese gasto
+    // compartido o de ese préstamo que hiciste. «add» se suma a lo ya pagado en efectivo; «amount» lo fija (0 = quitarlo).
+    if (action === "debt/cash") {
+      const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true, kind: true, owed_amount: true, owed_cash: true } });
+      if (!tx || Number(tx.amount) >= 0 || (tx.kind !== "prestamo" && tx.owed_amount === null)) return fail("Deuda no encontrada", 404);
+      const amt = body.add !== undefined ? Number(tx.owed_cash ?? 0) + Number(body.add) : Number(body.amount ?? 0);
+      if (!Number.isFinite(amt) || amt < 0) return fail("Importe no válido");
+      await prisma.finance_transactions.update({ where: { id: tx.id }, data: { owed_cash: amt > 0 ? Math.round(amt * 100) / 100 : null, updated_at: new Date() } });
+      return ok({ ok: true });
+    }
+    // Te devolvió un préstamo con un Bizum o una transferencia: ese ingreso pasa a ser préstamo (resta de lo que te
+    // debe), con el nombre de la persona para que se junte con el préstamo.
+    if (action === "debt/loan-repay") {
+      const tx = await prisma.finance_transactions.findFirst({ where: { id: str("id"), user_id: uid }, select: { id: true, amount: true } });
+      if (!tx || Number(tx.amount) <= 0) return fail("Movimiento no encontrado", 404);
+      const name = str("name").trim().slice(0, 60);
+      await prisma.finance_transactions.update({ where: { id: tx.id }, data: { kind: "prestamo", category: "prestamo_personal", category_source: "usuario", refund_of: null, ...(name ? { alias: name } : {}), updated_at: new Date() } });
+      return ok({ ok: true });
     }
     if (action === "transaction/owed") {
       // «Dividir» un gasto: lo que te debe otra persona (no computa como gasto tuyo hasta que te lo paga o lo asumes).

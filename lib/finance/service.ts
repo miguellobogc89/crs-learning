@@ -365,7 +365,7 @@ export async function listTransactions(userId: string, opts: { all?: boolean } =
         plannedTitle: t.plannedId ? plannedTitles.get(t.plannedId) ?? null : null,
         refunds: refundsOf.get(t.id) ?? [],
         // «Dividir»: lo que te debe alguien de este gasto y lo que aún falta por cobrar (no computa como gasto tuyo).
-        owed: t.owedAmount && t.amount < 0 ? { by: t.owedBy ?? "", amount: t.owedAmount, pending: Math.max(0, Math.round((Math.min(t.owedAmount, -t.amount) - (refundsOf.get(t.id) ?? []).reduce((x, r) => x + r.amount, 0)) * 100) / 100) } : null,
+        owed: t.owedAmount && t.amount < 0 ? { by: t.owedBy ?? "", amount: t.owedAmount, cash: t.owedCash ?? 0, pending: Math.max(0, Math.round((Math.min(t.owedAmount, -t.amount) - (refundsOf.get(t.id) ?? []).reduce((x, r) => x + r.amount, 0) - (t.owedCash ?? 0)) * 100) / 100) } : null,
         refundOfTitle: t.refundOf ? (byId.get(t.refundOf) ? label(byId.get(t.refundOf) as Tx) : "un gasto") : null,
         logo: t.kind === "interna" && Math.abs(t.amount) >= 0.005 ? null : logoOf(t),
         imputedCycle: t.imputedDate ? cycleFor(t.imputedDate, ctx.startDay).start : null,
@@ -796,7 +796,8 @@ function loansOf(ctx: FinanceContext) {
     let x = people.find((p) => samePerson(p.tokens, toks));
     if (!x) { x = { key: key || toks.join(" "), tokens: toks, name: personName(toks.filter((w) => w.length > 1).join(" ") || key), owed: 0, txs: [] }; people.push(x); }
     else if (toks.length > x.tokens.length) x.tokens = toks;
-    x.owed = round2(x.owed + t.amount);
+    // Lo que te devolvieron en efectivo de un préstamo que hiciste resta de lo que te debe.
+    x.owed = round2(x.owed + t.amount + (t.amount < 0 ? t.owedCash ?? 0 : 0));
     x.txs.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, amount: round2(t.amount) });
     if (t.amount > 0 && t.alias?.trim()) x.name = t.alias.trim();
   }
@@ -813,7 +814,7 @@ const debtorKey = (name: string) => normalize(name).replace(/\s+/g, " ").trim();
 export async function debtsView(userId: string) {
   const ctx = await financeContext(userId);
   const byId = new Map(ctx.txs.map((t) => [t.id, t]));
-  type Item = { id: string; title: string; date: string; total: number; pending: number; kind: "compartido" | "prestamo" };
+  type Item = { id: string; title: string; date: string; total: number; pending: number; kind: "compartido" | "prestamo"; person?: string };
   const owe = new Map<string, { key: string; name: string; last: string; items: Item[] }>();
   const add = (name: string, item: Item) => {
     const key = debtorKey(name);
@@ -827,16 +828,17 @@ export async function debtsView(userId: string) {
     if (!v.virtual || !v.id.startsWith("owed:") || !v.refundOf) continue;
     const t = byId.get(v.refundOf);
     if (!t?.owedBy) continue;
-    add(t.owedBy.trim(), { id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, total: round2(t.owedAmount ?? v.amount), pending: round2(v.amount), kind: "compartido" });
+    // Lo que te pagaron en efectivo sigue sin ser gasto tuyo (la devolución virtual se queda), pero ya no te lo deben.
+    add(t.owedBy.trim(), { id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, total: round2(t.owedAmount ?? v.amount), pending: round2(v.amount - (t.owedCash ?? 0)), kind: "compartido" });
   }
   // Préstamos: los que te deben (le prestaste más de lo que te ha devuelto) entran aquí; los que debes tú, abajo.
   const loans = loansOf(ctx);
   for (const l of loans.filter((x) => x.owed < -0.5)) {
     const lent = l.txs.filter((t) => t.amount < 0);
     const last = lent[lent.length - 1];
-    add(l.name, { id: last?.id ?? l.key, title: lent.length === 1 ? "Préstamo" : `Préstamos (${lent.length})`, date: last?.date ?? ctx.today, total: round2(-lent.reduce((t, x) => t + x.amount, 0)), pending: round2(-l.owed), kind: "prestamo" });
+    add(l.name, { id: last?.id ?? l.key, person: l.name, title: lent.length === 1 ? "Préstamo" : `Préstamos (${lent.length})`, date: last?.date ?? ctx.today, total: round2(-lent.reduce((t, x) => t + x.amount, 0)), pending: round2(-l.owed), kind: "prestamo" });
   }
-  const theyOwe = [...owe.values()].map((d) => ({ ...d, total: round2(d.items.reduce((t, i) => t + i.pending, 0)), items: d.items.sort((a, b) => b.date.localeCompare(a.date)) }))
+  const theyOwe = [...owe.values()].map((d) => ({ ...d, items: d.items.filter((i) => i.pending > 0.005) })).map((d) => ({ ...d, total: round2(d.items.reduce((t, i) => t + i.pending, 0)), items: d.items.sort((a, b) => b.date.localeCompare(a.date)) }))
     .filter((d) => d.total > 0.005).sort((a, b) => b.total - a.total);
   const youOwe = loans.filter((x) => x.owed > 0.5).map((l) => ({ key: l.key, name: l.name, total: l.owed, last: l.txs[l.txs.length - 1]?.date ?? ctx.today, lastId: l.txs[l.txs.length - 1]?.id ?? null }));
   return {
@@ -844,6 +846,30 @@ export async function debtsView(userId: string) {
     totalTheyOwe: round2(theyOwe.reduce((t, d) => t + d.total, 0)),
     totalYouOwe: round2(youOwe.reduce((t, d) => t + d.total, 0)),
   };
+}
+
+/**
+ * Deudas · «Me lo ha pagado»: el dinero que te ha entrado por Bizum o transferencia en los últimos 4 meses y que aún no
+ * está ligado a nada (ni nómina, ni traspasos entre tus cuentas, ni ya enlazado a un gasto), para elegir con cuál te
+ * pagaron. Primero los que mencionan a la persona.
+ */
+export async function debtIncomingView(userId: string, type: "bizum" | "transferencia", person: string) {
+  const ctx = await financeContext(userId);
+  const since = addDays(ctx.today, -120);
+  const names = normalize(person).split(" ").filter((w) => w.length > 2 && !["o", "y", "e"].includes(w));
+  const items = ctx.txs.filter((t) => !t.virtual && t.amount > 0 && t.date >= since && !t.refundOf && t.category !== "nomina" && !["interna", "ahorro"].includes(t.kind))
+    .filter((t) => {
+      const text = `${t.description} ${t.counterparty ?? ""}`;
+      const bizum = /bizum/i.test(text);
+      return type === "bizum" ? bizum : !bizum && /transfer|traspaso|abono/i.test(text);
+    })
+    .map((t) => {
+      const text = normalize(`${t.description} ${t.counterparty ?? ""} ${t.alias ?? ""}`);
+      return { id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, amount: round2(t.amount), kind: t.kind, match: names.some((n) => text.includes(n)) };
+    })
+    .sort((a, b) => Number(b.match) - Number(a.match) || b.date.localeCompare(a.date))
+    .slice(0, 60);
+  return { items };
 }
 
 /**
