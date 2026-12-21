@@ -5,6 +5,7 @@ import { AccountsPanel } from "./accounts-panel";
 import { ConnectionsPanel } from "./connections-panel";
 import { DocumentsPanel } from "./documents-panel";
 import { ListsPanel } from "./lists-panel";
+import { DebtsPanel } from "./debts-panel";
 import { CopilotPanel } from "./copilot-panel";
 import { HomePanel } from "./home-panel";
 import { LabHome } from "./lab-home";
@@ -20,6 +21,7 @@ export function FinanceWorkspace({ tab }: { tab: FinanceTab }) {
     : tab === "plan" ? <PlanPanel />
     : tab === "copiloto" ? <CopilotPanel />
     : tab === "listas" ? <ListsPanel />
+    : tab === "deudas" ? <DebtsPanel />
     : tab === "documentos" ? <DocumentsPanel />
     : tab === "cuentas" ? <AccountsPanel />
     : tab === "conexiones" ? <ConnectionsPanel />

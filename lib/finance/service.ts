@@ -779,6 +779,91 @@ function projectsOf(ctx: FinanceContext, current: { start: string; end: string }
   }).sort((a, b) => Number(a.closed) - Number(b.closed) || b.startDate.localeCompare(a.startDate));
 }
 
+/**
+ * Préstamos temporales por persona: lo que te prestó (o le prestaste) menos lo devuelto. «owed» positivo = se lo debes
+ * tú; negativo = te lo debe. La misma persona puede venir escrita distinto en cada Bizum («Palma G.C.» al recibir,
+ * «Palma Gomez Calero Valdez» al devolver): se juntan por nombre de pila e iniciales (samePerson).
+ */
+function loansOf(ctx: FinanceContext) {
+  const people: { key: string; tokens: string[]; name: string; owed: number; txs: { id: string; title: string; date: string; amount: number }[] }[] = [];
+  for (const t of [...ctx.txs].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (t.kind !== "prestamo") continue;
+    // Sin nombre en el concepto (algunos bancos ponen «Sin concepto»), la persona es el nombre que le diste.
+    const tokens = personTokens(t.description, t.counterparty);
+    const key = personKey(t.description, t.counterparty) || normalize(t.alias ?? "");
+    const toks = tokens.length ? tokens : key.split(" ").filter(Boolean);
+    if (!toks.length) continue;
+    let x = people.find((p) => samePerson(p.tokens, toks));
+    if (!x) { x = { key: key || toks.join(" "), tokens: toks, name: personName(toks.filter((w) => w.length > 1).join(" ") || key), owed: 0, txs: [] }; people.push(x); }
+    else if (toks.length > x.tokens.length) x.tokens = toks;
+    x.owed = round2(x.owed + t.amount);
+    x.txs.push({ id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, amount: round2(t.amount) });
+    if (t.amount > 0 && t.alias?.trim()) x.name = t.alias.trim();
+  }
+  return people.sort((a, b) => Math.abs(b.owed) - Math.abs(a.owed));
+}
+
+/** Clave de un deudor escrito a mano: sin mayúsculas ni espacios de más («Luis o javi» = «Luis o Javi»). */
+const debtorKey = (name: string) => normalize(name).replace(/\s+/g, " ").trim();
+
+/**
+ * Deudas (21/12/2026): lo que te deben de los gastos compartidos (por cada nombre o combinación que escribiste: «Javi»,
+ * «Luis o Javi»…) y de los préstamos que hiciste (Palma); y, aparte, lo que debes tú. Solo lo pendiente.
+ */
+export async function debtsView(userId: string) {
+  const ctx = await financeContext(userId);
+  const byId = new Map(ctx.txs.map((t) => [t.id, t]));
+  type Item = { id: string; title: string; date: string; total: number; pending: number; kind: "compartido" | "prestamo" };
+  const owe = new Map<string, { key: string; name: string; last: string; items: Item[] }>();
+  const add = (name: string, item: Item) => {
+    const key = debtorKey(name);
+    const d = owe.get(key) ?? { key, name, last: item.date, items: [] };
+    if (item.date >= d.last) { d.last = item.date; d.name = name; }
+    d.items.push(item);
+    owe.set(key, d);
+  };
+  // Gastos compartidos: lo que falta de cada uno (las devoluciones virtuales «owed:» que monta withOwed).
+  for (const v of ctx.txs) {
+    if (!v.virtual || !v.id.startsWith("owed:") || !v.refundOf) continue;
+    const t = byId.get(v.refundOf);
+    if (!t?.owedBy) continue;
+    add(t.owedBy.trim(), { id: t.id, title: t.alias?.trim() || t.counterparty?.trim() || t.description, date: t.date, total: round2(t.owedAmount ?? v.amount), pending: round2(v.amount), kind: "compartido" });
+  }
+  // Préstamos: los que te deben (le prestaste más de lo que te ha devuelto) entran aquí; los que debes tú, abajo.
+  const loans = loansOf(ctx);
+  for (const l of loans.filter((x) => x.owed < -0.5)) {
+    const lent = l.txs.filter((t) => t.amount < 0);
+    const last = lent[lent.length - 1];
+    add(l.name, { id: last?.id ?? l.key, title: lent.length === 1 ? "Préstamo" : `Préstamos (${lent.length})`, date: last?.date ?? ctx.today, total: round2(-lent.reduce((t, x) => t + x.amount, 0)), pending: round2(-l.owed), kind: "prestamo" });
+  }
+  const theyOwe = [...owe.values()].map((d) => ({ ...d, total: round2(d.items.reduce((t, i) => t + i.pending, 0)), items: d.items.sort((a, b) => b.date.localeCompare(a.date)) }))
+    .filter((d) => d.total > 0.005).sort((a, b) => b.total - a.total);
+  const youOwe = loans.filter((x) => x.owed > 0.5).map((l) => ({ key: l.key, name: l.name, total: l.owed, last: l.txs[l.txs.length - 1]?.date ?? ctx.today, lastId: l.txs[l.txs.length - 1]?.id ?? null }));
+  return {
+    theyOwe, youOwe,
+    totalTheyOwe: round2(theyOwe.reduce((t, d) => t + d.total, 0)),
+    totalYouOwe: round2(youOwe.reduce((t, d) => t + d.total, 0)),
+  };
+}
+
+/**
+ * Contactos para «Dividir con alguien»: los nombres (y combinaciones) que ya escribiste al dividir gastos y las
+ * personas de tus préstamos, del más reciente al más antiguo y sin repetir.
+ */
+export async function contactsView(userId: string) {
+  const ctx = await financeContext(userId);
+  const seen = new Map<string, { name: string; last: string }>();
+  const put = (name: string, date: string) => {
+    const k = debtorKey(name);
+    if (!k) return;
+    const prev = seen.get(k);
+    if (!prev || date >= prev.last) seen.set(k, { name, last: date });
+  };
+  for (const t of ctx.txs) if (!t.virtual && t.owedBy?.trim()) put(t.owedBy.trim(), t.date);
+  for (const l of loansOf(ctx)) put(l.name, l.txs[l.txs.length - 1]?.date ?? "");
+  return { contacts: [...seen.values()].sort((a, b) => b.last.localeCompare(a.last)).map((c) => c.name) };
+}
+
 export async function planView(userId: string) {
   const ctx = await financeContext(userId);
   // Eventos: gastos incluidos en un previsto tuyo (la comida de empresa, las compras de Navidad). En Inicio no van en
@@ -954,25 +1039,7 @@ export async function planView(userId: string) {
       paidCycle: cycleFor(t.date, ctx.startDay).start, consumedCycle: cycleFor(t.imputedDate as string, ctx.startDay).start,
     })),
     // Préstamos temporales: lo que debes a cada persona (lo que te prestó menos lo que ya le has devuelto).
-    loans: (() => {
-      // La misma persona puede venir escrita distinto en cada Bizum («Palma G.C.» al recibir, «Palma Gomez Calero
-      // Valdez» al devolver): se juntan por nombre de pila e iniciales (samePerson).
-      const people: { key: string; tokens: string[]; name: string; owed: number }[] = [];
-      for (const t of [...ctx.txs].sort((a, b) => a.date.localeCompare(b.date))) {
-        if (t.kind !== "prestamo") continue;
-        // Sin nombre en el concepto (algunos bancos ponen «Sin concepto»), la persona es el nombre que le diste.
-        const tokens = personTokens(t.description, t.counterparty);
-        const key = personKey(t.description, t.counterparty) || normalize(t.alias ?? "");
-        const toks = tokens.length ? tokens : key.split(" ").filter(Boolean);
-        if (!toks.length) continue;
-        let x = people.find((p) => samePerson(p.tokens, toks));
-        if (!x) { x = { key: key || toks.join(" "), tokens: toks, name: personName(toks.filter((w) => w.length > 1).join(" ") || key), owed: 0 }; people.push(x); }
-        else if (toks.length > x.tokens.length) x.tokens = toks;
-        x.owed = round2(x.owed + t.amount);
-        if (t.amount > 0 && t.alias?.trim()) x.name = t.alias.trim();
-      }
-      return people.map(({ key, tokens, name, owed }) => ({ key, tokens, name, owed })).filter((x) => x.owed > 0.5).sort((a, b) => b.owed - a.owed);
-    })(),
+    loans: loansOf(ctx).filter((x) => x.owed > 0.5).map(({ key, tokens, name, owed }) => ({ key, tokens, name, owed })),
     // Dinero de cada ciclo (el anterior, este y el siguiente) para el medio aro de «Te quedan»: lo cobrado, lo
     // comprometido (lo que se repite), lo gastado (también los extraordinarios: es dinero que sale) y con cuánto
     // empezaste. El siguiente es previsión: lo que sueles cobrar y lo ya comprometido.

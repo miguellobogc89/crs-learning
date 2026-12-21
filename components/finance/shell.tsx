@@ -11,7 +11,7 @@ import { moduleHref } from "@/lib/app/module-domains";
 import { useModuleHostname } from "@/lib/app/use-module-hostname";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChartCandlestick, ChevronRight, FolderOpen, Gauge, Landmark, Loader2, LogOut, Menu, Plug, RefreshCw, Settings, UserCircle, X } from "lucide-react";
+import { ArrowLeft, ChartCandlestick, ChevronRight, FolderOpen, Gauge, HandCoins, Landmark, Loader2, LogOut, Menu, Plug, RefreshCw, Settings, UserCircle, X } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -260,7 +260,7 @@ function MobileMenu({ user, onClose, sync }: { user: FinanceProfile; onClose: ()
   // Como el menú de Trading: por grupos, separando cuentas de integraciones.
   const groups: { title: string; rows: { label: string; href: string; icon: typeof Plug }[] }[] = [
     // Documentos (18/12/2026): las nóminas, que antes iban en la barra de abajo (ahí ahora están las Listas).
-    { title: "Mis cosas", rows: [{ label: "Documentos", href: "/finanzas/documentos", icon: FolderOpen }] },
+    { title: "Mis cosas", rows: [{ label: "Documentos", href: "/finanzas/documentos", icon: FolderOpen }, { label: "Deudas", href: "/finanzas/deudas", icon: HandCoins }] },
     {
       title: "Cuenta",
       rows: [

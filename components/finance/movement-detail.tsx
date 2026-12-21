@@ -173,6 +173,8 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
   // «Dividir»: con quién y cuánto te debe de este gasto.
   const [split, setSplit] = useState(false);
   const [splitBy, setSplitBy] = useState("");
+  // Contactos (21/12/2026): los nombres y combinaciones que ya escribiste al dividir y las personas de tus préstamos.
+  const contacts = useFinance<{ contacts: string[] }>(split ? "contacts" : null).data?.contacts ?? [];
   const [splitAmt, setSplitAmt] = useState("");
   // Con el teclado abierto, la hoja se apoya encima (si no, el iPhone desplaza toda la pantalla y la deja movida).
   const splitInset = useKeyboardInset(split);
@@ -747,7 +749,18 @@ export function MovementDetailSheet({ item, onClose, items = [] }: { item: Item 
               <SheetDescription className="mt-1 text-sm text-slate-500">Su parte no cuenta como gasto tuyo hasta que te la pague.</SheetDescription>
               <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-by">¿Quién te lo debe?</label>
               <input id="split-by" value={splitBy} onChange={(e) => setSplitBy(e.target.value)} placeholder="Nombre" autoComplete="off"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px] outline-none focus:border-blue-500" />
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-blue-500" />
+              {(() => {
+                const q = splitBy.trim().toLowerCase();
+                const shown = contacts.filter((c) => c.toLowerCase() !== q && (!q || c.toLowerCase().includes(q))).slice(0, 8);
+                return shown.length ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {shown.map((c) => (
+                      <button key={c} type="button" onClick={() => setSplitBy(c)} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 active:bg-slate-200">{c}</button>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
               <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="split-amt">¿Cuánto?</label>
               <div className="mt-1 flex items-center gap-2">
                 <input id="split-amt" value={splitAmt} onChange={(e) => setSplitAmt(e.target.value)} inputMode="decimal" placeholder="0,00"

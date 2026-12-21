@@ -1,9 +1,9 @@
 // components/finance/tabs.ts
 // Secciones de CRS Finance (panel lateral y rutas /finanzas/<clave>).
 import type { ComponentType } from "react";
-import { FlaskConical, FolderOpen, Heart, Home, Landmark, ListOrdered, MessageCircle, PiggyBank, Plug, Settings2 } from "lucide-react";
+import { FlaskConical, FolderOpen, HandCoins, Heart, Home, Landmark, ListOrdered, MessageCircle, PiggyBank, Plug, Settings2 } from "lucide-react";
 
-export const FINANCE_TAB_KEYS = ["inicio", "movimientos", "plan", "copiloto", "listas", "documentos", "cuentas", "conexiones", "ajustes", "laboratorio"] as const;
+export const FINANCE_TAB_KEYS = ["inicio", "movimientos", "plan", "copiloto", "listas", "documentos", "deudas", "cuentas", "conexiones", "ajustes", "laboratorio"] as const;
 export type FinanceTab = (typeof FINANCE_TAB_KEYS)[number];
 type TabDef = { key: FinanceTab; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; description: string };
 
@@ -19,6 +19,8 @@ export const FINANCE_SECTIONS: { title: string | null; items: TabDef[] }[] = [
       // sitio que tenía Documentos en la barra de abajo; Documentos (las nóminas) pasa al menú.
       { key: "listas", label: "Listas", icon: Heart, description: "Lo que quieres comprar: pega el enlace y sale con foto, precio y tienda." },
       { key: "documentos", label: "Documentos", icon: FolderOpen, description: "Tus nóminas y sus conceptos, con todo el histórico." },
+      // Deudas (21/12/2026): lo que te deben de gastos compartidos y préstamos, por persona, y lo que debes tú.
+      { key: "deudas", label: "Deudas", icon: HandCoins, description: "Lo que te deben de gastos compartidos y préstamos, y lo que debes tú." },
     ],
   },
   {

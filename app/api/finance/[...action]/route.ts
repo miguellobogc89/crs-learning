@@ -3,7 +3,7 @@ import { applyAiSettings } from "@/lib/ai/usage";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { categoryLabel, isCategory, isEventCategory, isProjectCategory } from "@/lib/finance/categories";
-import { accountsView, budgetView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
+import { accountsView, budgetView, contactsView, debtsView, packagesView, planView, financeContext, forecast, forecastSource, listTransactions, overview, transactionRecurring } from "@/lib/finance/service";
 import { payslipsView } from "@/lib/finance/payslips";
 import { addListItem, deleteListItem, listView, removeScraperKey, saveScraperKey, scraperView, updateListItem } from "@/lib/finance/lists";
 import { syncUser } from "@/lib/finance/sync";
@@ -132,6 +132,8 @@ export async function GET(req: Request, route: RouteContext) {
     if (action === "accounts") return ok(await accountsView(uid));
     if (action === "payslips") return ok(await payslipsView(uid));
     if (action === "lists") return ok(await listView(uid));
+    if (action === "debts") return ok(await debtsView(uid));
+    if (action === "contacts") return ok(await contactsView(uid));
     if (action === "scraper") return ok(await scraperView(uid));
     if (action === "settings") {
       const [settings, rules, memory] = await Promise.all([getSettings(uid), getRules(uid), getMemory(uid)]);
